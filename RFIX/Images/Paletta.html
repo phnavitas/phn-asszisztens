@@ -112,6 +112,17 @@
   .fo:hover { filter: brightness(1.08); }
   .uzenet { font-size: 12px; margin-top: 6px; }
   .uzenet.hiba { color: var(--hiba); }
+  .elonezet { max-height: 75vh; overflow: auto; }
+  .profil { border-top: 1px solid var(--vonal); margin-top: 8px; padding-top: 8px; }
+  .profilfej { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-bottom: 6px; }
+  .profilrajz { background: var(--kep); border: 1px solid var(--vonal); border-radius: 8px; padding: 6px; }
+  .profilrajz svg { width: 100%; height: 220px; display: block; }
+  .pfsor { display: grid; grid-template-columns: 22px 1fr 92px; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--vonal); }
+  .pfsor:last-child { border-bottom: none; }
+  .pfszam { width: 20px; height: 20px; border-radius: 50%; background: #c0392b; color: #fff; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+  .pfsor.valtozott .pfszam { background: #e67e22; }
+  .pfsor input { width: 100%; padding: 4px 6px; border: 1px solid var(--vonal); border-radius: 6px; background: var(--kartya); color: var(--szoveg); font: inherit; text-align: right; }
+  .pfsor .eredeti { color: var(--halvany); font-size: 11px; }
   .gombok { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 </style>
 </head>
@@ -129,6 +140,12 @@
       <h2 id="kvNev">–</h2>
       <div class="kicsi" id="kvTipus"></div>
       <div class="kepek"><img id="kvKep2D" alt=""><img id="kvKep3D" alt=""></div>
+      <div id="kvProfil" class="profil" style="display:none">
+        <div class="profilfej"><span>Profil: <b id="pfNev"></b></span><span class="kicsi" id="pfMeret"></span></div>
+        <div class="profilrajz" id="pfRajz"></div>
+        <div id="pfModositok"></div>
+        <div class="kicsi" id="pfMegj"></div>
+      </div>
       <div class="gombok"><button class="fo" onclick="KedvencAlkalmazasa ()">Használat</button><button onclick="ReszletBezarasa ()">Bezárás</button></div>
       <div class="uzenet" id="kvUzenet"></div>
     </div>
@@ -401,6 +418,7 @@
     Beir ('kvNev', kijelolt.nev);
     Beir ('kvTipus', kijelolt.tipus + ' · ' + kijelolt.mappa.map (Szep).join (' › '));
     Beir ('kvUzenet', '');
+    ProfilBetoltese (nev);
     ['kvKep2D', 'kvKep3D'].forEach (function (id) { document.getElementById (id).removeAttribute ('src'); });
     window.PHN.Elonezet ('0|' + nev).then (function (u) { if (kijelolt && kijelolt.nev === nev && u) document.getElementById ('kvKep2D').src = u; });
     window.PHN.Elonezet ('1|' + nev).then (function (u) { if (kijelolt && kijelolt.nev === nev && u) document.getElementById ('kvKep3D').src = u; });
@@ -416,10 +434,124 @@
     if (!kijelolt) return;
     var uz = document.getElementById ('kvUzenet');
     uz.className = 'uzenet'; uz.textContent = 'Beállítás…';
-    window.PHN.KedvencAlkalmazasa (kijelolt.nev).then (function (hiba) {
+    var parameter = kijelolt.nev + (ProfilValtozott () ? '\n' + JSON.stringify (pf.ertekek) : '');
+    window.PHN.KedvencAlkalmazasa (parameter).then (function (hiba) {
       uz.className = hiba ? 'uzenet hiba' : 'uzenet';
-      uz.textContent = hiba ? HibaSzoveg (hiba) : 'Beállítva – rajzolhatsz az Archicadben.';
+      uz.textContent = hiba ? HibaSzoveg (hiba) : (ProfilValtozott () ? 'Beállítva a módosított profillal – rajzolhatsz.' : 'Beállítva – rajzolhatsz az Archicadben.');
     });
+  }
+
+  // --- Profil (fal, gerenda, oszlop egyedi profillal) ---
+  var pf = null, pfIdozito = null;
+
+  function ProfilBetoltese (nev) {
+    pf = null;
+    document.getElementById ('kvProfil').style.display = 'none';
+    if (!window.PHN.ProfilLeiras) return;
+    window.PHN.ProfilLeiras (nev).then (function (j) {
+      if (!j || !kijelolt || kijelolt.nev !== nev) return;
+      var d; try { d = JSON.parse (j); } catch (e) { return; }
+      pf = { nev: nev, adat: d, eredeti: {}, ertekek: {} };
+      (d.mod || []).forEach (function (m) { if (m.ertek !== undefined) { pf.eredeti[m.id] = m.ertek; pf.ertekek[m.id] = m.ertek; } });
+      document.getElementById ('kvProfil').style.display = 'block';
+      Beir ('pfNev', d.profil || '–');
+      ProfilRajz ();
+      ModositokRajz ();
+    });
+  }
+
+  function ProfilValtozott () {
+    if (!pf) return false;
+    return Object.keys (pf.ertekek).some (function (k) { return Math.abs (pf.ertekek[k] - pf.eredeti[k]) > 1e-6; });
+  }
+
+  function Mm (m) { return Math.round (m * 1000); }
+
+  function ProfilRajz () {
+    var d = pf.adat, pontok = [];
+    (d.skinek || []).forEach (function (s) { s.k.forEach (function (k) { k.forEach (function (p) { pontok.push (p); }); }); });
+    (d.mod || []).forEach (function (m) { if (m.a) { pontok.push (m.a); pontok.push (m.b); } });
+    if (!pontok.length) { document.getElementById ('pfRajz').innerHTML = ''; return; }
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    pontok.forEach (function (p) { x0 = Math.min (x0, p[0]); x1 = Math.max (x1, p[0]); y0 = Math.min (y0, p[1]); y1 = Math.max (y1, p[1]); });
+    var w = Math.max (x1 - x0, 1e-3), h = Math.max (y1 - y0, 1e-3), marg = Math.max (w, h) * 0.12;
+    var vb = (x0 - marg) + ' ' + (-y1 - marg) + ' ' + (w + 2 * marg) + ' ' + (h + 2 * marg);
+    var egy = Math.max (w, h) / 100;     // „egy pixel” a rajz léptékében
+    var szin = { mag: '#9aa7b4', burkolat: '#e9dcb8', egyeb: '#d6d6d6' };
+    var svg = '<svg viewBox="' + vb + '" preserveAspectRatio="xMidYMid meet">';
+    ['egyeb', 'burkolat', 'mag'].forEach (function (t) {
+      (d.skinek || []).filter (function (s) { return s.t === t; }).forEach (function (s) {
+        var ut = s.k.map (function (k) { return 'M' + k.map (function (p) { return p[0] + ',' + (-p[1]); }).join ('L') + 'Z'; }).join ('');
+        svg += '<path d="' + ut + '" fill="' + szin[t] + '" fill-rule="evenodd" stroke="#333" stroke-width="' + (egy * 0.6) + '"/>';
+      });
+    });
+    (d.mod || []).forEach (function (m, i) {
+      if (!m.a) return;
+      var ax = m.a[0], ay = -m.a[1], bx = m.b[0], by = -m.b[1];
+      var valt = pf.eredeti[m.id] !== undefined && Math.abs (pf.ertekek[m.id] - pf.eredeti[m.id]) > 1e-6;
+      var c = valt ? '#e67e22' : '#c0392b';
+      var dx = bx - ax, dy = by - ay, l = Math.sqrt (dx * dx + dy * dy) || 1, nx = -dy / l * egy * 2.5, ny = dx / l * egy * 2.5;
+      svg += '<line x1="' + ax + '" y1="' + ay + '" x2="' + bx + '" y2="' + by + '" stroke="' + c + '" stroke-width="' + (egy * 0.9) + '"/>';
+      svg += '<line x1="' + (ax - nx) + '" y1="' + (ay - ny) + '" x2="' + (ax + nx) + '" y2="' + (ay + ny) + '" stroke="' + c + '" stroke-width="' + (egy * 0.9) + '"/>';
+      svg += '<line x1="' + (bx - nx) + '" y1="' + (by - ny) + '" x2="' + (bx + nx) + '" y2="' + (by + ny) + '" stroke="' + c + '" stroke-width="' + (egy * 0.9) + '"/>';
+      var mx = (ax + bx) / 2, my = (ay + by) / 2, r = egy * 4;
+      svg += '<circle cx="' + mx + '" cy="' + my + '" r="' + r + '" fill="' + c + '"/>';
+      svg += '<text x="' + mx + '" y="' + (my + r * 0.38) + '" font-size="' + (r * 1.1) + '" text-anchor="middle" fill="#fff" font-family="Segoe UI" font-weight="600">' + (i + 1) + '</text>';
+    });
+    svg += '</svg>';
+    document.getElementById ('pfRajz').innerHTML = svg;
+    Beir ('pfMeret', (d.szel ? Mm (d.szel) + ' × ' + Mm (d.mag) + ' mm' : '') + (d.szegmensek > 2 ? ' · több szegmens' : ''));
+  }
+
+  function ModositokRajz () {
+    var d = pf.adat, h = '';
+    var lista = (d.mod || []).filter (function (m) { return m.ertek !== undefined; });
+    if (!lista.length) {
+      document.getElementById ('pfModositok').innerHTML = '';
+      Beir ('pfMegj', 'Ennek a profilnak nincs módosítója.');
+      return;
+    }
+    (d.mod || []).forEach (function (m, i) {
+      if (m.ertek === undefined) return;
+      var valt = Math.abs (pf.ertekek[m.id] - pf.eredeti[m.id]) > 1e-6;
+      h += '<div class="pfsor' + (valt ? ' valtozott' : '') + '"><span class="pfszam">' + (i + 1) + '</span>' +
+           '<span>' + Esc (m.nev || ('Módosító ' + (i + 1))) + (valt ? '<br><span class="eredeti">eredeti: ' + Mm (pf.eredeti[m.id]) + ' mm</span>' : '') + '</span>' +
+           '<input type="number" step="5" min="0" data-id="' + Esc (m.id) + '" value="' + Mm (pf.ertekek[m.id]) + '" oninput="ModositoValtozott (this)" title="mm"></div>';
+    });
+    h += '<div class="gombok"><button onclick="ProfilVisszaallitasa ()">Eredeti értékek</button></div>';
+    document.getElementById ('pfModositok').innerHTML = h;
+    Beir ('pfMegj', 'Értékek mm-ben. A módosított profil a „Használat” gombbal kerül az eszköz beállításába (kísérleti funkció).');
+  }
+
+  function ModositoValtozott (input) {
+    var v = parseFloat (input.value);
+    if (isNaN (v)) return;
+    pf.ertekek[input.dataset.id] = v / 1000;
+    input.closest ('.pfsor').classList.toggle ('valtozott', Math.abs (pf.ertekek[input.dataset.id] - pf.eredeti[input.dataset.id]) > 1e-6);
+    clearTimeout (pfIdozito);
+    pfIdozito = setTimeout (ProfilElonezet, 300);
+  }
+
+  // Élő előnézet: a C++ oldal a megadott értékekkel újraszámolja a profilt
+  function ProfilElonezet () {
+    if (!pf) return;
+    var nev = pf.nev;
+    window.PHN.ProfilLeiras (nev + '\n' + JSON.stringify (pf.ertekek)).then (function (j) {
+      if (!pf || pf.nev !== nev || !j) return;
+      var d; try { d = JSON.parse (j); } catch (e) { return; }
+      pf.adat = d;
+      ProfilRajz ();
+      var u = document.getElementById ('pfMegj');
+      if (d.beallithato === false) { u.className = 'tvhiba'; u.textContent = 'Ezt az értéket nem sikerült kiszámolni ezen a profilon (pl. túl kicsi vagy ütközik).'; }
+      else { u.className = 'kicsi'; u.textContent = 'Értékek mm-ben. A módosított profil a „Használat” gombbal kerül az eszköz beállításába (kísérleti funkció).'; }
+    });
+  }
+
+  function ProfilVisszaallitasa () {
+    if (!pf) return;
+    Object.keys (pf.eredeti).forEach (function (k) { pf.ertekek[k] = pf.eredeti[k]; });
+    ModositokRajz ();
+    ProfilElonezet ();
   }
 
 
@@ -440,7 +572,11 @@
       kedvenc_olvasas: 'A kedvenc nem olvasható be: ' + x,
       alapertek: 'Az alapérték nem állítható be (hibakód: ' + x + ').',
       nincs_kodmezo: 'A Projektinfóban nem található a „Projekt kód” mező.',
-      kod_iras: 'A projekt kód nem írható be (hibakód: ' + x + ').'
+      kod_iras: 'A projekt kód nem írható be (hibakód: ' + x + ').',
+      profil_nincs: 'A kedvencnek nincs egyedi profilja.',
+      profil_beallitas: 'A kedvenc beállítva, de a módosított profilértéket nem sikerült kiszámolni; az eredeti profil maradt.',
+      profil_nem_vette_at: 'A kedvenc beállítva, de az Archicad nem vette át a módosított profilértéket. Ezt a módosítót egyelőre az eszköz beállításaiban kell átírni.',
+      profil_ellenorzes: 'A kedvenc beállítva, de a profilt nem sikerült visszaellenőrizni.'
     };
     return t[k] || h;
   }

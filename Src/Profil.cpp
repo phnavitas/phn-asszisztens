@@ -1,0 +1,515 @@
+// PHN Asszisztens – egyedi profilok és profilmódosítók.
+
+#include "Profil.hpp"
+
+#include <cmath>
+#include <string>
+#include <vector>
+
+#include "ProfileVectorImage.hpp"
+#include "ProfileVectorImageOperations.hpp"
+#include "ProfileVectorImageParameter.hpp"
+#include "EdgeOffsetParameter.hpp"
+#include "AssociatedEdgeId.hpp"
+#include "HatchEdgeId.hpp"
+#include "Anchor.hpp"
+#include "DimensionControlTool.hpp"
+#include "SyHatchObject.hpp"
+#include "ProfileAdditionalInfo.hpp"
+
+#include "document.h"
+#include "writer.h"
+#include "stringbuffer.h"
+
+namespace Profil {
+
+typedef rapidjson::Writer<rapidjson::StringBuffer> Iro;
+
+static std::string Utf8 (const GS::UniString& u)
+{
+	return std::string (u.ToCStr (CC_UTF8).Get ());
+}
+
+static std::string Azonosito (const PVI::ProfileParameterId& id)
+{
+	return Utf8 (id.ToUniString ());
+}
+
+// --- A profilok megkeresése az elemben ------------------------------------------
+
+struct Hely {
+	ProfileVectorImage*	kep = nullptr;
+	API_AttributeIndex	attr;
+	bool				eredeti = false;		// customOrigProfile (különben stretchedProfile)
+};
+
+static void Hozzaad (std::vector<Hely>& h, ProfileVectorImage* orig, ProfileVectorImage* nyujtott, const API_AttributeIndex& attr)
+{
+	if (orig != nullptr) {
+		Hely x;
+		x.kep = orig;
+		x.attr = attr;
+		x.eredeti = true;
+		h.push_back (x);
+	}
+	if (nyujtott != nullptr) {
+		Hely x;
+		x.kep = nyujtott;
+		x.attr = attr;
+		h.push_back (x);
+	}
+}
+
+static std::vector<Hely> Profilok (const API_Element& e, API_ElementMemo& memo)
+{
+	std::vector<Hely> h;
+	switch (e.header.type.typeID) {
+		case API_WallID:
+			if (e.wall.modelElemStructureType == API_ProfileStructure)
+				Hozzaad (h, memo.customOrigProfile, memo.stretchedProfile, e.wall.profileAttr);
+			break;
+
+		case API_BeamID:
+		case API_ColumnID: {
+			bool gerenda = e.header.type.typeID == API_BeamID;
+			UInt32 szegmensek = gerenda ? e.beam.nSegments : e.column.nSegments;
+			UInt32 profilok = gerenda ? e.beam.nProfiles : e.column.nProfiles;
+			if (memo.assemblySegmentProfiles == nullptr)
+				break;
+			for (UInt32 p = 0; p < profilok; ++p) {
+				API_AssemblySegmentProfileData& sp = memo.assemblySegmentProfiles[p];
+				UInt32 i = sp.segmentIndex;
+				if (i >= szegmensek)
+					continue;
+				const API_AssemblySegmentData* adat = nullptr;
+				if (gerenda && memo.beamSegments != nullptr)
+					adat = &memo.beamSegments[i].assemblySegmentData;
+				else if (!gerenda && memo.columnSegments != nullptr)
+					adat = &memo.columnSegments[i].assemblySegmentData;
+				if (adat == nullptr || adat->modelElemStructureType != API_ProfileStructure)
+					continue;
+				Hozzaad (h, sp.customOrigProfile, sp.stretchedProfile, adat->profileAttr);
+			}
+			break;
+		}
+
+		default:
+			break;
+	}
+	return h;
+}
+
+// --- Módosítók ------------------------------------------------------------------
+
+struct Modosito {
+	std::string	id;
+	GS::UniString nev;
+	double		ertek = 0.0;
+	bool		vanErtek = false;
+	Coord		a;
+	Coord		b;
+	bool		vanVonal = false;
+};
+
+static Coord Vetites (const Coord& p, const Sector& s)
+{
+	double vx = s.c2.x - s.c1.x;
+	double vy = s.c2.y - s.c1.y;
+	double l2 = vx * vx + vy * vy;
+	if (l2 < 1e-14)
+		return s.c1;
+	double t = ((p.x - s.c1.x) * vx + (p.y - s.c1.y) * vy) / l2;
+	Coord r;
+	r.x = s.c1.x + t * vx;
+	r.y = s.c1.y + t * vy;
+	return r;
+}
+
+static void MeretVonal (const ProfileVectorImage& kep, const PVI::ProfileVectorImageParameter& par, Modosito& m)
+{
+	if (par.GetType () != PVI::ProfileVectorImageParameter::ParameterType::EdgeOffset)
+		return;
+	GS::Optional<PVI::DimensionControlTool> eszkoz = kep.GetDimensionControlTool (par.GetEdgeOffsetParameter ().GetDimControlToolID ());
+	if (!eszkoz.HasValue ())
+		return;
+	GS::Optional<AnchorGeometry> ga = ProfileVectorImageOperations::ResolveAnchorGeometry (kep, eszkoz->GetBegAnchorID ());
+	GS::Optional<AnchorGeometry> gb = ProfileVectorImageOperations::ResolveAnchorGeometry (kep, eszkoz->GetEndAnchorID ());
+	if (!ga.HasValue () || !gb.HasValue ())
+		return;
+
+	auto kozep = [] (const Sector& s) { Coord c; c.x = (s.c1.x + s.c2.x) / 2.0; c.y = (s.c1.y + s.c2.y) / 2.0; return c; };
+	if (ga->isPointAnchor && gb->isPointAnchor) {
+		m.a = ga->anchorPoint;
+		m.b = gb->anchorPoint;
+	} else if (ga->isPointAnchor) {
+		m.a = ga->anchorPoint;
+		m.b = Vetites (m.a, gb->anchorEdgeSector);
+	} else if (gb->isPointAnchor) {
+		m.b = gb->anchorPoint;
+		m.a = Vetites (m.b, ga->anchorEdgeSector);
+	} else {
+		m.a = kozep (ga->anchorEdgeSector);
+		m.b = Vetites (m.a, gb->anchorEdgeSector);
+	}
+	m.vanVonal = true;
+}
+
+static std::vector<Modosito> Modositok (const ProfileVectorImage& kep, const GS::HashTable<PVI::ProfileParameterId, GS::UniString>* nevek)
+{
+	std::vector<Modosito> lista;
+	kep.GetParameterTable ().EnumerateConst ([&] (const PVI::ProfileParameterId& id, const GS::HashSet<PVI::ProfileParameterSetupId>& beallitasok) {
+		if (beallitasok.IsEmpty ())
+			return;
+		Modosito m;
+		m.id = Azonosito (id);
+		if (nevek != nullptr) {
+			const GS::UniString* n = nullptr;
+			if (nevek->Get (id, &n) && n != nullptr)
+				m.nev = *n;
+		}
+		GS::Optional<double> e = ProfileVectorImageOperations::CalculateParameterValue (kep, id);
+		if (e.HasValue ()) {
+			m.ertek = *e;
+			m.vanErtek = true;
+		}
+		MeretVonal (kep, kep.GetParameterDef (*beallitasok.Begin ()), m);
+		lista.push_back (m);
+	});
+	return lista;
+}
+
+// --- Módosító beállítása az élek eltolásával --------------------------------------
+
+struct Mozgatas {
+	Coord	honnan;
+	double	dx;
+	double	dy;
+};
+
+struct Geometria {
+	GS::Array<Coord>		pontok;
+	GS::Array<PolyArcRec>	ivek;
+	GS::Array<UInt32>		vegek;
+};
+
+static std::vector<Geometria> Mentes (ProfileVectorImage& kep)
+{
+	std::vector<Geometria> g;
+	ProfileVectorImageOperations::EnumerateHatchObjectsNotConst (kep, [&] (HatchObject& h) {
+		Geometria x;
+		x.pontok = h.GetCoords ();
+		x.ivek = h.GetArcs ();
+		x.vegek = h.GetSubPolyEnds ();
+		g.push_back (x);
+	});
+	return g;
+}
+
+static void Visszaallitas (ProfileVectorImage& kep, const std::vector<Geometria>& g)
+{
+	size_t i = 0;
+	ProfileVectorImageOperations::EnumerateHatchObjectsNotConst (kep, [&] (HatchObject& h) {
+		if (i < g.size ())
+			h.SetPolygonGeometry (g[i].pontok, g[i].ivek, g[i].vegek);
+		++i;
+	});
+}
+
+static bool Egyezik (const Coord& a, const Coord& b)
+{
+	return std::fabs (a.x - b.x) < 1e-7 && std::fabs (a.y - b.y) < 1e-7;
+}
+
+static void Eltolas (ProfileVectorImage& kep, const std::vector<Mozgatas>& mozgatasok, double elojel)
+{
+	ProfileVectorImageOperations::EnumerateHatchObjectsNotConst (kep, [&] (HatchObject& h) {
+		GS::Array<Coord> p = h.GetCoords ();
+		bool valtozott = false;
+		for (UIndex i = 1; i < p.GetSize (); ++i) {		// a 0. elem nem csúcs
+			for (const Mozgatas& m : mozgatasok) {
+				if (Egyezik (p[i], m.honnan)) {
+					p[i].x += elojel * m.dx;
+					p[i].y += elojel * m.dy;
+					valtozott = true;
+					break;
+				}
+			}
+		}
+		if (valtozott)
+			h.SetPolygonGeometry (p, h.GetArcs (), h.GetSubPolyEnds ());
+	});
+}
+
+// Egy módosító értékének beállítása egy profilképen. true, ha a visszamért érték egyezik.
+static bool Beallit (ProfileVectorImage& kep, const PVI::ProfileParameterId& id, double cel)
+{
+	GS::Optional<double> most = ProfileVectorImageOperations::CalculateParameterValue (kep, id);
+	if (!most.HasValue ())
+		return false;
+	double delta = cel - *most;
+	if (std::fabs (delta) < 1e-6)
+		return true;
+
+	std::vector<Mozgatas> mozgatasok;
+	const GS::HashSet<PVI::ProfileParameterSetupId>& beallitasok = kep.GetSetupIDs (id);
+	beallitasok.Enumerate ([&] (const PVI::ProfileParameterSetupId& sid) {
+		const PVI::ProfileVectorImageParameter& par = kep.GetParameterDef (sid);
+		if (par.GetType () != PVI::ProfileVectorImageParameter::ParameterType::EdgeOffset)
+			return;
+		for (const PVI::AssociatedEdge& el : par.GetEdgeOffsetParameter ().GetAssociatedEdges ()) {
+			GS::Optional<Sector> s = ProfileVectorImageOperations::GetEdge (kep, el.GetHatchEdgeId ());
+			if (!s.HasValue ())
+				continue;
+			double vx = s->c2.x - s->c1.x;
+			double vy = s->c2.y - s->c1.y;
+			double l = std::sqrt (vx * vx + vy * vy);
+			if (l < 1e-9)
+				continue;
+			// jobbra mutató normális; a bal oldali élek ellentétes irányba mozognak
+			double nx = vy / l;
+			double ny = -vx / l;
+			double irany = (el.GetDirectionFlag () == PVI::AssociatedEdge::DirectionFlag::Right) ? 1.0 : -1.0;
+			Mozgatas m1 = { s->c1, irany * nx * delta, irany * ny * delta };
+			Mozgatas m2 = { s->c2, irany * nx * delta, irany * ny * delta };
+			mozgatasok.push_back (m1);
+			mozgatasok.push_back (m2);
+		}
+	});
+	if (mozgatasok.empty ())
+		return false;
+
+	std::vector<Geometria> mentett = Mentes (kep);
+	for (double elojel : { 1.0, -1.0 }) {
+		Eltolas (kep, mozgatasok, elojel);
+		GS::Optional<double> uj = ProfileVectorImageOperations::CalculateParameterValue (kep, id);
+		if (uj.HasValue () && std::fabs (*uj - cel) < 1e-5)
+			return true;
+		Visszaallitas (kep, mentett);
+	}
+	return false;
+}
+
+static bool ErtekekBeallitasa (ProfileVectorImage& kep, const Ertekek& ertekek)
+{
+	bool ok = true;
+	std::vector<PVI::ProfileParameterId> idk;
+	kep.GetParameterTable ().EnumerateConst ([&] (const PVI::ProfileParameterId& id, const GS::HashSet<PVI::ProfileParameterSetupId>&) {
+		idk.push_back (id);
+	});
+	for (const PVI::ProfileParameterId& id : idk) {
+		auto it = ertekek.find (Azonosito (id));
+		if (it == ertekek.end ())
+			continue;
+		if (!Beallit (kep, id, it->second))
+			ok = false;
+	}
+	return ok;
+}
+
+// --- Attribútum adatai ------------------------------------------------------------
+
+struct AttrAdat {
+	GS::UniString	nev;
+	GS::HashTable<PVI::ProfileParameterId, GS::UniString> modositoNevek;
+};
+
+static AttrAdat Attributum (const API_AttributeIndex& index)
+{
+	AttrAdat a;
+	API_Attribute attr = {};
+	attr.header.typeID = API_ProfileID;
+	attr.header.index = index;
+	attr.header.uniStringNamePtr = &a.nev;
+	ACAPI_Attribute_Get (&attr);
+
+	API_AttributeDefExt defs = {};
+	if (ACAPI_Attribute_GetDefExt (API_ProfileID, index, &defs) == NoError) {
+		if (defs.profile_vectorImageParameterNames != nullptr)
+			a.modositoNevek = *defs.profile_vectorImageParameterNames;
+		ACAPI_DisposeAttrDefsHdlsExt (&defs);
+	}
+	return a;
+}
+
+// --- JSON-leírás --------------------------------------------------------------------
+
+static void Pont (Iro& w, const Coord& c)
+{
+	w.StartArray ();
+	w.Double (c.x);
+	w.Double (c.y);
+	w.EndArray ();
+}
+
+static void KepLeirasa (Iro& w, const ProfileVectorImage& kep, const GS::HashTable<PVI::ProfileParameterId, GS::UniString>& nevek)
+{
+	w.Key ("skinek");
+	w.StartArray ();
+	kep.GetConstHatchObjects ().EnumerateValuesConst ([&] (const HatchObject& h) {
+		const GS::Array<Coord>& p = h.GetCoords ();
+		const GS::Array<UInt32>& vegek = h.GetSubPolyEnds ();
+		if (p.GetSize () < 3)
+			return;
+		const char* tipus = "egyeb";
+		if (h.HasCoreProfileItem ())
+			tipus = "mag";
+		else if (h.HasProfileInfo () && h.GetProfileItem ().IsFinish ())
+			tipus = "burkolat";
+
+		w.StartObject ();
+		w.Key ("t");
+		w.String (tipus);
+		w.Key ("k");
+		w.StartArray ();
+		UInt32 elozo = 0;
+		auto kontur = [&] (UInt32 tol, UInt32 ig) {
+			w.StartArray ();
+			for (UInt32 i = tol; i <= ig && i < p.GetSize (); ++i)
+				Pont (w, p[i]);
+			w.EndArray ();
+		};
+		if (vegek.IsEmpty ()) {
+			kontur (1, (UInt32) p.GetSize () - 1);
+		} else {
+			for (UInt32 v : vegek) {
+				if (v > elozo + 1)
+					kontur (elozo + 1, v);
+				elozo = v;
+			}
+		}
+		w.EndArray ();
+		w.EndObject ();
+	});
+	w.EndArray ();
+
+	w.Key ("mod");
+	w.StartArray ();
+	for (const Modosito& m : Modositok (kep, &nevek)) {
+		w.StartObject ();
+		w.Key ("id");
+		w.String (m.id.c_str ());
+		std::string n = Utf8 (m.nev);
+		w.Key ("nev");
+		w.String (n.c_str ());
+		if (m.vanErtek) {
+			w.Key ("ertek");
+			w.Double (m.ertek);
+		}
+		if (m.vanVonal) {
+			w.Key ("a");
+			Pont (w, m.a);
+			w.Key ("b");
+			Pont (w, m.b);
+		}
+		w.EndObject ();
+	}
+	w.EndArray ();
+}
+
+// --- Nyilvános függvények --------------------------------------------------------
+
+Ertekek ErtekekBeolvasasa (const GS::UniString& json)
+{
+	Ertekek e;
+	std::string s = Utf8 (json);
+	if (s.empty ())
+		return e;
+	rapidjson::Document d;
+	d.Parse (s.c_str ());
+	if (d.HasParseError () || !d.IsObject ())
+		return e;
+	for (auto it = d.MemberBegin (); it != d.MemberEnd (); ++it) {
+		if (it->value.IsNumber ())
+			e[std::string (it->name.GetString (), it->name.GetStringLength ())] = it->value.GetDouble ();
+	}
+	return e;
+}
+
+GS::UniString Leiras (const GS::UniString& kedvencNev, const Ertekek& ertekek)
+{
+	API_Favorite kedvenc (kedvencNev);
+	kedvenc.memo.New ();
+	if (ACAPI_Favorite_Get (&kedvenc) != NoError)
+		return GS::UniString ();
+
+	GS::UniString eredmeny;
+	std::vector<Hely> helyek = Profilok (kedvenc.element, kedvenc.memo.Get ());
+
+	// Az elsőt mutatjuk: az elem saját (módosítóértékes) profilja, ha van; különben a nyújtott.
+	if (!helyek.empty ()) {
+		Hely& h = helyek.front ();
+		AttrAdat attr = Attributum (h.attr);
+		ProfileVectorImage kep = *h.kep;
+		bool beallitva = ertekek.empty () ? true : ErtekekBeallitasa (kep, ertekek);
+
+		rapidjson::StringBuffer sb;
+		Iro w (sb);
+		w.StartObject ();
+		std::string nev = Utf8 (attr.nev);
+		w.Key ("profil");
+		w.String (nev.c_str ());
+		w.Key ("szegmensek");
+		w.Int ((int) helyek.size ());
+		w.Key ("beallithato");
+		w.Bool (beallitva);
+		ProfileVectorImageOperations::Dimensions m = ProfileVectorImageOperations::CalculateBuildingDimensions (kep);
+		w.Key ("szel");
+		w.Double (m.width);
+		w.Key ("mag");
+		w.Double (m.height);
+		KepLeirasa (w, kep, attr.modositoNevek);
+		w.EndObject ();
+		eredmeny = GS::UniString (sb.GetString (), CC_UTF8);
+	}
+
+	ACAPI_DisposeElemMemoHdls (&kedvenc.memo.Get ());
+	return eredmeny;
+}
+
+GS::UniString Alkalmaz (const API_Element& elem, API_ElementMemo& memo, const Ertekek& ertekek)
+{
+	if (ertekek.empty ())
+		return GS::UniString ();
+	std::vector<Hely> helyek = Profilok (elem, memo);
+	if (helyek.empty ())
+		return GS::UniString ("#profil_nincs");
+	bool ok = true;
+	for (Hely& h : helyek) {
+		if (!ErtekekBeallitasa (*h.kep, ertekek))
+			ok = false;
+	}
+	return ok ? GS::UniString () : GS::UniString ("#profil_beallitas");
+}
+
+GS::UniString Ellenorzes (const API_ElemType& tipus, const Ertekek& ertekek)
+{
+	if (ertekek.empty ())
+		return GS::UniString ();
+
+	API_Element elem = {};
+	API_ElementMemo memo = {};
+	elem.header.type = tipus;
+	if (ACAPI_Element_GetDefaults (&elem, &memo) != NoError)
+		return GS::UniString ("#profil_ellenorzes");
+
+	bool ok = true;
+	std::vector<Hely> helyek = Profilok (elem, memo);
+	if (helyek.empty ())
+		ok = false;
+	for (Hely& h : helyek) {
+		if (!h.eredeti && helyek.size () > 1)
+			continue;		// a saját profilt mérjük, ha van
+		h.kep->GetParameterTable ().EnumerateConst ([&] (const PVI::ProfileParameterId& id, const GS::HashSet<PVI::ProfileParameterSetupId>&) {
+			auto it = ertekek.find (Azonosito (id));
+			if (it == ertekek.end ())
+				return;
+			GS::Optional<double> v = ProfileVectorImageOperations::CalculateParameterValue (*h.kep, id);
+			if (!v.HasValue () || std::fabs (*v - it->second) > 1e-4)
+				ok = false;
+		});
+	}
+	ACAPI_DisposeElemMemoHdls (&memo);
+	return ok ? GS::UniString () : GS::UniString ("#profil_nem_vette_at");
+}
+
+}

@@ -144,7 +144,7 @@ GS::UniString Elonezet (const GS::UniString& nev, int nezet)
 	return GS::UniString (uri.c_str ());
 }
 
-GS::UniString Alkalmaz (const GS::UniString& nev)
+GS::UniString Alkalmaz (const GS::UniString& nev, const Profil::Ertekek& profilErtekek)
 {
 	API_Favorite kedvenc (nev);
 	kedvenc.memo.New ();
@@ -161,6 +161,9 @@ GS::UniString Alkalmaz (const GS::UniString& nev)
 	ACAPI_ELEMENT_MASK_SETFULL (maszk);
 
 	GS::Array<API_SubElement>& al = kedvenc.subElements.Get ();
+
+	// Profilmódosítók (kísérleti): a kedvenc profiljain beállítva kerülnek az alapértékbe.
+	GS::UniString profilHiba = Profil::Alkalmaz (kedvenc.element, kedvenc.memo.Get (), profilErtekek);
 
 	err = ACAPI_CallUndoableCommand ("PHN Asszisztens: kedvenc alkalmazasa", [&] () -> GSErrCode {
 		GSErrCode e;
@@ -191,7 +194,9 @@ GS::UniString Alkalmaz (const GS::UniString& nev)
 	eszkoz.type = kedvenc.element.header.type;
 	ACAPI_Toolbox_SetToolBoxMode (&eszkoz);
 
-	return GS::UniString ();
+	if (profilHiba.IsEmpty ())
+		profilHiba = Profil::Ellenorzes (kedvenc.element.header.type, profilErtekek);
+	return profilHiba;
 }
 
 }

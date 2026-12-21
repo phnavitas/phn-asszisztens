@@ -77,6 +77,18 @@ static GS::UniString JSSzoveg (GS::Ref<JS::Base> param)
 	return GS::UniString ();
 }
 
+static void NevEsJson (const GS::UniString& p, GS::UniString& nev, GS::UniString& json)
+{
+	UIndex jel = p.FindFirst ('\n');
+	if (jel == MaxUIndex) {
+		nev = p;
+		json.Clear ();
+	} else {
+		nev = p.GetSubstring (0, jel);
+		json = p.GetSubstring (jel + 1, p.GetLength () - jel - 1);
+	}
+}
+
 // Kedvencek: [[név, típus, mappa], ...]
 static GS::Ref<JS::Base> KedvencLista ()
 {
@@ -260,8 +272,18 @@ void AsszisztensPaletta::JSObjektumRegisztralasa ()
 		return JSErtek (Kedvencek::Elonezet (nev, nezet));
 	}));
 
+	// Paraméter: "név" vagy "név\n{profilmódosítók JSON}"
 	phn->AddItem (new JS::Function ("KedvencAlkalmazasa", [] (GS::Ref<JS::Base> param) {
-		return JSErtek (Kedvencek::Alkalmaz (JSSzoveg (param)));
+		GS::UniString nev, json;
+		NevEsJson (JSSzoveg (param), nev, json);
+		return JSErtek (Kedvencek::Alkalmaz (nev, Profil::ErtekekBeolvasasa (json)));
+	}));
+
+	// A kedvenc profiljának leírása (JSON); paraméter mint fent. Üres, ha nincs egyedi profil.
+	phn->AddItem (new JS::Function ("ProfilLeiras", [] (GS::Ref<JS::Base> param) {
+		GS::UniString nev, json;
+		NevEsJson (JSSzoveg (param), nev, json);
+		return JSErtek (Profil::Leiras (nev, Profil::ErtekekBeolvasasa (json)));
 	}));
 
 	phn->AddItem (new JS::Function ("Tervlog", [] (GS::Ref<JS::Base>) {

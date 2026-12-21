@@ -8,6 +8,8 @@
 
 #include <vector>
 
+#include "Profil.hpp"
+
 namespace Kedvencek {
 
 struct Kedvenc {
@@ -23,7 +25,7 @@ std::vector<Kedvenc>	Lista ();
 GS::UniString			Elonezet (const GS::UniString& nev, int nezet);
 
 // A kedvenc beállításait az eszköz alapértékébe tölti, és az eszközt aktiválja.
-GS::UniString			Alkalmaz (const GS::UniString& nev);	// üres = siker, különben hibaüzenet
+GS::UniString	Alkalmaz (const GS::UniString& nev, const Profil::Ertekek& profilErtekek = Profil::Ertekek ());	// üres = siker, különben hibaüzenet
 
 }
 
