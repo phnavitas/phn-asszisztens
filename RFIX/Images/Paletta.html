@@ -30,6 +30,14 @@
   .sor span:last-child { text-align: right; word-break: break-all; }
   .allapot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #c9b9a3; margin-right: 6px; }
   .allapot.ok { background: var(--kiemelt); }
+  .jelzo { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; font-weight: 600; }
+  .lampa { width: 12px; height: 12px; border-radius: 50%; background: #c9b9a3; flex: none; }
+  .lampa.mer { background: #2fa36b; box-shadow: 0 0 0 0 rgba(47,163,107,.55); animation: pulzus 1.8s ease-out infinite; }
+  @keyframes pulzus {
+    0%   { box-shadow: 0 0 0 0 rgba(47,163,107,.55); }
+    70%  { box-shadow: 0 0 0 9px rgba(47,163,107,0); }
+    100% { box-shadow: 0 0 0 0 rgba(47,163,107,0); }
+  }
   button {
     border: 1px solid var(--vonal); background: var(--kartya); border-radius: 8px;
     padding: 6px 12px; font: inherit; cursor: pointer;
@@ -59,7 +67,8 @@
   </div>
 
   <div class="kartya">
-    <h2><span class="allapot" id="meres"></span>Munkaidő</h2>
+    <h2>Munkaidő</h2>
+    <div class="jelzo"><span class="lampa" id="lampa"></span><span id="jelzoSzoveg">–</span></div>
     <div class="kicsi" id="meresAllapot">–</div>
     <div class="nagy" id="maProjekt">0:00</div>
     <div class="kicsi">ma ezen a projekten</div>
@@ -126,8 +135,9 @@
     window.PHN.Munkaido ().then (function (a) {
       // a = [mér-e most, projekt, folyamatban mp, napló útvonal, [[projekt, ma mp, hét mp], ...]]
       var aktiv = a[0], projekt = a[1], lista = a[4] || [];
-      document.getElementById ('meres').className = aktiv ? 'allapot ok' : 'allapot';
-      Beir ('meresAllapot', !projekt ? 'Nincs megnyitott (mentett) projekt' : (aktiv ? 'Mér: ' + projekt : 'Szünet (nincs aktivitás)'));
+      document.getElementById ('lampa').className = aktiv ? 'lampa mer' : 'lampa';
+      Beir ('jelzoSzoveg', aktiv ? 'Mér' : (projekt ? 'Szünet' : 'Nem mér'));
+      Beir ('meresAllapot', !projekt ? 'Nincs megnyitott (mentett) projekt' : (aktiv ? projekt : projekt + ' – nincs aktivitás az elmúlt 3 percben'));
       var ma = 0;
       lista.sort (function (x, y) { return y[2] - x[2]; });
       var html = '';
@@ -144,7 +154,7 @@
   Frissites = function () { eredetiFrissites (); MunkaidoFrissitese (); };
 
   Frissites ();
-  setInterval (MunkaidoFrissitese, 30000);
+  setInterval (MunkaidoFrissitese, 10000);
 </script>
 </body>
 </html>
