@@ -10,6 +10,8 @@
 #include "APIEnvir.h"
 #include "ACAPinc.h"
 
+#include <ctime>
+#include <string>
 #include <vector>
 
 namespace Munkaido {
@@ -35,6 +37,21 @@ void	Leallit ();
 void	ProjektFrissitese ();
 
 Allapot	AllapotLekerese ();
+
+// A naplóba már lezárt munkamenetek (bármelyik szálról hívható; csak fájlt olvas).
+struct NaploSor {
+	time_t		kezdes = 0;
+	time_t		vege = 0;
+	double		aktivMp = 0.0;
+	std::string	projekt;		// UTF-8
+	std::string	utvonal;
+	std::string	projektKod;
+	std::string	felhasznalo;
+};
+std::vector<NaploSor>	LezartMunkamenetek ();
+
+// A Projektinfó projektkódjának újraolvasása (pl. a paletta beírta).
+void	KodFrissitese ();
 bool	NaploMegnyitasa ();
 
 }

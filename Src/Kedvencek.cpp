@@ -155,14 +155,14 @@ GS::UniString Alkalmaz (const GS::UniString& nev)
 
 	GSErrCode err = ACAPI_Favorite_Get (&kedvenc);
 	if (err != NoError)
-		return GS::UniString ("A kedvenc nem olvasható be: ") + nev;
+		return GS::UniString ("#kedvenc_olvasas|") + nev;
 
 	API_Element maszk;
 	ACAPI_ELEMENT_MASK_SETFULL (maszk);
 
 	GS::Array<API_SubElement>& al = kedvenc.subElements.Get ();
 
-	err = ACAPI_CallUndoableCommand ("PHN Asszisztens: kedvenc alkalmazása", [&] () -> GSErrCode {
+	err = ACAPI_CallUndoableCommand ("PHN Asszisztens: kedvenc alkalmazasa", [&] () -> GSErrCode {
 		GSErrCode e;
 		if (al.IsEmpty ())
 			e = ACAPI_Element_ChangeDefaults (&kedvenc.element, kedvenc.memo.GetPtr (), &maszk);
@@ -185,7 +185,7 @@ GS::UniString Alkalmaz (const GS::UniString& nev)
 		ACAPI_DisposeElemMemoHdls (&al[i].memo);
 
 	if (err != NoError)
-		return GS::UniString::Printf ("Az alapérték nem állítható be (hibakód: %d).", (int) err);
+		return GS::UniString ("#alapertek|") + GS::ValueToUniString ((Int32) err);
 
 	API_ToolBoxItem eszkoz = {};
 	eszkoz.type = kedvenc.element.header.type;

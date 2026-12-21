@@ -25,3 +25,8 @@ set (AddOnResourcesFolder .)
 set (PCH_HEADER "Src/PrecompiledHeader.hpp")
 
 GenerateAddOnProject (CMakeTarget ${AC_VERSION} "${AC_API_DEVKIT_DIR}" ${AddOnSourcesFolder} ${AddOnResourcesFolder} ${AC_ADDON_LANGUAGE} ${addOnDefaultLanguage} ${PCH_HEADER})
+
+# Tervlog-összekötés: WinHTTP + DPAPI.
+if (WIN32)
+    target_link_libraries (CMakeTarget winhttp crypt32)
+endif ()

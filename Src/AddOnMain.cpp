@@ -5,6 +5,7 @@
 #include "ResourceIds.hpp"
 #include "AsszisztensPaletta.hpp"
 #include "Munkaido.hpp"
+#include "Tervlog.hpp"
 
 static void PalettaKiBe ()
 {
@@ -21,6 +22,7 @@ static GSErrCode __ACENV_CALL ProjektEsemeny (API_NotifyEventID esemeny, Int32 /
 	switch (esemeny) {
 		case APINotify_Quit:
 			Munkaido::Leallit ();
+			Tervlog::Leallit ();
 			AsszisztensPaletta::PeldanyMegszuntetese ();
 			break;
 		case APINotify_New:
@@ -71,6 +73,7 @@ GSErrCode Initialize (void)
 		return err;
 
 	ACAPI_ProjectOperation_CatchProjectEvent (APINotify_New | APINotify_NewAndReset | APINotify_Open | APINotify_Save | APINotify_Close | APINotify_Quit, ProjektEsemeny);
+	Tervlog::Indit ();
 	Munkaido::Indit ();
 	return NoError;
 }
@@ -78,5 +81,6 @@ GSErrCode Initialize (void)
 GSErrCode FreeData (void)
 {
 	Munkaido::Leallit ();
+	Tervlog::Leallit ();
 	return NoError;
 }

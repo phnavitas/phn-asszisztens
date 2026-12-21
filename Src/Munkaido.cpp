@@ -1,6 +1,8 @@
 // PHN Asszisztens – munkaidőmérés megvalósítása (Windows).
 
 #include "Munkaido.hpp"
+#include "ProjektKod.hpp"
+#include "Tervlog.hpp"
 
 #include <windows.h>
 #include <shellapi.h>
@@ -30,11 +32,13 @@ struct Munkamenet {
 	double		aktivMp = 0.0;
 	std::string	projekt;	// UTF-8
 	std::string	utvonal;	// UTF-8
+	std::string	projektKod;	// UTF-8, a Projektinfóból (lehet üres)
 };
 
 static Munkamenet	folyamatban;
 static std::string	aktProjekt;
 static std::string	aktUtvonal;
+static std::string	aktKod;
 static bool			vanProjekt = false;
 static bool			aktivMost = false;
 static time_t		utolsoMeres = 0;
@@ -108,7 +112,7 @@ static std::string CsvMezo (const std::string& s)
 	return r;
 }
 
-static const char* Fejlec = "kezdes_epoch;vege_epoch;aktiv_mp;datum;kezdes;vege;aktiv_perc;felhasznalo;projekt;utvonal\r\n";
+static const char* Fejlec = "kezdes_epoch;vege_epoch;aktiv_mp;datum;kezdes;vege;aktiv_perc;felhasznalo;projekt;utvonal;projekt_kod\r\n";
 
 static std::string Sor (const Munkamenet& m)
 {
@@ -123,7 +127,8 @@ static std::string Sor (const Munkamenet& m)
 	s += perc;
 	s += CsvMezo (Felhasznalo ()) + ";";
 	s += CsvMezo (m.projekt) + ";";
-	s += CsvMezo (m.utvonal) + "\r\n";
+	s += CsvMezo (m.utvonal) + ";";
+	s += CsvMezo (m.projektKod) + "\r\n";
 	return s;
 }
 
@@ -200,6 +205,7 @@ static bool SorBeolvasasa (const std::string& sor, Munkamenet& m)
 	m.aktivMp = strtod (f[2].c_str (), nullptr);
 	m.projekt = f[8];
 	m.utvonal = f[9];
+	m.projektKod = (f.size () > 10) ? f[10] : std::string ();
 	return true;
 }
 
@@ -220,6 +226,7 @@ static void Lezaras ()
 	}
 	folyamatban = Munkamenet ();
 	DeleteFileW (FolyamatbanFajl ().c_str ());
+	Tervlog::SzinkronKerese ();
 }
 
 // Ha az Archicad leállt mérés közben, a félbemaradt munkamenet bekerül a naplóba.
@@ -243,6 +250,7 @@ static void ProjektAdatokOlvasasa ()
 	vanProjekt = false;
 	aktProjekt.clear ();
 	aktUtvonal.clear ();
+	aktKod.clear ();
 
 	API_ProjectInfo projekt;
 	if (ACAPI_ProjectOperation_Project (&projekt) != NoError)
@@ -260,6 +268,8 @@ static void ProjektAdatokOlvasasa ()
 	if (aktUtvonal.empty ())
 		aktUtvonal = aktProjekt;
 	vanProjekt = !aktProjekt.empty ();
+	if (vanProjekt)
+		aktKod = Utf8 (ProjektKod::Olvas ());
 }
 
 static bool ArchicadElotterben ()
@@ -303,6 +313,7 @@ static void Meres ()
 			folyamatban.projekt = aktProjekt;
 			folyamatban.utvonal = aktUtvonal;
 		}
+		folyamatban.projektKod = aktKod;
 		folyamatban.aktivMp += eltelt;
 		folyamatban.vege = most;
 		FolyamatbanMentese ();
@@ -314,6 +325,7 @@ static void Meres ()
 static VOID CALLBACK Idozito (HWND, UINT, UINT_PTR, DWORD)
 {
 	Meres ();
+	Tervlog::Utem ();
 }
 
 // --- Nyilvános függvények --------------------------------------------------------
@@ -387,6 +399,43 @@ Allapot AllapotLekerese ()
 	for (const auto& par : osszegek)
 		a.osszegek.push_back (par.second);
 	return a;
+}
+
+std::vector<NaploSor> LezartMunkamenetek ()
+{
+	std::vector<NaploSor> sorok;
+	std::string tartalom = FajlOlvasasa (NaploFajl ());
+	size_t eleje = 0;
+	while (eleje < tartalom.size ()) {
+		size_t vege = tartalom.find ('\n', eleje);
+		if (vege == std::string::npos)
+			break;		// félig kiírt utolsó sor: majd legközelebb
+		std::string sor = tartalom.substr (eleje, vege - eleje);
+		eleje = vege + 1;
+		std::vector<std::string> f = CsvSorFelbontasa (sor);
+		Munkamenet m;
+		if (!SorBeolvasasa (sor, m))
+			continue;
+		NaploSor n;
+		n.kezdes = m.kezdes;
+		n.vege = m.vege;
+		n.aktivMp = m.aktivMp;
+		n.projekt = m.projekt;
+		n.utvonal = m.utvonal;
+		n.projektKod = m.projektKod;
+		n.felhasznalo = f.size () > 7 ? f[7] : std::string ();
+		sorok.push_back (n);
+	}
+	return sorok;
+}
+
+void KodFrissitese ()
+{
+	if (!vanProjekt)
+		return;
+	aktKod = Utf8 (ProjektKod::Olvas ());
+	if (folyamatban.nyitott)
+		folyamatban.projektKod = aktKod;
 }
 
 bool NaploMegnyitasa ()

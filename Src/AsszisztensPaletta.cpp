@@ -1,6 +1,8 @@
 // PHN Asszisztens – a paletta megvalósítása.
 
 #include "AsszisztensPaletta.hpp"
+#include "ProjektKod.hpp"
+#include "Tervlog.hpp"
 #include "Munkaido.hpp"
 #include "Kedvencek.hpp"
 
@@ -113,6 +115,55 @@ static GS::Ref<JS::Base> MunkaidoAdatok ()
 	return tomb;
 }
 
+static GS::UniString U8 (const std::string& s)
+{
+	return GS::UniString (s.c_str (), CC_UTF8);
+}
+
+// Tervlog: [összekötve, párosítás, kód, név, üzenet, hiba, fut, utolsó szinkron (epoch),
+//           feltöltetlen, fájl projektkódja, kódmező neve, javasolt kód, [[kód, név]], url, van mentett projekt]
+static GS::Ref<JS::Base> TervlogAdatok ()
+{
+	Tervlog::Allapot t = Tervlog::AllapotLekerese ();
+
+	GS::UniString utvonal;
+	bool vanProjekt = false;
+	API_ProjectInfo projekt;
+	if (ACAPI_ProjectOperation_Project (&projekt) == NoError && !projekt.untitled) {
+		vanProjekt = true;
+		if (projekt.projectPath != nullptr)
+			utvonal = *projekt.projectPath;
+		else if (projekt.location != nullptr)
+			utvonal = projekt.location->ToDisplayText ();
+	}
+
+	GS::Ref<JS::Array> lista = new JS::Array ();
+	for (const Tervlog::Projekt& p : t.projektek) {
+		GS::Ref<JS::Array> sor = new JS::Array ();
+		sor->AddItem (JSErtek (U8 (p.kod)));
+		sor->AddItem (JSErtek (U8 (p.nev)));
+		lista->AddItem (sor);
+	}
+
+	GS::Ref<JS::Array> tomb = new JS::Array ();
+	tomb->AddItem (JSErtek (t.osszekotve));
+	tomb->AddItem (JSErtek (t.parositas));
+	tomb->AddItem (JSErtek (U8 (t.kodMutat)));
+	tomb->AddItem (JSErtek (U8 (t.nev)));
+	tomb->AddItem (JSErtek (U8 (t.uzenet)));
+	tomb->AddItem (JSErtek (t.hiba));
+	tomb->AddItem (JSErtek (t.fut));
+	tomb->AddItem (new JS::Value ((double) t.utolsoSzinkron));
+	tomb->AddItem (new JS::Value ((double) t.feltoltetlen));
+	tomb->AddItem (JSErtek (vanProjekt ? ProjektKod::Olvas () : GS::UniString ()));
+	tomb->AddItem (JSErtek (ProjektKod::MezoNeve ()));
+	tomb->AddItem (JSErtek (vanProjekt ? U8 (Tervlog::JavasoltKod (std::string (utvonal.ToCStr (CC_UTF8).Get ()))) : GS::UniString ()));
+	tomb->AddItem (lista);
+	tomb->AddItem (JSErtek (U8 (t.url)));
+	tomb->AddItem (JSErtek (vanProjekt));
+	return tomb;
+}
+
 // --- A paletta -------------------------------------------------------------------
 
 AsszisztensPaletta::AsszisztensPaletta () :
@@ -211,6 +262,38 @@ void AsszisztensPaletta::JSObjektumRegisztralasa ()
 
 	phn->AddItem (new JS::Function ("KedvencAlkalmazasa", [] (GS::Ref<JS::Base> param) {
 		return JSErtek (Kedvencek::Alkalmaz (JSSzoveg (param)));
+	}));
+
+	phn->AddItem (new JS::Function ("Tervlog", [] (GS::Ref<JS::Base>) {
+		return TervlogAdatok ();
+	}));
+
+	phn->AddItem (new JS::Function ("TervlogParositas", [] (GS::Ref<JS::Base>) {
+		Tervlog::ParositasInditasa ();
+		return JSErtek (true);
+	}));
+
+	phn->AddItem (new JS::Function ("TervlogMegszakitas", [] (GS::Ref<JS::Base>) {
+		Tervlog::ParositasMegszakitasa ();
+		return JSErtek (true);
+	}));
+
+	phn->AddItem (new JS::Function ("TervlogLevalasztas", [] (GS::Ref<JS::Base>) {
+		Tervlog::Levalasztas ();
+		return JSErtek (true);
+	}));
+
+	phn->AddItem (new JS::Function ("TervlogSzinkron", [] (GS::Ref<JS::Base>) {
+		Tervlog::SzinkronKerese ();
+		return JSErtek (true);
+	}));
+
+	// A Projektinfó „Projekt kód” mezőjének kitöltése; hibánál hibakódot ad vissza.
+	phn->AddItem (new JS::Function ("ProjektKodBeirasa", [] (GS::Ref<JS::Base> param) {
+		GS::UniString hiba = ProjektKod::Ir (JSSzoveg (param));
+		if (hiba.IsEmpty ())
+			Munkaido::KodFrissitese ();
+		return JSErtek (hiba);
 	}));
 
 	bongeszo.RegisterAsynchJSObject (phn);

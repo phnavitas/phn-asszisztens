@@ -46,6 +46,13 @@
   .hamarosan { color: var(--halvany); font-size: 12px; line-height: 1.5; }
   .nagy { font-size: 26px; font-weight: 600; letter-spacing: .5px; margin: 2px 0 2px; }
   .kicsi { color: var(--halvany); font-size: 11px; }
+  .labjegyzet { text-align: center; font-size: 11px; margin: 4px 0 12px; }
+  .labjegyzet a, a.link { color: var(--kiemelt); cursor: pointer; text-decoration: underline; }
+  .tvkod { font: 600 22px/1.2 Consolas, monospace; letter-spacing: 2px; text-align: center; padding: 10px; margin: 8px 0; background: #efe7da; border-radius: 8px; }
+  .tvhiba { color: #a33; font-size: 12px; margin-top: 6px; }
+  .tvok { color: var(--kiemelt); font-size: 12px; margin-top: 6px; }
+  .tvresz { border-top: 1px solid var(--vonal); margin-top: 10px; padding-top: 8px; }
+  select { width: 100%; padding: 6px 8px; border: 1px solid var(--vonal); border-radius: 8px; background: var(--kartya); font: inherit; }
   table { width: 100%; border-collapse: collapse; margin-top: 8px; }
   th { text-align: left; font-weight: 500; color: var(--halvany); font-size: 11px; padding: 4px 0; border-bottom: 1px solid var(--vonal); }
   th.sz, td.sz { text-align: right; white-space: nowrap; padding-left: 8px; }
@@ -137,14 +144,19 @@
     <div class="kicsi" style="margin-top:8px">Aktív idő: Archicad előtérben + használat az elmúlt 3 percben. Az adatok ezen a gépen maradnak.</div>
   </div>
 
-  <div class="kartya">
+  <div class="kartya" id="tvKartya" style="display:none">
     <h2>Tervlog</h2>
-    <div class="hamarosan">Nincs összekötve. Az összekötés nem kötelező: nélküle is mér, az adatok a gépen maradnak.</div>
+    <div id="tvTartalom"></div>
   </div>
 
   <div class="kartya">
     <h2>Hamarosan</h2>
     <div class="hamarosan">Műleírás-szerkesztő</div>
+  </div>
+
+  <div class="labjegyzet" id="tvLink" style="display:none">
+    <a onclick="TvParositas ()">Összekötés a Tervloggal…</a>
+    <span class="kicsi"> (nem kötelező)</span>
   </div>
   </div>
 
@@ -386,15 +398,138 @@
     uz.className = 'uzenet'; uz.textContent = 'Beállítás…';
     window.PHN.KedvencAlkalmazasa (kijelolt.nev).then (function (hiba) {
       uz.className = hiba ? 'uzenet hiba' : 'uzenet';
-      uz.textContent = hiba || 'Beállítva – rajzolhatsz az Archicadben.';
+      uz.textContent = hiba ? HibaSzoveg (hiba) : 'Beállítva – rajzolhatsz az Archicadben.';
+    });
+  }
+
+
+  // --- Hibakódok (a C++ oldal ékezet nélküli kódot ad, itt lesz belőle szöveg) ---
+  function HibaSzoveg (h) {
+    if (!h) return '';
+    if (h.charAt (0) !== '#') return h;           // a Tervlog magyar hibaüzenete
+    var r = h.substring (1).split ('|'), k = r[0], x = r[1] || '';
+    var t = {
+      halozat: 'Nem érhető el a Tervlog (nincs hálózat?). Később újra próbálja.',
+      http: 'A Tervlog hibát jelzett (HTTP ' + x + ').',
+      valasz: 'Érthetetlen válasz érkezett a Tervlogtól.',
+      kijelentkezett: 'A Tervlog-összekötést visszavonták. Kösd össze újra, ha kell.',
+      lejart: 'A kód lejárt (15 perc). Indítsd újra az összekötést.',
+      kulcs_mentes: 'Összekötve, de a kulcsot nem sikerült elmenteni: újraindítás után újra össze kell kötni.',
+      osszekotve: 'Sikeres összekötés.',
+      levalasztva: 'Leválasztva erről a gépről. A Tervlogban (Beállítások → Összekötések) is törölheted.',
+      kedvenc_olvasas: 'A kedvenc nem olvasható be: ' + x,
+      alapertek: 'Az alapérték nem állítható be (hibakód: ' + x + ').',
+      nincs_kodmezo: 'A Projektinfóban nem található a „Projekt kód” mező.',
+      kod_iras: 'A projekt kód nem írható be (hibakód: ' + x + ').'
+    };
+    return t[k] || h;
+  }
+
+  // --- Tervlog ---
+  var tv = null, tvModosit = false, tvIdozito = null;
+
+  function TvFrissites () {
+    if (!window.PHN || !window.PHN.Tervlog) { setTimeout (TvFrissites, 500); return; }
+    window.PHN.Tervlog ().then (function (a) {
+      tv = {
+        osszekotve: a[0], parositas: a[1], kod: a[2], nev: a[3], uzenet: a[4], hiba: a[5], fut: a[6],
+        utolso: a[7], feltoltetlen: a[8], fajlKod: a[9], mezo: a[10], javasolt: a[11], projektek: a[12] || [],
+        url: a[13], vanProjekt: a[14]
+      };
+      TvRajz ();
+      // Párosítás alatt gyakrabban kérdez
+      clearTimeout (tvIdozito);
+      if (tv.parositas || tv.fut) tvIdozito = setTimeout (TvFrissites, 2000);
+    });
+  }
+
+  function TvRajz () {
+    var k = document.getElementById ('tvKartya'), t = document.getElementById ('tvTartalom');
+    var lathato = tv.osszekotve || tv.parositas || (tv.uzenet && tv.hiba) || tv.uzenet === '#levalasztva';
+    k.style.display = lathato ? 'block' : 'none';
+    document.getElementById ('tvLink').style.display = (tv.osszekotve || tv.parositas) ? 'none' : 'block';
+    if (!lathato) return;
+
+    var h = '';
+    if (tv.parositas) {
+      if (tv.kod) {
+        h += '<div class="hamarosan">Megnyitottam a Tervlogot a böngésződben. Lépj be, ellenőrizd, hogy ugyanezt a kódot látod-e, és kattints az <b>Engedélyezem</b> gombra:</div>';
+        h += '<div class="tvkod">' + Esc (tv.kod) + '</div>';
+        h += '<div class="kicsi">Ha nem nyílt meg: tervlog.hu → a kód 15 percig érvényes.</div>';
+      } else {
+        h += '<div class="hamarosan">Kapcsolódás a Tervloghoz…</div>';
+      }
+      h += '<div class="gombok"><button onclick="TvMegszakitas ()">Mégse</button></div>';
+    } else if (tv.osszekotve) {
+      h += '<div class="sor"><span>Összekötve</span><span>' + Esc (tv.nev || 'igen') + '</span></div>';
+      h += '<div class="sor"><span>Utolsó szinkron</span><span>' + (tv.fut ? 'folyamatban…' : (tv.utolso ? new Date (tv.utolso * 1000).toLocaleTimeString ('hu-HU', { hour: '2-digit', minute: '2-digit' }) : '–')) + '</span></div>';
+      h += '<div class="sor"><span>Feltöltésre vár</span><span>' + (tv.feltoltetlen || 0) + ' munkamenet</span></div>';
+
+      if (tv.vanProjekt) {
+        h += '<div class="tvresz">';
+        var ismert = tv.projektek.filter (function (p) { return p[0].toLowerCase () === (tv.fajlKod || '').toLowerCase (); })[0];
+        if (tv.fajlKod && !tvModosit) {
+          h += '<div class="sor"><span>Projekt kód</span><span>' + Esc (tv.fajlKod) + '</span></div>';
+          h += '<div class="kicsi">' + (ismert ? Esc (ismert[1]) : 'Ilyen kódú aktív projekt nincs a Tervlogban.') + ' · <a class="link" onclick="tvModosit = true; TvRajz ()">módosítás</a></div>';
+        } else {
+          if (tv.javasolt && !tv.fajlKod) {
+            h += '<div class="hamarosan">A Tervlog ezt a fájlt a <b>' + Esc (tv.javasolt) + '</b> projekthez rendelte. Beírjam a Projektinfóba?</div>';
+            h += '<div class="gombok"><button class="fo" data-kod="' + Esc (tv.javasolt) + '" onclick="TvKodBeiras (this.dataset.kod)">Beírás</button></div>';
+            h += '<div class="kicsi" style="margin-top:8px">vagy válassz másikat:</div>';
+          } else {
+            h += '<div class="hamarosan">Melyik Tervlog-projekthez tartozik ez a fájl? A kód a Projektinfó „' + Esc (tv.mezo || 'Projekt kód') + '” mezőjébe kerül.</div>';
+          }
+          h += '<select id="tvValaszto"><option value="">– válassz projektet –</option>' +
+               tv.projektek.slice ().sort (function (x, y) { return x[0].localeCompare (y[0], 'hu', { numeric: true }); }).map (function (p) {
+                 return '<option value="' + Esc (p[0]) + '"' + (p[0] === tv.fajlKod ? ' selected' : '') + '>' + Esc (p[0] + ' – ' + p[1]) + '</option>';
+               }).join ('') + '</select>';
+          h += '<div class="gombok"><button class="fo" onclick="TvKodBeiras (document.getElementById (\'tvValaszto\').value)">Beírás</button>' +
+               (tvModosit ? '<button onclick="tvModosit = false; TvRajz ()">Mégse</button>' : '') + '</div>';
+        }
+        h += '<div id="tvKodUzenet"></div></div>';
+      }
+      h += '<div class="gombok"><button onclick="TvSzinkron ()">Szinkron most</button><button onclick="TvLevalasztas (this)">Leválasztás</button></div>';
+    }
+    if (tv.uzenet) h += '<div class="' + (tv.hiba ? 'tvhiba' : 'tvok') + '">' + Esc (HibaSzoveg (tv.uzenet)) + '</div>';
+
+    // a lenyíló választást ne írja felül a 10 mp-es frissítés
+    var v = document.getElementById ('tvValaszto');
+    if (v && document.activeElement === v) return;
+    t.innerHTML = h;
+  }
+
+  function TvParositas () { window.PHN.TervlogParositas ().then (TvFrissites); }
+  function TvMegszakitas () { window.PHN.TervlogMegszakitas ().then (TvFrissites); }
+  function TvSzinkron () { window.PHN.TervlogSzinkron ().then (function () { setTimeout (TvFrissites, 300); }); }
+  function TvLevalasztas (gomb) {
+    // kétlépcsős megerősítés (a beépített böngészőben nincs confirm ablak)
+    if (!gomb.dataset.biztos) {
+      gomb.dataset.biztos = '1';
+      gomb.textContent = 'Biztosan leválasztod? (a mérés megy tovább)';
+      setTimeout (function () { delete gomb.dataset.biztos; gomb.textContent = 'Leválasztás'; }, 5000);
+      return;
+    }
+    window.PHN.TervlogLevalasztas ().then (TvFrissites);
+  }
+  function TvKodBeiras (kod) {
+    if (!kod) return;
+    window.PHN.ProjektKodBeirasa (kod).then (function (hiba) {
+      tvModosit = false;
+      if (hiba) {
+        TvRajz ();
+        var u = document.getElementById ('tvKodUzenet');
+        if (u) { u.className = 'tvhiba'; u.textContent = HibaSzoveg (hiba); }
+      } else {
+        TvFrissites ();
+      }
     });
   }
 
   var eredetiFrissites = Frissites;
-  Frissites = function () { eredetiFrissites (); MunkaidoFrissitese (); };
+  Frissites = function () { eredetiFrissites (); MunkaidoFrissitese (); TvFrissites (); };
 
   Frissites ();
-  setInterval (MunkaidoFrissitese, 10000);
+  setInterval (function () { MunkaidoFrissitese (); TvFrissites (); }, 10000);
 </script>
 </body>
 </html>
