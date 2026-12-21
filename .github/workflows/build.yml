@@ -30,7 +30,7 @@ jobs:
 
       - name: Fordítás és csomagolás
         run: |
-          python Tools/BuildAddOn.py --configFile config.json --acVersion 27 --buildConfig RelWithDebInfo --package
+          python Tools/BuildAddOn.py --configFile config.json --acVersion 27 --buildConfig RelWithDebInfo --package --forDistribution
 
       - name: Csomag megkeresése
         id: csomag
@@ -40,7 +40,7 @@ jobs:
           echo "zip=$f" >> "$GITHUB_OUTPUT"
 
       - name: Letölthető csomag (Actions)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: PHN_Asszisztens-AC27-Win
           path: ${{ steps.csomag.outputs.zip }}
