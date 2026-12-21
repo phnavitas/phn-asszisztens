@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<title>PHN Asszisztens</title>
+<style>
+  :root {
+    --hatter: #f4efe6;
+    --kartya: #fffdf9;
+    --szoveg: #2b2723;
+    --halvany: #8a8178;
+    --vonal: #e3dacb;
+    --kiemelt: #2f6f4f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 14px;
+    font-family: "Segoe UI", system-ui, sans-serif; font-size: 13px;
+    background: var(--hatter); color: var(--szoveg);
+  }
+  h1 { font-size: 15px; margin: 0 0 2px; letter-spacing: .2px; }
+  .alcim { color: var(--halvany); font-size: 11px; margin-bottom: 14px; }
+  .kartya {
+    background: var(--kartya); border: 1px solid var(--vonal); border-radius: 10px;
+    padding: 12px 14px; margin-bottom: 12px;
+  }
+  .kartya h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--halvany); margin: 0 0 8px; }
+  .sor { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
+  .sor span:first-child { color: var(--halvany); }
+  .sor span:last-child { text-align: right; word-break: break-all; }
+  .allapot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #c9b9a3; margin-right: 6px; }
+  .allapot.ok { background: var(--kiemelt); }
+  button {
+    border: 1px solid var(--vonal); background: var(--kartya); border-radius: 8px;
+    padding: 6px 12px; font: inherit; cursor: pointer;
+  }
+  button:hover { border-color: var(--kiemelt); }
+  .hamarosan { color: var(--halvany); font-size: 12px; line-height: 1.5; }
+</style>
+</head>
+<body>
+  <h1>PHN Asszisztens</h1>
+  <div class="alcim" id="verzio">betöltés…</div>
+
+  <div class="kartya">
+    <h2><span class="allapot" id="kapcsolat"></span>Megnyitott projekt</h2>
+    <div class="sor"><span>Név</span><span id="nev">–</span></div>
+    <div class="sor"><span>Hely</span><span id="hely">–</span></div>
+    <div class="sor"><span>Csapatmunka</span><span id="csapat">–</span></div>
+    <div style="margin-top:10px"><button onclick="Frissites()">Frissítés</button></div>
+  </div>
+
+  <div class="kartya">
+    <h2>Hamarosan</h2>
+    <div class="hamarosan">
+      Munkaidőmérés (Tervlog)<br>
+      Kedvencek ablak<br>
+      Műleírás-szerkesztő
+    </div>
+  </div>
+
+<script>
+  function Beir (id, ertek) { document.getElementById (id).textContent = ertek; }
+
+  function Frissites () {
+    if (!window.PHN || !window.PHN.ProjektAdatok) {
+      setTimeout (Frissites, 300);
+      return;
+    }
+    window.PHN.ProjektAdatok ().then (function (a) {
+      // a = [Archicad verzió, bővítmény verzió, projekt neve, útvonal, mentetlen, csapatmunka]
+      Beir ('verzio', 'Archicad ' + a[0] + ' · bővítmény ' + a[1]);
+      if (a[4]) {
+        Beir ('nev', 'mentetlen projekt');
+        Beir ('hely', '–');
+      } else {
+        Beir ('nev', a[2] || '–');
+        Beir ('hely', a[3] || '–');
+      }
+      Beir ('csapat', a[5] ? 'igen' : 'nem');
+      document.getElementById ('kapcsolat').className = 'allapot ok';
+    });
+  }
+
+  Frissites ();
+</script>
+</body>
+</html>

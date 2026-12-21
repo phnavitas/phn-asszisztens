@@ -1,0 +1,13 @@
+{
+    "addOnName": "PHN_Asszisztens",
+    "defaultLanguage": "INT",
+    "languages": [
+        "INT"
+    ],
+    "version": "0.1.0",
+    "copyright": {
+        "name": "PH Navitas Kft.",
+        "year": "2026-%Y"
+    },
+    "description": "PHN Asszisztens - irodai segédpaletta (munkaidő, kedvencek, műleírás)"
+}

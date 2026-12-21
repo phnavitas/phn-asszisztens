@@ -1,0 +1,20 @@
+﻿#include "ResourceIds.hpp"
+
+'STR#' ID_ADDON_INFO "Add-on Name and Description" {
+/* [  1] */		"PHN Asszisztens"
+/* [  2] */		"PH Navitas irodai segédpaletta"
+}
+
+'STR#' ID_PALETTA_MENU "Strings for the Menu" {
+/* [  1] */		"PHN Asszisztens^ES^EE^EI^ED^EW^E3^EL"
+}
+
+/* --- Dokkolható böngészős paletta ------------------------------------------ */
+
+'GDLG'  ID_PALETTA    Palette | topCaption | close | grow   0   0  360  520  "PHN Asszisztens"  {
+/* [  1] */ Browser			0   0  360  520
+}
+
+'DLGH'  ID_PALETTA  DLG_PHN_Asszisztens_Paletta {
+1	"Böngésző"		Browser_0
+}

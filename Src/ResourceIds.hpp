@@ -1,0 +1,9 @@
+#ifndef RESOURCEIDS_HPP
+#define RESOURCEIDS_HPP
+
+#define ID_ADDON_INFO		32000
+#define ID_PALETTA_MENU		32500
+#define ID_PALETTA			32500
+#define ID_PALETTA_HTML		100
+
+#endif

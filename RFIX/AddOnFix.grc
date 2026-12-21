@@ -1,0 +1,14 @@
+﻿#include "ResourceIds.hpp"
+
+'MDID' 32500 "Add-On Identifier" {
+	1 /* Fejlesztői azonosító (privát használat) */
+	0x50484E41 /* Helyi azonosító: "PHNA" */
+}
+
+'GICN' 10001 "AddOnIcon" {
+	"AddOnIcon"
+}
+
+'DATA' ID_PALETTA_HTML "Paletta HTML" {
+	"Paletta.html"
+}
