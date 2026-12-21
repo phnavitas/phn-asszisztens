@@ -577,7 +577,7 @@ GS::UniString AblakKep ()
 	fajl.fileTypeID = APIFType_PNGFile;
 	fajl.file = &hely;
 	API_SavePars_Picture kep = {};
-	kep.colorDepth = TrueColorDepth;
+	kep.colorDepth = APIColorDepth_TC24;
 	kep.view2D = ablak.typeID != APIWind_3DModelID;
 	kep.crop = true;
 	GSErrCode err = ACAPI_ProjectOperation_Save (&fajl, &kep);

@@ -1,1 +1,132 @@
-<meta charset="utf-8">x
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<title>PHN Műleírás</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --hatter: #f3f3f3; --kartya: #fff; --szoveg: #1f1f1f; --halvany: #666; --vonal: #dcdcdc;
+    --kiemelt: #2f6f4f; --folt: #ececec; --hiba: #b03030; --figy: #9a6200; --asztal: #d9d9d9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --hatter: #262626; --kartya: #313131; --szoveg: #e8e8e8; --halvany: #a8a8a8; --vonal: #474747;
+      --kiemelt: #5fb38a; --folt: #3c3c3c; --hiba: #ff8a80; --figy: #ffc266; --asztal: #1b1b1b;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; grid-template-rows: auto 1fr; font: 13px/1.45 "Segoe UI", system-ui, sans-serif; background: var(--hatter); color: var(--szoveg); }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button { border: 1px solid var(--vonal); background: var(--kartya); border-radius: 6px; padding: 5px 11px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--kiemelt); }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--kiemelt); outline-offset: 1px; }
+  .fo { background: var(--kiemelt); border-color: var(--kiemelt); color: #fff; }
+  @media (prefers-color-scheme: dark) { .fo { color: #10241a; } }
+  .link { border: 0; background: none; padding: 0; color: var(--kiemelt); text-decoration: underline; }
+  input[type=text], input[type=number], select, textarea { border: 1px solid var(--vonal); border-radius: 6px; background: var(--kartya); padding: 5px 8px; width: 100%; }
+  input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--kiemelt); flex: none; }
+  textarea { resize: vertical; line-height: 1.5; min-height: 90px; }
+
+  #sav { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--kartya); border-bottom: 1px solid var(--vonal); flex-wrap: wrap; }
+  #sav .nev { font-weight: 600; margin-right: 4px; }
+  #allapot { color: var(--halvany); font-size: 12px; flex: 1; min-width: 140px; }
+  #allapot.hiba { color: var(--hiba); }
+
+  #fo { display: grid; grid-template-columns: 250px minmax(340px, 1fr) minmax(320px, 1fr); min-height: 0; }
+  #fo.keskeny { grid-template-columns: 250px 1fr; }
+  #fo.keskeny #nezet { display: none; }
+  #lista, #szerk, #nezet { overflow: auto; min-height: 0; }
+  #lista { border-right: 1px solid var(--vonal); padding: 8px; }
+  #szerk { padding: 16px 18px 60px; }
+  #nezet { background: var(--asztal); padding: 16px; border-left: 1px solid var(--vonal); }
+
+  .csop { font-size: 11px; color: var(--halvany); margin: 12px 6px 4px; font-weight: 600; }
+  .tetel { display: flex; align-items: center; gap: 7px; padding: 5px 6px; border-radius: 6px; cursor: pointer; border-top: 2px solid transparent; }
+  .tetel:hover { background: var(--folt); }
+  .tetel.akt { background: var(--folt); font-weight: 600; }
+  .tetel.ki .c { color: var(--halvany); }
+  .tetel .c { flex: 1; min-width: 0; line-height: 1.3; }
+  .tetel .sz { color: var(--halvany); font-variant-numeric: tabular-nums; margin-right: 3px; }
+  .tetel.cel { border-top-color: var(--kiemelt); }
+  .fogo { cursor: grab; color: var(--halvany); font-size: 12px; letter-spacing: -2px; padding-right: 3px; user-select: none; }
+  .pont { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--vonal); }
+  .pont.ok { background: #2fa36b; } .pont.figy { background: #e09a2b; } .pont.hiany { background: #c94040; }
+
+  h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  h2 { font-size: 14px; margin: 20px 0 6px; font-weight: 600; }
+  .fejsor { display: flex; gap: 8px; align-items: center; }
+  .fejsor h1 { flex: 1; }
+  .jog { color: var(--halvany); font-size: 12px; margin: 3px 0 12px; }
+  .halv { color: var(--halvany); font-size: 12px; }
+  .gsor { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  .urlap { display: grid; grid-template-columns: minmax(130px, 38%) 1fr; gap: 6px 10px; align-items: center; }
+  .urlap label { color: var(--halvany); }
+  .felul { border-color: var(--kiemelt) !important; }
+  .uzi { padding: 8px 10px; border-radius: 6px; background: var(--folt); margin: 8px 0; }
+  .uzi.hiba { color: var(--hiba); } .uzi.figy { color: var(--figy); }
+
+  table.t { width: 100%; border-collapse: collapse; margin: 6px 0; }
+  table.t th { text-align: left; font-weight: 500; color: var(--halvany); font-size: 12px; padding: 4px; border-bottom: 1px solid var(--vonal); }
+  table.t td { padding: 3px 4px; border-bottom: 1px solid var(--vonal); vertical-align: middle; }
+  table.t .j { text-align: right; font-variant-numeric: tabular-nums; }
+  table.t input[type=text], table.t select { padding: 3px 6px; }
+  .x { border: 0; background: none; padding: 2px 6px; color: var(--halvany); }
+  .x:hover { color: var(--hiba); }
+  .doboz { border: 1px solid var(--vonal); border-radius: 8px; background: var(--kartya); margin: 8px 0; padding: 10px 12px; }
+  .doboz.ki { opacity: .6; }
+  .doboz .fejsor { margin-bottom: 4px; }
+  .jel { width: 62px !important; font-weight: 600; }
+  .vag { display: inline-flex; border: 1px solid var(--vonal); border-radius: 6px; overflow: hidden; }
+  .vag button { border: 0; border-radius: 0; padding: 3px 9px; }
+  .vag button.akt { background: var(--kiemelt); color: #fff; }
+  @media (prefers-color-scheme: dark) { .vag button.akt { color: #10241a; } }
+  .kepek { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .kepek img, .bor { width: 100%; border: 1px solid var(--vonal); border-radius: 6px; display: block; background: #fff; }
+  .bor { max-height: 220px; object-fit: contain; }
+  .ell { display: flex; gap: 9px; padding: 7px 0; border-bottom: 1px solid var(--vonal); align-items: baseline; }
+  .ell .pont { position: relative; top: -1px; }
+  .ell .b { flex: 1; }
+
+  /* Előnézet: a lap mindig fehér, mert nyomtatott oldalt mutat */
+  .lap { background: #fff; color: #1a1a1a; max-width: 620px; margin: 0 auto 14px; padding: 44px 42px 44px 52px; box-shadow: 0 1px 5px rgba(0,0,0,.22); color-scheme: light; overflow-wrap: break-word; }
+  .lap h1 { font-size: 1.35em; margin: 0 0 .7em; }
+  .lap h3 { font-size: 1em; margin: 1em 0 .25em; }
+  .lap p { margin: 0 0 .5em; }
+  .lap ul { margin: 0 0 .6em; padding-left: 1.3em; }
+  .lap table { width: 100%; border-collapse: collapse; margin: .4em 0 1em; font-size: .92em; table-layout: fixed; }
+  .lap th, .lap td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #d5d5d5; vertical-align: top; }
+  .lap th { border-bottom: 1.5px solid #666; font-weight: 600; }
+  .lap .j { text-align: right; }
+  .lap .ossz td { font-weight: 700; border-bottom: 0; }
+  .lap img { max-width: 100%; display: block; margin: .5em auto; }
+  .lap .alair { margin-top: 3em; margin-left: 50%; border-top: 1px solid #555; padding-top: 5px; text-align: center; }
+  .lap .hianyzik { background: #ffe7a8; }
+  .lap .rossz { color: #a32020; font-weight: 600; }
+  .lap .jogh { color: #777; font-size: .8em; font-weight: 400; margin: -.6em 0 1em; }
+  .lap .kapcs { color: #666; font-size: .88em; text-align: center; margin-bottom: 1em; }
+</style>
+</head>
+<body>
+  <div id="sav">
+    <span class="nev">Műszaki leírás</span>
+    <button data-lap="adatlap">Adatlap</button>
+    <button data-lap="stilus">Stílus</button>
+    <button data-lap="ellenorzes" id="ellGomb">Ellenőrzés</button>
+    <span id="allapot" role="status">Betöltés…</span>
+    <button id="frissGomb" title="Projektinfó, tervlapok, zónák, szerkezetek újraolvasása">Frissítés a modellből</button>
+    <button id="nezetGomb">Előnézet elrejtése</button>
+    <button id="wordGomb">Word</button>
+    <button id="pdfGomb" class="fo">PDF</button>
+  </div>
+  <div id="fo">
+    <nav id="lista"></nav>
+    <main id="szerk"></main>
+    <aside id="nezet"></aside>
+  </div>
+<script src="MuleirasSablon.js"></script>
+<script src="Muleiras.js"></script>
+</body>
+</html>
