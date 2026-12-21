@@ -12,3 +12,27 @@
 'DATA' ID_PALETTA_HTML "Paletta HTML" {
 	"Paletta.html"
 }
+
+'DATA' ID_MULEIRAS_HTML "Muleiras HTML" {
+	"Muleiras.html"
+}
+
+'DATA' ID_MULEIRAS_JS "Muleiras JS" {
+	"Muleiras.js"
+}
+
+'DATA' ID_MULEIRAS_SABLON "Muleiras sablonok" {
+	"MuleirasSablon.js"
+}
+
+'DATA' ID_DOCX_JS "docx" {
+	"docx.js"
+}
+
+'DATA' ID_PDFMAKE_JS "pdfmake" {
+	"pdfmake.js"
+}
+
+'DATA' ID_VFS_JS "Roboto" {
+	"vfs_fonts.js"
+}

@@ -5,5 +5,12 @@
 #define ID_PALETTA_MENU		32500
 #define ID_PALETTA			32500
 #define ID_PALETTA_HTML		100
+#define ID_MULEIRAS			32510
+#define ID_MULEIRAS_HTML	110
+#define ID_MULEIRAS_JS		111
+#define ID_MULEIRAS_SABLON	112
+#define ID_DOCX_JS			113
+#define ID_PDFMAKE_JS		114
+#define ID_VFS_JS			115
 
 #endif

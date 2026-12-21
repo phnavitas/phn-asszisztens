@@ -7,6 +7,7 @@
 
 'STR#' ID_PALETTA_MENU "Strings for the Menu" {
 /* [  1] */		"PHN Asszisztens^ES^EE^EI^ED^EW^E3^EL"
+/* [  2] */		"PHN Műleírás^ES^EE^EI^ED^EW^E3^EL"
 }
 
 /* --- Dokkolható böngészős paletta ------------------------------------------ */
@@ -17,4 +18,14 @@
 
 'DLGH'  ID_PALETTA  DLG_PHN_Asszisztens_Paletta {
 1	"Böngésző"		Browser_0
+}
+
+/* --- Műleírás-szerkesztő ---------------------------------------------------- */
+
+'GDLG'  ID_MULEIRAS    Palette | topCaption | close | grow   0   0  1180  760  "PHN Műleírás"  {
+/* [  1] */ Browser			0   0  1180  760
+}
+
+'DLGH'  ID_MULEIRAS  DLG_PHN_Muleiras {
+1	"Szerkesztő"		Browser_0
 }

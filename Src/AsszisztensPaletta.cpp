@@ -10,6 +10,8 @@ static const GS::Guid palettaGuid ("{6B1E3C2A-9D47-4F0B-8E2A-5C7D1F3A9B64}");
 
 GS::Ref<AsszisztensPaletta> AsszisztensPaletta::peldany;
 
+void MuleirasKiBe ();		// AddOnMain.cpp
+
 // --- Segédfüggvények ----------------------------------------------------------
 
 static GS::UniString HtmlBetoltese ()
@@ -284,6 +286,11 @@ void AsszisztensPaletta::JSObjektumRegisztralasa ()
 		GS::UniString nev, json;
 		NevEsJson (JSSzoveg (param), nev, json);
 		return JSErtek (Profil::Leiras (nev, Profil::ErtekekBeolvasasa (json)));
+	}));
+
+	phn->AddItem (new JS::Function ("MuleirasMegnyitasa", [] (GS::Ref<JS::Base>) {
+		MuleirasKiBe ();
+		return JSErtek (true);
 	}));
 
 	phn->AddItem (new JS::Function ("Tervlog", [] (GS::Ref<JS::Base>) {

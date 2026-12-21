@@ -28,5 +28,5 @@ GenerateAddOnProject (CMakeTarget ${AC_VERSION} "${AC_API_DEVKIT_DIR}" ${AddOnSo
 
 # Tervlog-összekötés: WinHTTP + DPAPI.
 if (WIN32)
-    target_link_libraries (CMakeTarget winhttp crypt32)
+    target_link_libraries (CMakeTarget winhttp crypt32 comdlg32)
 endif ()

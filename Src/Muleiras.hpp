@@ -1,0 +1,44 @@
+// PHN Asszisztens – műleírás: adatok kigyűjtése a modellből, tárolás a .pln-ben, fájlok.
+//
+// A dokumentumot az oldal (Muleiras.html) állítja össze; ez a modul csak nyers
+// adatot ad (JSON) és tárol. A hibák #kód formában mennek vissza.
+
+#ifndef MULEIRAS_HPP
+#define MULEIRAS_HPP
+
+#include "APIEnvir.h"
+#include "ACAPinc.h"
+
+namespace Muleiras {
+
+// Projektnyitás, -zárás után hívandó: a régi projekthez tartozó mentések ettől érvénytelenek.
+void			ProjektValtas ();
+
+// {"projekt": sorszám, "nev": "...", "doc": "<a tárolt dokumentum JSON-ja>"}
+GS::UniString	Betoltes ();
+
+// Paraméter: "sorszám\n<dokumentum JSON>"
+GS::UniString	Mentes (const GS::UniString& param);
+
+// Projektinfó, tervlapok, emeletek, zónák, réteges és egyszerű szerkezetek (JSON)
+GS::UniString	Adatok ();
+
+// Az aktuális Archicad-ablak képe data URI-ként
+GS::UniString	AblakKep ();
+
+// Paraméter: "fájlnév\n<base64>"; mentés párbeszéddel, majd megnyitás. "" = siker, "#megse" = mégse
+GS::UniString	FajlMentes (const GS::UniString& param);
+
+// Betűkészlet a Windows Fonts mappájából, base64 (csak előre megadott fájlnevek)
+GS::UniString	Betu (const GS::UniString& fajlnev);
+
+// Irodai (gépenkénti) sablonok, logó: %APPDATA%\PHN Asszisztens\muleiras_sablonok.json
+GS::UniString	Sablonok ();
+GS::UniString	SablonMentes (const GS::UniString& json);
+
+// A szerkesztő fájljait kiírja a felhasználói mappába; az oldal file:// címe (üres = hiba)
+GS::UniString	OldalCime ();
+
+}
+
+#endif
