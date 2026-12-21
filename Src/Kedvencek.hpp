@@ -14,6 +14,7 @@ struct Kedvenc {
 	GS::UniString	nev;
 	GS::UniString	tipus;		// az eszköz helyi neve (pl. Fal, Födém)
 	GS::UniString	mappa;		// mappaútvonal " / " elválasztással
+	GS::UniString	kulcs;		// ikonkulcs: fal, fodem, teto, oszlop, gerenda, ablak, ajto, targy, ...
 };
 
 std::vector<Kedvenc>	Lista ();

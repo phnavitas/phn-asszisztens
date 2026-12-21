@@ -84,6 +84,7 @@ static GS::Ref<JS::Base> KedvencLista ()
 		sor->AddItem (JSErtek (k.nev));
 		sor->AddItem (JSErtek (k.tipus));
 		sor->AddItem (JSErtek (k.mappa));
+		sor->AddItem (JSErtek (k.kulcs));
 		tomb->AddItem (sor);
 	}
 	return tomb;

@@ -57,18 +57,32 @@
   .oldal { display: none; }
   .oldal.aktiv { display: block; }
   input[type=search] { width: 100%; padding: 7px 10px; border: 1px solid var(--vonal); border-radius: 8px; background: var(--kartya); font: inherit; }
-  details { margin: 2px 0; }
-  summary { cursor: pointer; padding: 5px 2px; font-weight: 600; font-size: 12px; list-style: none; }
-  summary::before { content: '▸ '; color: var(--halvany); }
-  details[open] > summary::before { content: '▾ '; }
-  details details { margin-left: 12px; }
-  .kv { display: flex; justify-content: space-between; gap: 6px; padding: 5px 8px; border-radius: 6px; cursor: pointer; }
-  .kv:hover { background: #efe7da; }
-  .kv.kijelolt { background: #e2efe6; }
-  .kv .t { color: var(--halvany); font-size: 11px; white-space: nowrap; }
-  .elonezet { position: sticky; top: 0; z-index: 2; }
+  .ut { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 10px 0 8px; font-size: 12px; }
+  .ut a { color: var(--kiemelt); cursor: pointer; text-decoration: none; }
+  .ut span.sep { color: var(--halvany); }
+  .csempek { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .csempe { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--vonal); border-radius: 10px; background: var(--kartya); cursor: pointer; transition: border-color .15s, transform .15s; }
+  .csempe:hover { border-color: var(--kiemelt); transform: translateY(-1px); }
+  .csempe .ik { width: 34px; height: 34px; border-radius: 8px; background: #efe7da; display: flex; align-items: center; justify-content: center; flex: none; }
+  .csempe .ik svg { width: 22px; height: 22px; }
+  .csempe .nv { font-weight: 600; font-size: 12px; line-height: 1.25; }
+  .csempe .db { color: var(--halvany); font-size: 11px; }
+  .kartyak { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin-top: 4px; }
+  .kk { border: 1px solid var(--vonal); border-radius: 10px; background: var(--kartya); cursor: pointer; overflow: hidden; transition: border-color .15s, box-shadow .15s; }
+  .kk:hover { border-color: var(--kiemelt); }
+  .kk.kijelolt { border-color: var(--kiemelt); box-shadow: 0 0 0 2px rgba(47,111,79,.25); }
+  .kk .kep { height: 72px; background: #fff; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid var(--vonal); position: relative; }
+  .kk .kep img { max-width: 100%; max-height: 100%; }
+  .kk .kep .ti { position: absolute; left: 5px; top: 5px; width: 18px; height: 18px; border-radius: 5px; background: rgba(239,231,218,.95); display: flex; align-items: center; justify-content: center; }
+  .kk .kep .ti svg { width: 13px; height: 13px; }
+  .kk .kep .helyorzo svg { width: 28px; height: 28px; opacity: .35; }
+  .kk .cim { padding: 6px 7px; font-size: 11px; line-height: 1.3; word-break: break-word; }
+  .alcimsor { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--halvany); margin: 12px 0 6px; }
+  .elonezet { position: sticky; top: 0; z-index: 2; box-shadow: 0 4px 10px rgba(60,40,10,.06); }
   .kepek { display: flex; gap: 8px; margin: 8px 0; }
   .kepek img { width: 50%; max-width: 160px; background: #fff; border: 1px solid var(--vonal); border-radius: 6px; min-height: 60px; }
+  .fo { background: var(--kiemelt); color: #fff; border-color: var(--kiemelt); }
+  .fo:hover { filter: brightness(1.08); }
   .uzenet { font-size: 12px; margin-top: 6px; }
   .uzenet.hiba { color: #a33; }
   .gombok { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
@@ -88,12 +102,12 @@
       <h2 id="kvNev">–</h2>
       <div class="kicsi" id="kvTipus"></div>
       <div class="kepek"><img id="kvKep2D" alt=""><img id="kvKep3D" alt=""></div>
-      <div class="gombok"><button onclick="KedvencAlkalmazasa ()">Használat (eszköz beállítása)</button></div>
+      <div class="gombok"><button class="fo" onclick="KedvencAlkalmazasa ()">Használat</button><button onclick="ReszletBezarasa ()">Bezárás</button></div>
       <div class="uzenet" id="kvUzenet"></div>
     </div>
-    <input type="search" id="kvKereses" placeholder="Keresés a kedvencek között…" oninput="KedvencekRajzolasa ()">
-    <div class="kicsi" id="kvDarab" style="margin:6px 0">betöltés…</div>
-    <div id="kvFa"></div>
+    <input type="search" id="kvKereses" placeholder="Keresés: név, típus, mappa…" oninput="Rajzolas ()">
+    <div class="ut" id="kvUt"></div>
+    <div id="kvTartalom"><div class="kicsi">betöltés…</div></div>
     <div class="gombok"><button onclick="KedvencekBetoltese ()">Lista frissítése</button></div>
   </div>
 
@@ -198,71 +212,181 @@
   }
 
   // --- Kedvencek ---
-  var kedvencek = null, kijelolt = null;
+  var IKON = {
+    fal:       '<path d="M3 6h18v12H3z M3 12h18 M9 6v6 M15 12v6"/>',
+    fodem:     '<path d="M3 10h18v4H3z M5 14v5 M19 14v5"/>',
+    teto:      '<path d="M2 14 12 5l10 9 M5 12v7h14v-7"/>',
+    oszlop:    '<path d="M8 3h8v18H8z M6 3h12 M6 21h12"/>',
+    gerenda:   '<path d="M3 9h18v5H3z M5 14v6 M19 14v6"/>',
+    ablak:     '<path d="M5 4h14v16H5z M12 4v16 M5 12h14"/>',
+    ajto:      '<path d="M6 3h12v18H6z M15 12h.01"/>',
+    targy:     '<path d="M12 3 3 8v8l9 5 9-5V8z M3 8l9 5 9-5 M12 13v8"/>',
+    lampa:     '<path d="M9 18h6 M10 21h4 M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
+    terep:     '<path d="M2 18 8 9l4 6 3-4 7 7z"/>',
+    kota:      '<path d="M3 12h18 M3 8v8 M21 8v8 M6 10l-3 2 3 2 M18 10l3 2-3 2"/>',
+    felirat:   '<path d="M5 5h14 M12 5v14 M9 19h6"/>',
+    zona:      '<path d="M4 4h16v16H4z M8 10h8 M8 14h5"/>',
+    kitoltes:  '<path d="M4 4h16v16H4z M4 12 12 4 M4 20 20 4 M12 20l8-8"/>',
+    vonal:     '<path d="M4 18 20 6"/>',
+    fuggonyfal:'<path d="M4 3h16v18H4z M9.3 3v18 M14.7 3v18 M4 12h16"/>',
+    hej:       '<path d="M3 17c3-9 15-9 18 0"/>',
+    tetoablak: '<path d="M2 15 12 6l10 9 M9 11h6v4H9z"/>',
+    morf:      '<path d="M5 17 9 5l10 4-3 10z"/>',
+    lepcso:    '<path d="M3 20h4v-4h4v-4h4V8h4V4"/>',
+    korlat:    '<path d="M3 8h18 M5 8v12 M12 8v12 M19 8v12"/>',
+    nyilas:    '<path d="M4 4h16v16H4z M9 9h6v6H9z"/>',
+    mappa:     '<path d="M3 6h7l2 2h9v11H3z"/>',
+    egyeb:     '<circle cx="12" cy="12" r="7"/>'
+  };
+  function Ikon (k) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="#5b5046" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + (IKON[k] || IKON.egyeb) + '</svg>';
+  }
+
+  var kedvencek = null, kijelolt = null, utvonal = [], kepCache = {}, kepSor = [], kepFut = 0;
 
   function KedvencekBetoltese () {
     if (!window.PHN || !window.PHN.Kedvencek) { setTimeout (KedvencekBetoltese, 300); return; }
-    Beir ('kvDarab', 'betöltés…');
+    document.getElementById ('kvTartalom').innerHTML = '<div class="kicsi">betöltés…</div>';
     window.PHN.Kedvencek ().then (function (l) {
-      kedvencek = (l || []).map (function (k) { return { nev: k[0], tipus: k[1], mappa: k[2] || '(mappa nélkül)' }; });
-      KedvencekRajzolasa ();
+      kedvencek = (l || []).map (function (k) {
+        var m = (k[2] || '').split (' / ').filter (function (x) { return x; });
+        if (m.length && /PHN Alap/.test (m[0])) m = m.slice (1);   // a gyökérmappát nem mutatjuk külön
+        return { nev: k[0], tipus: k[1], mappa: m, kulcs: k[3] || 'egyeb' };
+      });
+      Rajzolas ();
     });
   }
 
-  function KedvencekRajzolasa () {
+  function Rendez (a, b) { return a.localeCompare (b, 'hu', { numeric: true }); }
+  function Szep (m) { return m.replace (/^\d+\s*[-.]\s*/, ''); }
+
+  function Csomopont (ut) {
+    // A megadott mappaúton belüli almappák és közvetlen elemek
+    var al = {}, elemek = [];
+    kedvencek.forEach (function (k) {
+      for (var i = 0; i < ut.length; i++) if (k.mappa[i] !== ut[i]) return;
+      if (k.mappa.length > ut.length) {
+        var n = k.mappa[ut.length];
+        al[n] = al[n] || { db: 0, tipusok: {} };
+        al[n].db++;
+        al[n].tipusok[k.kulcs] = (al[n].tipusok[k.kulcs] || 0) + 1;
+      } else {
+        elemek.push (k);
+      }
+    });
+    return { al: al, elemek: elemek };
+  }
+
+  function FoTipus (t) {
+    var max = 0, kulcs = 'mappa';
+    Object.keys (t).forEach (function (k) { if (t[k] > max) { max = t[k]; kulcs = k; } });
+    return kulcs;
+  }
+
+  function Kartyak (lista) {
+    return '<div class="kartyak">' + lista.sort (function (a, b) { return Rendez (a.nev, b.nev); }).map (function (k) {
+      var kep = kepCache[k.nev];
+      return '<div class="kk' + (kijelolt && kijelolt.nev === k.nev ? ' kijelolt' : '') + '" data-nev="' + Esc (k.nev) + '" title="' + Esc (k.nev + ' – ' + k.tipus) + '" ' +
+        'onclick="Kijeles (this.dataset.nev)" ondblclick="Kijeles (this.dataset.nev); KedvencAlkalmazasa ()">' +
+        '<div class="kep"><span class="ti">' + Ikon (k.kulcs) + '</span>' +
+        (kep ? '<img src="' + kep + '">' : '<span class="helyorzo">' + Ikon (k.kulcs) + '</span>') + '</div>' +
+        '<div class="cim">' + Esc (k.nev) + '</div></div>';
+    }).join ('') + '</div>';
+  }
+
+  function Rajzolas () {
     if (!kedvencek) return;
     var q = document.getElementById ('kvKereses').value.trim ().toLowerCase ();
-    var szurt = kedvencek.filter (function (k) {
-      return !q || (k.nev + ' ' + k.tipus + ' ' + k.mappa).toLowerCase ().indexOf (q) >= 0;
-    });
-    Beir ('kvDarab', szurt.length + ' kedvenc' + (q ? ' (szűrve)' : ''));
+    var ut = document.getElementById ('kvUt'), tart = document.getElementById ('kvTartalom');
 
-    // Mappafa építése
-    var gyoker = { al: {}, elemek: [] };
-    szurt.forEach (function (k) {
-      var csomo = gyoker;
-      k.mappa.split (' / ').forEach (function (m) {
-        csomo.al[m] = csomo.al[m] || { al: {}, elemek: [] };
-        csomo = csomo.al[m];
-      });
-      csomo.elemek.push (k);
-    });
-
-    function Rajz (csomo) {
-      var h = '';
-      Object.keys (csomo.al).sort (function (a, b) { return a.localeCompare (b, 'hu', { numeric: true }); }).forEach (function (m) {
-        var c = csomo.al[m];
-        h += '<details' + (q ? ' open' : '') + '><summary>' + Esc (m) + '</summary>' + Rajz (c) + '</details>';
-      });
-      csomo.elemek.sort (function (a, b) { return a.nev.localeCompare (b.nev, 'hu', { numeric: true }); }).forEach (function (k) {
-        h += '<div class="kv' + (kijelolt && kijelolt.nev === k.nev ? ' kijelolt' : '') + '" data-nev="' + Esc (k.nev) + '" ' +
-             'onclick="KedvencKijelolese (this.dataset.nev)" ondblclick="KedvencKijelolese (this.dataset.nev); KedvencAlkalmazasa ()">' +
-             '<span>' + Esc (k.nev) + '</span><span class="t">' + Esc (k.tipus) + '</span></div>';
-      });
-      return h;
+    if (q) {
+      var talalat = kedvencek.filter (function (k) { return (k.nev + ' ' + k.tipus + ' ' + k.mappa.join (' ')).toLowerCase ().indexOf (q) >= 0; });
+      ut.innerHTML = '<span class="kicsi">' + talalat.length + ' találat</span>';
+      tart.innerHTML = talalat.length ? Kartyak (talalat.slice (0, 120)) : '<div class="kicsi">Nincs találat.</div>';
+      KepekBetoltese ();
+      return;
     }
-    document.getElementById ('kvFa').innerHTML = Rajz (gyoker) || '<div class="kicsi">Nincs találat.</div>';
+
+    var h = '<a onclick="Ugras (0)">Kedvencek</a>';
+    utvonal.forEach (function (m, i) { h += '<span class="sep">›</span><a onclick="Ugras (' + (i + 1) + ')">' + Esc (Szep (m)) + '</a>'; });
+    ut.innerHTML = h;
+
+    var cs = Csomopont (utvonal);
+    var html = '';
+    var mappak = Object.keys (cs.al).sort (Rendez);
+    if (mappak.length) {
+      html += '<div class="csempek">' + mappak.map (function (m) {
+        return '<div class="csempe" data-m="' + Esc (m) + '" onclick="Belep (this.dataset.m)"><div class="ik">' + Ikon (FoTipus (cs.al[m].tipusok)) + '</div>' +
+               '<div><div class="nv">' + Esc (Szep (m)) + '</div><div class="db">' + cs.al[m].db + ' elem</div></div></div>';
+      }).join ('') + '</div>';
+    }
+    if (cs.elemek.length) {
+      if (mappak.length) html += '<div class="alcimsor">Ebben a mappában</div>';
+      html += Kartyak (cs.elemek);
+    }
+    tart.innerHTML = html || '<div class="kicsi">Üres mappa.</div>';
+    KepekBetoltese ();
   }
 
-  function KedvencKijelolese (nev) {
+  function Belep (m) { utvonal.push (m); Rajzolas (); document.getElementById ('oKedvencek').scrollIntoView (); }
+  function Ugras (n) { utvonal = utvonal.slice (0, n); Rajzolas (); }
+
+  // Előnézeti képek betöltése sorban (egyszerre kettő), gyorsítótárral
+  function KepekBetoltese () {
+    document.querySelectorAll ('.kk').forEach (function (e) {
+      var n = e.dataset.nev;
+      if (!kepCache[n] && kepSor.indexOf (n) < 0) kepSor.push (n);
+    });
+    KepKovetkezo ();
+  }
+  function KepKovetkezo () {
+    while (kepFut < 2 && kepSor.length) {
+      var n = kepSor.shift ();
+      if (kepCache[n]) continue;
+      kepFut++;
+      (function (nev) {
+        window.PHN.Elonezet ('0|' + nev).then (function (u) {
+          kepFut--;
+          kepCache[nev] = u || '';
+          if (u) document.querySelectorAll ('.kk').forEach (function (e) {
+            if (e.dataset.nev === nev) {
+              var k = e.querySelector ('.kep');
+              var h = k.querySelector ('.helyorzo');
+              if (h) { var img = document.createElement ('img'); img.src = u; k.replaceChild (img, h); }
+            }
+          });
+          KepKovetkezo ();
+        });
+      }) (n);
+    }
+  }
+
+  function Kijeles (nev) {
     kijelolt = kedvencek.filter (function (k) { return k.nev === nev; })[0];
     if (!kijelolt) return;
-    document.querySelectorAll ('.kv').forEach (function (e) { e.classList.toggle ('kijelolt', e.dataset.nev === nev); });
+    document.querySelectorAll ('.kk').forEach (function (e) { e.classList.toggle ('kijelolt', e.dataset.nev === nev); });
     document.getElementById ('kvReszlet').style.display = 'block';
     Beir ('kvNev', kijelolt.nev);
-    Beir ('kvTipus', kijelolt.tipus + ' · ' + kijelolt.mappa);
+    Beir ('kvTipus', kijelolt.tipus + ' · ' + kijelolt.mappa.map (Szep).join (' › '));
     Beir ('kvUzenet', '');
     ['kvKep2D', 'kvKep3D'].forEach (function (id) { document.getElementById (id).removeAttribute ('src'); });
     window.PHN.Elonezet ('0|' + nev).then (function (u) { if (kijelolt && kijelolt.nev === nev && u) document.getElementById ('kvKep2D').src = u; });
     window.PHN.Elonezet ('1|' + nev).then (function (u) { if (kijelolt && kijelolt.nev === nev && u) document.getElementById ('kvKep3D').src = u; });
   }
 
+  function ReszletBezarasa () {
+    kijelolt = null;
+    document.getElementById ('kvReszlet').style.display = 'none';
+    document.querySelectorAll ('.kk').forEach (function (e) { e.classList.remove ('kijelolt'); });
+  }
+
   function KedvencAlkalmazasa () {
     if (!kijelolt) return;
     var uz = document.getElementById ('kvUzenet');
+    uz.className = 'uzenet'; uz.textContent = 'Beállítás…';
     window.PHN.KedvencAlkalmazasa (kijelolt.nev).then (function (hiba) {
       uz.className = hiba ? 'uzenet hiba' : 'uzenet';
-      uz.textContent = hiba || 'Beállítva: rajzolhatsz az Archicadben.';
+      uz.textContent = hiba || 'Beállítva – rajzolhatsz az Archicadben.';
     });
   }
 
