@@ -2,6 +2,7 @@
 
 #include "AsszisztensPaletta.hpp"
 #include "Munkaido.hpp"
+#include "Kedvencek.hpp"
 
 static const GS::Guid palettaGuid ("{6B1E3C2A-9D47-4F0B-8E2A-5C7D1F3A9B64}");
 
@@ -63,6 +64,28 @@ static GS::Ref<JS::Base> ProjektAdatok ()
 	tomb->AddItem (JSErtek (utvonal));
 	tomb->AddItem (JSErtek (mentetlen));
 	tomb->AddItem (JSErtek (csapatmunka));
+	return tomb;
+}
+
+static GS::UniString JSSzoveg (GS::Ref<JS::Base> param)
+{
+	GS::Ref<JS::Value> ertek = GS::DynamicCast<JS::Value> (param);
+	if (ertek != nullptr && ertek->GetType () == JS::Value::STRING)
+		return ertek->GetString ();
+	return GS::UniString ();
+}
+
+// Kedvencek: [[név, típus, mappa], ...]
+static GS::Ref<JS::Base> KedvencLista ()
+{
+	GS::Ref<JS::Array> tomb = new JS::Array ();
+	for (const Kedvencek::Kedvenc& k : Kedvencek::Lista ()) {
+		GS::Ref<JS::Array> sor = new JS::Array ();
+		sor->AddItem (JSErtek (k.nev));
+		sor->AddItem (JSErtek (k.tipus));
+		sor->AddItem (JSErtek (k.mappa));
+		tomb->AddItem (sor);
+	}
 	return tomb;
 }
 
@@ -165,6 +188,28 @@ void AsszisztensPaletta::JSObjektumRegisztralasa ()
 
 	phn->AddItem (new JS::Function ("NaploMegnyitasa", [] (GS::Ref<JS::Base>) {
 		return JSErtek (Munkaido::NaploMegnyitasa ());
+	}));
+
+	phn->AddItem (new JS::Function ("Kedvencek", [] (GS::Ref<JS::Base>) {
+		return KedvencLista ();
+	}));
+
+	// Paraméter: "nézet|név" (nézet: 0 alaprajz, 1 3D, 2 metszet)
+	phn->AddItem (new JS::Function ("Elonezet", [] (GS::Ref<JS::Base> param) {
+		GS::UniString p = JSSzoveg (param);
+		int nezet = 0;
+		GS::UniString nev = p;
+		UIndex jel = p.FindFirst ('|');
+		if (jel != MaxUIndex) {
+			GS::UniString elso = p.GetSubstring (0, jel);
+			nezet = (elso == "1") ? 1 : ((elso == "2") ? 2 : 0);
+			nev = p.GetSubstring (jel + 1, p.GetLength () - jel - 1);
+		}
+		return JSErtek (Kedvencek::Elonezet (nev, nezet));
+	}));
+
+	phn->AddItem (new JS::Function ("KedvencAlkalmazasa", [] (GS::Ref<JS::Base> param) {
+		return JSErtek (Kedvencek::Alkalmaz (JSSzoveg (param)));
 	}));
 
 	bongeszo.RegisterAsynchJSObject (phn);

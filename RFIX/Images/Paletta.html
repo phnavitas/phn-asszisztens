@@ -51,12 +51,53 @@
   th.sz, td.sz { text-align: right; white-space: nowrap; padding-left: 8px; }
   td { padding: 4px 0; border-bottom: 1px solid var(--vonal); vertical-align: top; }
   tr:last-child td { border-bottom: none; }
+  .fulek { display: flex; gap: 4px; margin: 0 0 12px; border-bottom: 1px solid var(--vonal); }
+  .ful { border: none; background: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 6px 10px; color: var(--halvany); }
+  .ful.aktiv { color: var(--szoveg); border-bottom-color: var(--kiemelt); font-weight: 600; }
+  .oldal { display: none; }
+  .oldal.aktiv { display: block; }
+  input[type=search] { width: 100%; padding: 7px 10px; border: 1px solid var(--vonal); border-radius: 8px; background: var(--kartya); font: inherit; }
+  details { margin: 2px 0; }
+  summary { cursor: pointer; padding: 5px 2px; font-weight: 600; font-size: 12px; list-style: none; }
+  summary::before { content: '▸ '; color: var(--halvany); }
+  details[open] > summary::before { content: '▾ '; }
+  details details { margin-left: 12px; }
+  .kv { display: flex; justify-content: space-between; gap: 6px; padding: 5px 8px; border-radius: 6px; cursor: pointer; }
+  .kv:hover { background: #efe7da; }
+  .kv.kijelolt { background: #e2efe6; }
+  .kv .t { color: var(--halvany); font-size: 11px; white-space: nowrap; }
+  .elonezet { position: sticky; top: 0; z-index: 2; }
+  .kepek { display: flex; gap: 8px; margin: 8px 0; }
+  .kepek img { width: 50%; max-width: 160px; background: #fff; border: 1px solid var(--vonal); border-radius: 6px; min-height: 60px; }
+  .uzenet { font-size: 12px; margin-top: 6px; }
+  .uzenet.hiba { color: #a33; }
   .gombok { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 </style>
 </head>
 <body>
   <h1>PHN Asszisztens</h1>
   <div class="alcim" id="verzio">betöltés…</div>
+
+  <div class="fulek">
+    <button class="ful aktiv" data-oldal="oMunkaido" onclick="Ful(this)">Munkaidő</button>
+    <button class="ful" data-oldal="oKedvencek" onclick="Ful(this)">Kedvencek</button>
+  </div>
+
+  <div class="oldal" id="oKedvencek">
+    <div class="kartya elonezet" id="kvReszlet" style="display:none">
+      <h2 id="kvNev">–</h2>
+      <div class="kicsi" id="kvTipus"></div>
+      <div class="kepek"><img id="kvKep2D" alt=""><img id="kvKep3D" alt=""></div>
+      <div class="gombok"><button onclick="KedvencAlkalmazasa ()">Használat (eszköz beállítása)</button></div>
+      <div class="uzenet" id="kvUzenet"></div>
+    </div>
+    <input type="search" id="kvKereses" placeholder="Keresés a kedvencek között…" oninput="KedvencekRajzolasa ()">
+    <div class="kicsi" id="kvDarab" style="margin:6px 0">betöltés…</div>
+    <div id="kvFa"></div>
+    <div class="gombok"><button onclick="KedvencekBetoltese ()">Lista frissítése</button></div>
+  </div>
+
+  <div class="oldal aktiv" id="oMunkaido">
 
   <div class="kartya">
     <h2><span class="allapot" id="kapcsolat"></span>Megnyitott projekt</h2>
@@ -89,10 +130,8 @@
 
   <div class="kartya">
     <h2>Hamarosan</h2>
-    <div class="hamarosan">
-      Kedvencek ablak<br>
-      Műleírás-szerkesztő
-    </div>
+    <div class="hamarosan">Műleírás-szerkesztő</div>
+  </div>
   </div>
 
 <script>
@@ -147,6 +186,83 @@
       });
       document.getElementById ('lista').innerHTML = html || '<tr><td colspan="3" class="kicsi">Még nincs mért idő ezen a héten.</td></tr>';
       Beir ('maProjekt', Ido (ma));
+    });
+  }
+
+
+  // --- Fülek ---
+  function Ful (gomb) {
+    document.querySelectorAll ('.ful').forEach (function (f) { f.classList.toggle ('aktiv', f === gomb); });
+    document.querySelectorAll ('.oldal').forEach (function (o) { o.classList.toggle ('aktiv', o.id === gomb.dataset.oldal); });
+    if (gomb.dataset.oldal === 'oKedvencek' && !kedvencek) KedvencekBetoltese ();
+  }
+
+  // --- Kedvencek ---
+  var kedvencek = null, kijelolt = null;
+
+  function KedvencekBetoltese () {
+    if (!window.PHN || !window.PHN.Kedvencek) { setTimeout (KedvencekBetoltese, 300); return; }
+    Beir ('kvDarab', 'betöltés…');
+    window.PHN.Kedvencek ().then (function (l) {
+      kedvencek = (l || []).map (function (k) { return { nev: k[0], tipus: k[1], mappa: k[2] || '(mappa nélkül)' }; });
+      KedvencekRajzolasa ();
+    });
+  }
+
+  function KedvencekRajzolasa () {
+    if (!kedvencek) return;
+    var q = document.getElementById ('kvKereses').value.trim ().toLowerCase ();
+    var szurt = kedvencek.filter (function (k) {
+      return !q || (k.nev + ' ' + k.tipus + ' ' + k.mappa).toLowerCase ().indexOf (q) >= 0;
+    });
+    Beir ('kvDarab', szurt.length + ' kedvenc' + (q ? ' (szűrve)' : ''));
+
+    // Mappafa építése
+    var gyoker = { al: {}, elemek: [] };
+    szurt.forEach (function (k) {
+      var csomo = gyoker;
+      k.mappa.split (' / ').forEach (function (m) {
+        csomo.al[m] = csomo.al[m] || { al: {}, elemek: [] };
+        csomo = csomo.al[m];
+      });
+      csomo.elemek.push (k);
+    });
+
+    function Rajz (csomo) {
+      var h = '';
+      Object.keys (csomo.al).sort (function (a, b) { return a.localeCompare (b, 'hu', { numeric: true }); }).forEach (function (m) {
+        var c = csomo.al[m];
+        h += '<details' + (q ? ' open' : '') + '><summary>' + Esc (m) + '</summary>' + Rajz (c) + '</details>';
+      });
+      csomo.elemek.sort (function (a, b) { return a.nev.localeCompare (b.nev, 'hu', { numeric: true }); }).forEach (function (k) {
+        h += '<div class="kv' + (kijelolt && kijelolt.nev === k.nev ? ' kijelolt' : '') + '" data-nev="' + Esc (k.nev) + '" ' +
+             'onclick="KedvencKijelolese (this.dataset.nev)" ondblclick="KedvencKijelolese (this.dataset.nev); KedvencAlkalmazasa ()">' +
+             '<span>' + Esc (k.nev) + '</span><span class="t">' + Esc (k.tipus) + '</span></div>';
+      });
+      return h;
+    }
+    document.getElementById ('kvFa').innerHTML = Rajz (gyoker) || '<div class="kicsi">Nincs találat.</div>';
+  }
+
+  function KedvencKijelolese (nev) {
+    kijelolt = kedvencek.filter (function (k) { return k.nev === nev; })[0];
+    if (!kijelolt) return;
+    document.querySelectorAll ('.kv').forEach (function (e) { e.classList.toggle ('kijelolt', e.dataset.nev === nev); });
+    document.getElementById ('kvReszlet').style.display = 'block';
+    Beir ('kvNev', kijelolt.nev);
+    Beir ('kvTipus', kijelolt.tipus + ' · ' + kijelolt.mappa);
+    Beir ('kvUzenet', '');
+    ['kvKep2D', 'kvKep3D'].forEach (function (id) { document.getElementById (id).removeAttribute ('src'); });
+    window.PHN.Elonezet ('0|' + nev).then (function (u) { if (kijelolt && kijelolt.nev === nev && u) document.getElementById ('kvKep2D').src = u; });
+    window.PHN.Elonezet ('1|' + nev).then (function (u) { if (kijelolt && kijelolt.nev === nev && u) document.getElementById ('kvKep3D').src = u; });
+  }
+
+  function KedvencAlkalmazasa () {
+    if (!kijelolt) return;
+    var uz = document.getElementById ('kvUzenet');
+    window.PHN.KedvencAlkalmazasa (kijelolt.nev).then (function (hiba) {
+      uz.className = hiba ? 'uzenet hiba' : 'uzenet';
+      uz.textContent = hiba || 'Beállítva: rajzolhatsz az Archicadben.';
     });
   }
 
