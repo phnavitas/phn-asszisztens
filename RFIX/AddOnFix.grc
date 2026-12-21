@@ -1,8 +1,8 @@
 ﻿#include "ResourceIds.hpp"
 
 'MDID' 32500 "Add-On Identifier" {
-	1 /* Fejlesztői azonosító (privát használat) */
-	0x50484E41 /* Helyi azonosító: "PHNA" */
+	1177770567 /* Fejlesztői azonosító (PH Navitas, archicadapi.graphisoft.com) */
+	1976976781 /* Helyi azonosító: PHN Asszisztens */
 }
 
 'GICN' 10001 "AddOnIcon" {
