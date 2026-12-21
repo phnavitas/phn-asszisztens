@@ -4,13 +4,33 @@
 <meta charset="utf-8">
 <title>PHN Asszisztens</title>
 <style>
+  /* Semleges színek; sötét Windows-beállításnál (alkalmazásmód: sötét) sötét változat */
   :root {
-    --hatter: #f4efe6;
-    --kartya: #fffdf9;
-    --szoveg: #2b2723;
-    --halvany: #8a8178;
-    --vonal: #e3dacb;
+    color-scheme: light dark;
+    --hatter: #f3f3f3;
+    --kartya: #ffffff;
+    --szoveg: #1f1f1f;
+    --halvany: #6b6b6b;
+    --vonal: #dcdcdc;
     --kiemelt: #2f6f4f;
+    --folt: #ececec;
+    --ikon: #4a4a4a;
+    --kep: #ffffff;
+    --hiba: #b03030;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --hatter: #262626;
+      --kartya: #313131;
+      --szoveg: #e8e8e8;
+      --halvany: #a3a3a3;
+      --vonal: #454545;
+      --kiemelt: #5fb38a;
+      --folt: #3c3c3c;
+      --ikon: #d0d0d0;
+      --kep: #f2f2f2;
+      --hiba: #ff8a80;
+    }
   }
   * { box-sizing: border-box; }
   body {
@@ -28,10 +48,10 @@
   .sor { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
   .sor span:first-child { color: var(--halvany); }
   .sor span:last-child { text-align: right; word-break: break-all; }
-  .allapot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #c9b9a3; margin-right: 6px; }
+  .allapot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--vonal); margin-right: 6px; }
   .allapot.ok { background: var(--kiemelt); }
   .jelzo { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; font-weight: 600; }
-  .lampa { width: 12px; height: 12px; border-radius: 50%; background: #c9b9a3; flex: none; }
+  .lampa { width: 12px; height: 12px; border-radius: 50%; background: var(--vonal); flex: none; }
   .lampa.mer { background: #2fa36b; box-shadow: 0 0 0 0 rgba(47,163,107,.55); animation: pulzus 1.8s ease-out infinite; }
   @keyframes pulzus {
     0%   { box-shadow: 0 0 0 0 rgba(47,163,107,.55); }
@@ -40,7 +60,7 @@
   }
   button {
     border: 1px solid var(--vonal); background: var(--kartya); border-radius: 8px;
-    padding: 6px 12px; font: inherit; cursor: pointer;
+    padding: 6px 12px; font: inherit; cursor: pointer; color: var(--szoveg);
   }
   button:hover { border-color: var(--kiemelt); }
   .hamarosan { color: var(--halvany); font-size: 12px; line-height: 1.5; }
@@ -48,11 +68,11 @@
   .kicsi { color: var(--halvany); font-size: 11px; }
   .labjegyzet { text-align: center; font-size: 11px; margin: 4px 0 12px; }
   .labjegyzet a, a.link { color: var(--kiemelt); cursor: pointer; text-decoration: underline; }
-  .tvkod { font: 600 22px/1.2 Consolas, monospace; letter-spacing: 2px; text-align: center; padding: 10px; margin: 8px 0; background: #efe7da; border-radius: 8px; }
-  .tvhiba { color: #a33; font-size: 12px; margin-top: 6px; }
+  .tvkod { font: 600 22px/1.2 Consolas, monospace; letter-spacing: 2px; text-align: center; padding: 10px; margin: 8px 0; background: var(--folt); border-radius: 8px; }
+  .tvhiba { color: var(--hiba); font-size: 12px; margin-top: 6px; }
   .tvok { color: var(--kiemelt); font-size: 12px; margin-top: 6px; }
   .tvresz { border-top: 1px solid var(--vonal); margin-top: 10px; padding-top: 8px; }
-  select { width: 100%; padding: 6px 8px; border: 1px solid var(--vonal); border-radius: 8px; background: var(--kartya); font: inherit; }
+  select { width: 100%; padding: 6px 8px; border: 1px solid var(--vonal); border-radius: 8px; background: var(--kartya); color: var(--szoveg); font: inherit; }
   table { width: 100%; border-collapse: collapse; margin-top: 8px; }
   th { text-align: left; font-weight: 500; color: var(--halvany); font-size: 11px; padding: 4px 0; border-bottom: 1px solid var(--vonal); }
   th.sz, td.sz { text-align: right; white-space: nowrap; padding-left: 8px; }
@@ -63,35 +83,35 @@
   .ful.aktiv { color: var(--szoveg); border-bottom-color: var(--kiemelt); font-weight: 600; }
   .oldal { display: none; }
   .oldal.aktiv { display: block; }
-  input[type=search] { width: 100%; padding: 7px 10px; border: 1px solid var(--vonal); border-radius: 8px; background: var(--kartya); font: inherit; }
+  input[type=search] { width: 100%; padding: 7px 10px; border: 1px solid var(--vonal); border-radius: 8px; background: var(--kartya); color: var(--szoveg); font: inherit; }
   .ut { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 10px 0 8px; font-size: 12px; }
   .ut a { color: var(--kiemelt); cursor: pointer; text-decoration: none; }
   .ut span.sep { color: var(--halvany); }
   .csempek { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
   .csempe { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--vonal); border-radius: 10px; background: var(--kartya); cursor: pointer; transition: border-color .15s, transform .15s; }
   .csempe:hover { border-color: var(--kiemelt); transform: translateY(-1px); }
-  .csempe .ik { width: 34px; height: 34px; border-radius: 8px; background: #efe7da; display: flex; align-items: center; justify-content: center; flex: none; }
-  .csempe .ik svg { width: 22px; height: 22px; }
+  .csempe .ik { width: 34px; height: 34px; border-radius: 8px; background: var(--folt); display: flex; align-items: center; justify-content: center; flex: none; }
+  .csempe .ik svg { width: 22px; height: 22px; color: var(--ikon); }
   .csempe .nv { font-weight: 600; font-size: 12px; line-height: 1.25; }
   .csempe .db { color: var(--halvany); font-size: 11px; }
   .kartyak { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin-top: 4px; }
   .kk { border: 1px solid var(--vonal); border-radius: 10px; background: var(--kartya); cursor: pointer; overflow: hidden; transition: border-color .15s, box-shadow .15s; }
   .kk:hover { border-color: var(--kiemelt); }
   .kk.kijelolt { border-color: var(--kiemelt); box-shadow: 0 0 0 2px rgba(47,111,79,.25); }
-  .kk .kep { height: 72px; background: #fff; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid var(--vonal); position: relative; }
+  .kk .kep { height: 72px; background: var(--kep); display: flex; align-items: center; justify-content: center; border-bottom: 1px solid var(--vonal); position: relative; }
   .kk .kep img { max-width: 100%; max-height: 100%; }
-  .kk .kep .ti { position: absolute; left: 5px; top: 5px; width: 18px; height: 18px; border-radius: 5px; background: rgba(239,231,218,.95); display: flex; align-items: center; justify-content: center; }
-  .kk .kep .ti svg { width: 13px; height: 13px; }
-  .kk .kep .helyorzo svg { width: 28px; height: 28px; opacity: .35; }
+  .kk .kep .ti { position: absolute; left: 5px; top: 5px; width: 18px; height: 18px; border-radius: 5px; background: var(--folt); display: flex; align-items: center; justify-content: center; }
+  .kk .kep .ti svg { width: 13px; height: 13px; color: var(--ikon); }
+  .kk .kep .helyorzo svg { width: 28px; height: 28px; opacity: .35; color: #4a4a4a; }
   .kk .cim { padding: 6px 7px; font-size: 11px; line-height: 1.3; word-break: break-word; }
   .alcimsor { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--halvany); margin: 12px 0 6px; }
-  .elonezet { position: sticky; top: 0; z-index: 2; box-shadow: 0 4px 10px rgba(60,40,10,.06); }
+  .elonezet { position: sticky; top: 0; z-index: 2; box-shadow: 0 4px 10px rgba(0,0,0,.08); }
   .kepek { display: flex; gap: 8px; margin: 8px 0; }
-  .kepek img { width: 50%; max-width: 160px; background: #fff; border: 1px solid var(--vonal); border-radius: 6px; min-height: 60px; }
+  .kepek img { width: 50%; max-width: 160px; background: var(--kep); border: 1px solid var(--vonal); border-radius: 6px; min-height: 60px; }
   .fo { background: var(--kiemelt); color: #fff; border-color: var(--kiemelt); }
   .fo:hover { filter: brightness(1.08); }
   .uzenet { font-size: 12px; margin-top: 6px; }
-  .uzenet.hiba { color: #a33; }
+  .uzenet.hiba { color: var(--hiba); }
   .gombok { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 </style>
 </head>
@@ -251,7 +271,7 @@
     egyeb:     '<circle cx="12" cy="12" r="7"/>'
   };
   function Ikon (k) {
-    return '<svg viewBox="0 0 24 24" fill="none" stroke="#5b5046" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + (IKON[k] || IKON.egyeb) + '</svg>';
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + (IKON[k] || IKON.egyeb) + '</svg>';
   }
 
   var kedvencek = null, kijelolt = null, utvonal = [], kepCache = {}, kepSor = [], kepFut = 0;
@@ -473,8 +493,8 @@
           h += '<div class="kicsi">' + (ismert ? Esc (ismert[1]) : 'Ilyen kódú aktív projekt nincs a Tervlogban.') + ' · <a class="link" onclick="tvModosit = true; TvRajz ()">módosítás</a></div>';
         } else {
           if (tv.javasolt && !tv.fajlKod) {
-            h += '<div class="hamarosan">A Tervlog ezt a fájlt a <b>' + Esc (tv.javasolt) + '</b> projekthez rendelte. Beírjam a Projektinfóba?</div>';
-            h += '<div class="gombok"><button class="fo" data-kod="' + Esc (tv.javasolt) + '" onclick="TvKodBeiras (this.dataset.kod)">Beírás</button></div>';
+            h += '<div class="hamarosan">A Tervlog ezt a fájlt a <b>' + Esc (tv.javasolt) + '</b> projekthez rendelte. Mentsem a Projektinfóba?</div>';
+            h += '<div class="gombok"><button class="fo" data-kod="' + Esc (tv.javasolt) + '" onclick="TvKodBeiras (this.dataset.kod)">Mentés</button></div>';
             h += '<div class="kicsi" style="margin-top:8px">vagy válassz másikat:</div>';
           } else {
             h += '<div class="hamarosan">Melyik Tervlog-projekthez tartozik ez a fájl? A kód a Projektinfó „' + Esc (tv.mezo || 'Projekt kód') + '” mezőjébe kerül.</div>';
@@ -483,7 +503,7 @@
                tv.projektek.slice ().sort (function (x, y) { return x[0].localeCompare (y[0], 'hu', { numeric: true }); }).map (function (p) {
                  return '<option value="' + Esc (p[0]) + '"' + (p[0] === tv.fajlKod ? ' selected' : '') + '>' + Esc (p[0] + ' – ' + p[1]) + '</option>';
                }).join ('') + '</select>';
-          h += '<div class="gombok"><button class="fo" onclick="TvKodBeiras (document.getElementById (\'tvValaszto\').value)">Beírás</button>' +
+          h += '<div class="gombok"><button class="fo" onclick="TvKodBeiras (document.getElementById (\'tvValaszto\').value)">Mentés</button>' +
                (tvModosit ? '<button onclick="tvModosit = false; TvRajz ()">Mégse</button>' : '') + '</div>';
         }
         h += '<div id="tvKodUzenet"></div></div>';
