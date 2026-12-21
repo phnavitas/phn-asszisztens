@@ -21,3 +21,10 @@ Kézi: `python Tools/BuildAddOn.py --configFile config.json --acVersion 27 --pac
 (Visual Studio 2019/2022 + v142 eszközkészlet kell).
 
 Alap: Graphisoft `archicad-addon-cmake` sablon és az AC27 DevKit `Browser_Control` példája.
+
+## Műleírás-szerkesztő (0.7.0)
+
+- Menü: Ablak → Paletták → **PHN Műleírás**, vagy a palettáról.
+- `RFIX/Images/MuleirasSablon.js`: fejezetek, sablonszövegek, jogszabályi listák (281/2024. 1. és 3. melléklet, MÉK szabályzat, 245/2006. 1. melléklet).
+- `RFIX/Images/Muleiras.js`: szerkesztő, ellenőrzés, Word- és PDF-kimenet. `Src/Muleiras.cpp`: adatok a modellből, tárolás a .pln-ben.
+- Külső könyvtárak (MIT): [docx](https://github.com/dolanmiu/docx) 9.19.0, [pdfmake](https://github.com/bpampuch/pdfmake) 0.3.16. Licencek: `licencek/`.
