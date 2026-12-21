@@ -4,7 +4,8 @@ A PH Navitas Kft. irodai Archicad-bővítménye: dokkolható paletta, benne webe
 
 - Archicad 27, Windows
 - Menü: **Ablak > Paletták > PHN Asszisztens**
-- Tervezett modulok: munkaidőmérés (Tervlog), kedvencek-ablak, műleírás-szerkesztő
+- Munkaidőmérés (0.2): helyben, `%APPDATA%\PHN Asszisztens\munkaido.csv`; aktív = Archicad előtérben + használat az elmúlt 3 percben; Tervlog-szinkron opcionális (később)
+- Tervezett: kedvencek-ablak, műleírás-szerkesztő
 
 ## Telepítés
 

@@ -1,6 +1,7 @@
 // PHN Asszisztens – a paletta megvalósítása.
 
 #include "AsszisztensPaletta.hpp"
+#include "Munkaido.hpp"
 
 static const GS::Guid palettaGuid ("{6B1E3C2A-9D47-4F0B-8E2A-5C7D1F3A9B64}");
 
@@ -65,24 +66,27 @@ static GS::Ref<JS::Base> ProjektAdatok ()
 	return tomb;
 }
 
-// --- Projekt-események ---------------------------------------------------------
-
-static GSErrCode __ACENV_CALL ProjektEsemeny (API_NotifyEventID esemeny, Int32 /*param*/)
+// Munkaidő: [mér-e most, projekt, folyamatban mp, napló útvonal, [[projekt, ma mp, hét mp], ...]]
+static GS::Ref<JS::Base> MunkaidoAdatok ()
 {
-	switch (esemeny) {
-		case APINotify_Quit:
-			AsszisztensPaletta::PeldanyMegszuntetese ();
-			break;
-		case APINotify_New:
-		case APINotify_Open:
-		case APINotify_Close:
-			if (AsszisztensPaletta::VanPeldany ())
-				AsszisztensPaletta::Peldany ().OldalFrissitese ();
-			break;
-		default:
-			break;
+	Munkaido::Allapot a = Munkaido::AllapotLekerese ();
+
+	GS::Ref<JS::Array> lista = new JS::Array ();
+	for (const Munkaido::ProjektOsszeg& o : a.osszegek) {
+		GS::Ref<JS::Array> sor = new JS::Array ();
+		sor->AddItem (JSErtek (o.projekt));
+		sor->AddItem (new JS::Value (o.maMp));
+		sor->AddItem (new JS::Value (o.hetMp));
+		lista->AddItem (sor);
 	}
-	return NoError;
+
+	GS::Ref<JS::Array> tomb = new JS::Array ();
+	tomb->AddItem (JSErtek (a.aktiv));
+	tomb->AddItem (JSErtek (a.projekt));
+	tomb->AddItem (new JS::Value (a.folyamatbanMp));
+	tomb->AddItem (JSErtek (a.naploUtvonal));
+	tomb->AddItem (lista);
+	return tomb;
 }
 
 // --- A paletta -------------------------------------------------------------------
@@ -91,7 +95,6 @@ AsszisztensPaletta::AsszisztensPaletta () :
 	DG::Palette (ACAPI_GetOwnResModule (), ID_PALETTA, ACAPI_GetOwnResModule (), palettaGuid),
 	bongeszo (GetReference (), BongeszoId)
 {
-	ACAPI_ProjectOperation_CatchProjectEvent (APINotify_New | APINotify_Open | APINotify_Close | APINotify_Quit, ProjektEsemeny);
 	Attach (*this);
 	BeginEventProcessing ();
 	BongeszoInditasa ();
@@ -154,6 +157,14 @@ void AsszisztensPaletta::JSObjektumRegisztralasa ()
 
 	phn->AddItem (new JS::Function ("ProjektAdatok", [] (GS::Ref<JS::Base>) {
 		return ProjektAdatok ();
+	}));
+
+	phn->AddItem (new JS::Function ("Munkaido", [] (GS::Ref<JS::Base>) {
+		return MunkaidoAdatok ();
+	}));
+
+	phn->AddItem (new JS::Function ("NaploMegnyitasa", [] (GS::Ref<JS::Base>) {
+		return JSErtek (Munkaido::NaploMegnyitasa ());
 	}));
 
 	bongeszo.RegisterAsynchJSObject (phn);

@@ -36,6 +36,14 @@
   }
   button:hover { border-color: var(--kiemelt); }
   .hamarosan { color: var(--halvany); font-size: 12px; line-height: 1.5; }
+  .nagy { font-size: 26px; font-weight: 600; letter-spacing: .5px; margin: 2px 0 2px; }
+  .kicsi { color: var(--halvany); font-size: 11px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  th { text-align: left; font-weight: 500; color: var(--halvany); font-size: 11px; padding: 4px 0; border-bottom: 1px solid var(--vonal); }
+  th.sz, td.sz { text-align: right; white-space: nowrap; padding-left: 8px; }
+  td { padding: 4px 0; border-bottom: 1px solid var(--vonal); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  .gombok { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 </style>
 </head>
 <body>
@@ -51,9 +59,28 @@
   </div>
 
   <div class="kartya">
+    <h2><span class="allapot" id="meres"></span>Munkaidő</h2>
+    <div class="kicsi" id="meresAllapot">–</div>
+    <div class="nagy" id="maProjekt">0:00</div>
+    <div class="kicsi">ma ezen a projekten</div>
+    <table>
+      <thead><tr><th>Projekt</th><th class="sz">Ma</th><th class="sz">E héten</th></tr></thead>
+      <tbody id="lista"><tr><td colspan="3" class="kicsi">Még nincs mért idő ezen a héten.</td></tr></tbody>
+    </table>
+    <div class="gombok">
+      <button onclick="window.PHN && window.PHN.NaploMegnyitasa ()">Napló megnyitása (Excel)</button>
+    </div>
+    <div class="kicsi" style="margin-top:8px">Aktív idő: Archicad előtérben + használat az elmúlt 3 percben. Az adatok ezen a gépen maradnak.</div>
+  </div>
+
+  <div class="kartya">
+    <h2>Tervlog</h2>
+    <div class="hamarosan">Nincs összekötve. Az összekötés nem kötelező: nélküle is mér, az adatok a gépen maradnak.</div>
+  </div>
+
+  <div class="kartya">
     <h2>Hamarosan</h2>
     <div class="hamarosan">
-      Munkaidőmérés (Tervlog)<br>
       Kedvencek ablak<br>
       Műleírás-szerkesztő
     </div>
@@ -82,7 +109,42 @@
     });
   }
 
+  function Ido (mp) {
+    var p = Math.floor (mp / 60);
+    return Math.floor (p / 60) + ':' + ('0' + (p % 60)).slice (-2);
+  }
+
+  function Esc (t) {
+    return String (t).replace (/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } [c]; });
+  }
+
+  function MunkaidoFrissitese () {
+    if (!window.PHN || !window.PHN.Munkaido) {
+      setTimeout (MunkaidoFrissitese, 500);
+      return;
+    }
+    window.PHN.Munkaido ().then (function (a) {
+      // a = [mér-e most, projekt, folyamatban mp, napló útvonal, [[projekt, ma mp, hét mp], ...]]
+      var aktiv = a[0], projekt = a[1], lista = a[4] || [];
+      document.getElementById ('meres').className = aktiv ? 'allapot ok' : 'allapot';
+      Beir ('meresAllapot', !projekt ? 'Nincs megnyitott (mentett) projekt' : (aktiv ? 'Mér: ' + projekt : 'Szünet (nincs aktivitás)'));
+      var ma = 0;
+      lista.sort (function (x, y) { return y[2] - x[2]; });
+      var html = '';
+      lista.forEach (function (s) {
+        if (s[0] === projekt) ma = s[1];
+        html += '<tr><td>' + Esc (s[0]) + '</td><td class="sz">' + Ido (s[1]) + '</td><td class="sz">' + Ido (s[2]) + '</td></tr>';
+      });
+      document.getElementById ('lista').innerHTML = html || '<tr><td colspan="3" class="kicsi">Még nincs mért idő ezen a héten.</td></tr>';
+      Beir ('maProjekt', Ido (ma));
+    });
+  }
+
+  var eredetiFrissites = Frissites;
+  Frissites = function () { eredetiFrissites (); MunkaidoFrissitese (); };
+
   Frissites ();
+  setInterval (MunkaidoFrissitese, 30000);
 </script>
 </body>
 </html>

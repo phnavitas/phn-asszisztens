@@ -4,6 +4,7 @@
 #include "ACAPinc.h"
 #include "ResourceIds.hpp"
 #include "AsszisztensPaletta.hpp"
+#include "Munkaido.hpp"
 
 static void PalettaKiBe ()
 {
@@ -13,6 +14,28 @@ static void PalettaKiBe ()
 		AsszisztensPaletta::PeldanyLetrehozasa ();
 		AsszisztensPaletta::Peldany ().Mutat ();
 	}
+}
+
+static GSErrCode __ACENV_CALL ProjektEsemeny (API_NotifyEventID esemeny, Int32 /*param*/)
+{
+	switch (esemeny) {
+		case APINotify_Quit:
+			Munkaido::Leallit ();
+			AsszisztensPaletta::PeldanyMegszuntetese ();
+			break;
+		case APINotify_New:
+		case APINotify_NewAndReset:
+		case APINotify_Open:
+		case APINotify_Save:
+		case APINotify_Close:
+			Munkaido::ProjektFrissitese ();
+			if (AsszisztensPaletta::VanPeldany ())
+				AsszisztensPaletta::Peldany ().OldalFrissitese ();
+			break;
+		default:
+			break;
+	}
+	return NoError;
 }
 
 static GSErrCode __ACENV_CALL MenuKezelo (const API_MenuParams* menuParams)
@@ -43,10 +66,17 @@ GSErrCode Initialize (void)
 	if (err != NoError)
 		return err;
 
-	return AsszisztensPaletta::PalettaRegisztralasa ();
+	err = AsszisztensPaletta::PalettaRegisztralasa ();
+	if (err != NoError)
+		return err;
+
+	ACAPI_ProjectOperation_CatchProjectEvent (APINotify_New | APINotify_NewAndReset | APINotify_Open | APINotify_Save | APINotify_Close | APINotify_Quit, ProjektEsemeny);
+	Munkaido::Indit ();
+	return NoError;
 }
 
 GSErrCode FreeData (void)
 {
+	Munkaido::Leallit ();
 	return NoError;
 }
