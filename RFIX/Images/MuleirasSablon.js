@@ -93,6 +93,17 @@ var ADATLAP = [
     ['CONTACT_FAMILYNAME', 'Kapcsolattartó vezetékneve'], ['CONTACT_GIVENNAME', 'Kapcsolattartó utóneve'], ['CONTACT_ID', 'Kapcsolattartó azonosítója', 'pl. É 11-0000']] }
 ];
 
+// Szakágak a tervezők listájához: [kulcs, felirat, felismerés a Tervlog szakág-szövegéből, Projektinfó-mezők]
+var SZAKTERV = [
+  ['epitesz', 'Építészet', /építész/i, ['Felelős építész tervező neve', 'Építész tervező neve_1']],
+  ['tarto', 'Tartószerkezet', /statik|tartó/i, ['Tartószerkezeti tervező neve']],
+  ['gepesz', 'Épületgépészet', /gépész/i, ['Épületgépész tervező neve']],
+  ['villamos', 'Épületvillamosság', /villam|elektr/i, ['Elektromos tervező neve']],
+  ['tuz', 'Tűzvédelem', /tűzvéd/i, ['Tűzvédelmi tervező']],
+  ['taj', 'Tájépítészet', /^táj|kert/i, ['Tájépítész tervező']],
+  ['egyeb', 'Egyéb szakág', null, []]
+];
+
 // --- Kapcsolók: mitől függ, hogy egy fejezet kötelező -------------------------------
 var KAPCSOLOK = [
   ['kozhasznalatu', 'Közhasználatú épület', 'akadálymentesítési műszaki leírás kell'],

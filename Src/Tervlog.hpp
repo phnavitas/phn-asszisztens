@@ -47,6 +47,9 @@ void	SzinkronKerese ();				// nem blokkol; a háttérszál végzi
 void	Utem ();						// a mérés 30 mp-es időzítője hívja (15 percenként szinkron)
 
 Allapot		AllapotLekerese ();
+// A szakági tervezők a Tervlog kapcsolattárából; hálózat nélkül az utoljára letöltött lista.
+// {"osszekotve":bool, "tamogatja":bool, "lista":[{nev, jogosultsag, szakag, ceg, cim, email, telefon, projektek:[kód]}]}
+std::string	Tervezok ();
 std::string	JavasoltKod (const std::string& utvonal);	// a Tervlog által hozzárendelt projektkód ehhez a fájlhoz
 
 }
