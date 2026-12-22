@@ -22,9 +22,10 @@ Kézi: `python Tools/BuildAddOn.py --configFile config.json --acVersion 27 --pac
 
 Alap: Graphisoft `archicad-addon-cmake` sablon és az AC27 DevKit `Browser_Control` példája.
 
-## Műleírás-szerkesztő (0.7.0)
+## Műleírás-szerkesztő (0.8.0)
 
 - Menü: Ablak → Paletták → **PHN Műleírás**, vagy a palettáról.
 - `RFIX/Images/MuleirasSablon.js`: fejezetek, sablonszövegek, jogszabályi listák (281/2024. 1. és 3. melléklet, MÉK szabályzat, 245/2006. 1. melléklet).
+- `RFIX/Images/MuleirasSzabaly.js`: automatikus döntések (rendeltetés, egységszám, eljárás, szakkérdések, parkolás, építményérték) és jogszabályi vizsgálatok (TÉKA, 281/2024., 282/2024., 245/2006., OTSZ). A parkolószámok a `PARK` táblában vannak; TÉKA-módosításkor ezt kell cserélni.
 - `RFIX/Images/Muleiras.js`: szerkesztő, ellenőrzés, Word- és PDF-kimenet. `Src/Muleiras.cpp`: adatok a modellből, tárolás a .pln-ben.
 - Külső könyvtárak (MIT): [docx](https://github.com/dolanmiu/docx) 9.19.0, [pdfmake](https://github.com/bpampuch/pdfmake) 0.3.16. Licencek: `licencek/`.

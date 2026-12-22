@@ -18,6 +18,11 @@ var ADATMEZOK = [
   ['kiadas', 'Kiadás jele', [], 'Terv'],
   ['kelt', 'Kelt', [], 'Terv'],
 
+  ['befogado', 'Befogadóképesség (fő)', [], 'Méretezési adatok'],
+  ['helyfo', 'Legnagyobb helyiség befogadóképessége (fő)', [], 'Méretezési adatok'],
+  ['letszam', 'Dolgozók a legnagyobb műszakban (fő)', [], 'Méretezési adatok'],
+  ['kva', 'Tervezett villamos teljesítmény (kVA)', [], 'Méretezési adatok'],
+
   ['cim', 'Építés helye', ['SITEFULLADDRESS'], 'Helyszín'],
   ['hrsz', 'Helyrajzi szám', ['Helyrajzi szám', 'SITE_ID'], 'Helyszín'],
   ['nullaszint', '±0,00 szint', ['Helyszín Balti feletti magassága'], 'Helyszín'],
@@ -61,7 +66,9 @@ var KAPCSOLOK = [
   ['zartsoru', 'Zártsorú vagy ikres beépítés', 'csatlakozó épületek védelme, kémények, utcakép kell'],
   ['egesztermek', 'Van égéstermék-elvezetés', 'az elvezetés leírása kell'],
   ['terep', '0,5 m-nél nagyobb tereprendezés', 'tereprendezési terv kell'],
-  ['zoldtan', 'Zöldfelületi tanúsítvány szükséges', 'kertépítészeti műszaki leírás és számítás kell']
+  ['zoldtan', 'Zöldfelületi tanúsítvány szükséges', 'kertépítészeti műszaki leírás és számítás kell'],
+  ['kulterulet', 'Külterületi telek', 'természet- és tájvédelmi, közlekedési szakkérdést érint'],
+  ['felvono', 'Személyfelvonó létesül', 'műszaki biztonsági szakkérdést érint']
 ];
 
 // --- Szakkérdések: 281/2024. 3. melléklet -------------------------------------------
@@ -116,9 +123,9 @@ var FAK = [['nagy', 'Nagy lombkoronájú fa (12 m felett)', 400], ['kozepes', 'K
 var SZAKAGAK = [
   ['tarto', 'Tartószerkezet', 't_tarto', '281/2024. 1. m. 3.1.2', 'A tartószerkezeti rendszer, a fesztávok, a fő teherhordó elemek anyaga és építési módja: […]\nA geotechnikai adatok forrása: […]'],
   ['gepesz', 'Épületgépészet', 't_gepesz', '281/2024. 1. m. 3.1.3', 'A vízellátás, szennyvíz- és csapadékvíz-elvezetés, gázellátás, fűtés, hűtés és szellőzés rendszere: […]'],
-  ['villany', 'Épületvillamosság', 't_villany', '281/2024. 1. m. 3.1.4', 'Az erős- és gyengeáramú rendszer, a villámvédelem és az érintésvédelem: […]\nTervezett teljesítmény a csatlakozási ponton: […] kVA'],
+  ['villany', 'Épületvillamosság', 't_villany', '281/2024. 1. m. 3.1.4', 'Az erős- és gyengeáramú rendszer, a villámvédelem és az érintésvédelem: […]\nTervezett teljesítmény a csatlakozási ponton: {kva} kVA'],
   ['energia', 'Épületenergetika', '', '281/2024. 1. m. 3.1.3', 'Az energetikai számítás elkészült, a 9/2023. (V. 25.) ÉKM rendelet követelményei teljesülnek.\nAz alternatív energiaellátás megvalósíthatósági elemzése: […]'],
-  ['tuz', 'Tűzvédelem', 't_tuz', 'MÉK VI. 7.', 'Az épület mértékadó kockázati osztálya: […]\nTűzszakaszok, kiürítés, oltóvíz: […]'],
+  ['tuz', 'Tűzvédelem', 't_tuz', 'MÉK VI. 7.', 'Az épület mértékadó kockázati osztálya: {kockazat}\nTűzszakaszok, kiürítés, oltóvíz: […]'],
   ['zaj', 'Zaj- és rezgésvédelem', '', '', 'Az alkalmazott szerkezetek és anyagok megfelelnek az épület rendeltetéséhez tartozó akusztikai követelményeknek és a vonatkozó előírásoknak.']
 ];
 
@@ -139,51 +146,84 @@ var FEJEZETEK = [
 
   { id: 'bevezetes', cim: 'Bevezetés', hely: 'leiras', tipus: 'bevezetes', kot: false, be: true, jog: [] },
   { id: 'elozmeny', cim: 'Előzmények, tervezési program', hely: 'leiras', tipus: 'szoveg', kot: true, be: true, jog: ['MÉK VI. 5.1 b)'],
-    sablonok: [['Új épület', 'A tervezés tárgya: {tevekenyseg}, {cim} (hrsz. {hrsz}).\nA tervezési programot az építtető ({epitteto}) határozta meg, a terv az ő elképzelései alapján, vele egyeztetve készült. A területre részletes szabályozás érvényes, a terv ennek betartásával készült.\n\nTervelőzmények:\nKorábbi terv vagy engedély a telekre nem készült.'],
-      ['Bővítés, átalakítás', 'A tervezés tárgya: {tevekenyseg}, {cim} (hrsz. {hrsz}).\nA tervezési programot az építtető ({epitteto}) határozta meg.\n\nAz épület eredeti rendeltetése:\n[…]\n\nTervelőzmények:\n[…]\n\nA módosítás oka és tárgya:\n[…]']] },
+    sablonok: [['Új épület', 'A tervezés tárgya: {tevekenyseg}, {cim} (hrsz. {hrsz}).\nA tervezési programot az építtető ({epitteto}) határozta meg, a terv az ő elképzelései alapján, vele egyeztetve készült. A területre részletes szabályozás érvényes, a terv ennek betartásával készült.'],
+      ['Bővítés, átalakítás', 'A tervezés tárgya: {tevekenyseg}, {cim} (hrsz. {hrsz}).\nA tervezési programot az építtető ({epitteto}) határozta meg.\n\nAz épület eredeti rendeltetése:\n[…]\n\nA módosítás oka és tárgya:\n[…]']] },
   { id: 'rendeltetes', cim: 'A tervezett épület rendeltetése, adatai', hely: 'leiras', tipus: 'rendeltetes', kot: true, be: true, jog: ['281/2024. 1. m. 3.1.1.1', 'MÉK VI. 5.1 c)'] },
   { id: 'helyszin', cim: 'A helyszín ismertetése', hely: 'leiras', tipus: 'szoveg', kot: true, be: true, jog: ['MÉK VI. 5.1 c)'],
-    sablonok: [['Belterületi telek', 'Telek adottságai:\nA telek címe: {cim}, hrsz. {hrsz}, övezeti besorolása: {ovezet}. A telek az ingatlan-nyilvántartás adatai szerint tehermentes. Környezete: […]. A telken meglévő épület: […].\n\nDomborzat, csapadékvíz:\nA telek enyhén lejtős. A felszíni vizek elvezetése: […].'],
-      ['Külterületi, ipari telek', 'Telek adottságai:\nA telek {cim} külterületén fekszik, hrsz. {hrsz}, övezeti besorolása: {ovezet}. Megközelítése közútról: […]. A telken meglévő épületek: […].\n\nVédőtávolságok:\n[…]\n\nDomborzat, csapadékvíz:\nA beépítésre igénybe vett terület közel sík, a terepről geodéziai felmérés készült. A csapadékvizet a telken belül szikkasztjuk.']] },
+    sablonok: [['Belterületi telek', 'Telek adottságai:\nA telek címe: {cim}, hrsz. {hrsz}, övezeti besorolása: {ovezet}. Környezete: […].'],
+      ['Külterületi, ipari telek', 'Védőtávolságok:\n[…]\n\nTelek adottságai:\nA telek külterületen fekszik, címe: {cim}, hrsz. {hrsz}, övezeti besorolása: {ovezet}. Megközelítése közútról: […]. A terepről geodéziai felmérés készült.']] },
   { id: 'kialakitas', cim: 'Kialakítás, funkcionális felépítés', hely: 'leiras', tipus: 'szoveg', kot: true, be: true, jog: ['MÉK VI. 5.1 c)'],
     sablonok: [['Lakóépület', 'Koncepció, kialakítás:\nEgyszerű építészeti formákat és anyagokat használó, kompakt tömegű épület készül, amely anyaghasználatában és megjelenésében illeszkedik a környezetéhez. Az épület tömege: […].\n\nFunkcionális kapcsolatok:\nA védett, fedett bejárat után […].'],
       ['Csarnok, üzem', 'Koncepció, kialakítás:\nAz épület tömege, ütemezése: […].\n\nFunkcionális kapcsolatok:\n- Gyártó rész: […]\n- Raktár: […]\n- Szociális rész: […]\n\nKapuk, dokkolók:\n[…]\n\nLépcsők:\nA legfelső munkavégzésre szolgáló szintig vezető lépcső a TÉKA 87–88. §-a szerinti, a többi karbantartási célú.']] },
   { id: 'szerkezetek', cim: 'Fő szerkezetek és anyagok', hely: 'leiras', tipus: 'szerkezetek', kot: true, be: true, jog: ['MÉK VI. 5.1 c)'],
     sablonok: [['Falazott épület', SZ_FALAZOTT], ['Acélvázas csarnok', SZ_CSARNOK]] },
   { id: 'kozlekedes', cim: 'Közlekedés, parkolás', hely: 'leiras', tipus: 'parkolas', kot: true, be: true, jog: ['MÉK VI. 5.1 c)'],
-    sablonok: [['Általános', 'A telekkel határos út: […]. A telekre való behajtás a helyszínrajzon jelölt helyen történik, közterületi rakodás nincs.\nKözutat érintő, a közlekedési hatóság engedélyéhez kötött építési tevékenység nem történik.']] },
+    sablonok: [['Általános', 'A telekkel határos út: […].']] },
   { id: 'beepites', cim: 'Beépítési mutatók', hely: 'leiras', tipus: 'beepites', kot: true, be: true, jog: ['281/2024. 1. m. 3.1.1.2', 'MÉK VI. 5.1 d), g)'] },
   { id: 'szakkerdes', cim: 'Szakhatóságok, szakkérdések', hely: 'leiras', tipus: 'szakkerdes', kot: true, be: true, jog: ['281/2024. 1. m. 3.1.1.4 és 3. m.', 'MÉK VI. 5.1 d)'] },
   { id: 'teruletrend', cim: 'Megfelelés a területrendezési tervnek', hely: 'leiras', tipus: 'szoveg', kot: true, be: true, jog: ['281/2024. 1. m. 3.1.1.5', 'MÉK VI. 5.1 d)'],
-    sablonok: [['Megfelel', 'A tervezett építési tevékenység a hatályos településrendezési eszközökkel összhangban, {ovezet} jelű építési övezetben valósul meg. A telek a Magyarország és egyes kiemelt térségeinek területrendezési tervéről szóló törvény szerinti […] térségi területfelhasználási kategóriába tartozik. A tervezett rendeltetés ennek megfelel. Érintett országos vagy kiemelt térségi övezet: […].']] },
+    sablonok: [['Megfelel', 'A telek a Magyarország és egyes kiemelt térségeinek területrendezési tervéről szóló törvény szerinti […] térségi területfelhasználási kategóriába tartozik.']] },
   { id: 'asvany', cim: 'Kitermelendő ásványi nyersanyag', hely: 'leiras', tipus: 'asvany', kot: true, be: true, jog: ['281/2024. 1. m. 3.1.1.6', 'MÉK VI. 5.1 d)'] },
   { id: 'helyisegek', cim: 'Helyiségkimutatás', hely: 'leiras', tipus: 'helyisegek', kot: true, be: true, jog: ['MÉK VI. 5.1 e)', '281/2024. 1. m. 3.1.1.1'] },
   { id: 'retegrendek', cim: 'Rétegrendi kimutatás', hely: 'leiras', tipus: 'retegrendek', kot: true, be: true, jog: ['MÉK VI. 5.1 f)'] },
   { id: 'ertek', cim: 'Számított építményérték', hely: 'leiras', tipus: 'ertek', kot: true, be: true, jog: ['281/2024. 1. m. 3.1.1.3', '245/2006. 1. m.', 'MÉK VI. 5.1 g)'] },
   { id: 'akadalymentes', cim: 'Akadálymentesítés', hely: 'leiras', tipus: 'szoveg', kot: 'kozhasznalatu', be: true, jog: ['281/2024. 1. m. 3.1.5', 'MÉK VI. 5.1 h)'],
-    sablonok: [['Nem szükséges', 'Az épület nem közhasználatú, akadálymentesítése jogszabály és az építtetői program alapján nem szükséges.'],
-      ['Szükséges', 'Az épület közhasználatú részei akadálymentesen készülnek.\n- Megközelítés, parkolás: […]\n- Bejárat, szintkülönbség áthidalása: […]\n- Közlekedők, ajtók: […]\n- Akadálymentes mosdó: […]\n- Tájékozódás, info-kommunikáció: […]'],
-      ['Külön munkarész', 'Az akadálymentesítési munkarész külön dokumentumban kerül benyújtásra.']] },
+    alap: '', sablonok: [['Részletes leírás', '- Megközelítés, parkolás: […]\n- Bejárat, szintkülönbség áthidalása: […]\n- Közlekedők, ajtók: […]\n- Akadálymentes mosdó: […]\n- Tájékozódás, info-kommunikáció: […]']] },
   { id: 'kemeny', cim: 'Égéstermék-elvezetés', hely: 'leiras', tipus: 'szoveg', kot: 'egesztermek', be: false, jog: ['MÉK VI. 5.1 h)'],
-    sablonok: [['Gépészeti leírás szerint', 'Az égéstermék elvezetésének részletes megoldását az épületgépészeti műszaki leírás tartalmazza. Az elvezető típusa, helye: […].'],
+    sablonok: [['Gépészeti leírás szerint', 'Az égéstermék elvezetésének részletes megoldását az épületgépészeti műszaki leírás tartalmazza.'],
       ['Zártsorú, ikres', 'Az égéstermék elvezetésének részletes megoldását az épületgépészeti műszaki leírás tartalmazza.\n\nSzomszédos kémények:\nA tervezett magasítás által érintett szomszédos égéstermék-elvezetők: […]. A szabványos működésükhöz szükséges intézkedés: […].']] },
   { id: 'bontas', cim: 'Bontási munkák, azbeszt', hely: 'leiras', tipus: 'szoveg', kot: 'bontas', be: false, jog: ['MÉK VI. 5.1 h)'],
-    sablonok: [['Bontás azbeszt nélkül', 'Bontandó építmény, építményrész: […].\nA bontás módja, sorrendje, ideiglenes megtámasztás: […].\nA bontandó szerkezetekben azbeszt nem található. A bontási hulladékot fajtánként gyűjtve, engedéllyel rendelkező átvevőhöz kell szállítani.'],
-      ['Azbeszttartalmú szerkezet', 'Bontandó építmény, építményrész: […].\nA bontás módja, sorrendje: […].\n\nAzbeszt:\nAzbeszttartalmú szerkezet: […], mennyisége: […]. Az azbesztmentesítést a vonatkozó előírások szerint, arra jogosult vállalkozó végzi, a hatóság előzetes értesítésével.']] },
+    sablonok: [['Bontás', 'Bontandó építmény, építményrész: […].\nA bontás módja, sorrendje, ideiglenes megtámasztás: […].\nA bontási hulladékot fajtánként gyűjtve, engedéllyel rendelkező átvevőhöz kell szállítani.']] },
   { id: 'zold', cim: 'Zöldfelületi leírás', hely: 'leiras', tipus: 'zold', kot: true, be: true, jog: ['281/2024. 1. m. 3.1.6', 'MÉK VI. 5.1 i)'],
-    sablonok: [['Üres telek', 'Fás szárú növény jelenleg nincs a telken. A terület füvesítésre kerül, fák és cserjék telepítésével.'],
-      ['Rendezett kert', 'A meglévő épület körül rendezett, háromszintű növényzet van. Megtartandó és kivágandó fák: […]. A zöldfelület füvesítésre kerül, az előírás szerinti fák és cserjék telepítésével.']] },
+    sablonok: [['Üres telek', 'A terület füvesítésre kerül, fák és cserjék telepítésével.'],
+      ['Rendezett kert', 'A meglévő épület körül rendezett, háromszintű növényzet van. A zöldfelület füvesítésre kerül, az előírás szerinti fák és cserjék telepítésével.']] },
   { id: 'szakagak', cim: 'Szakági munkarészek', hely: 'leiras', tipus: 'szakagak', kot: true, be: true, jog: ['281/2024. 1. m. 3.1.2–3.1.4'] },
 
   { id: 'termekek', cim: 'Építési termékek minősége', hely: 'leiras', tipus: 'szoveg', kot: false, be: false, jog: [],
     sablonok: [['Általános', 'Az épületbe csak olyan építési termék építhető be, amelynek teljesítményét a gyártó teljesítménynyilatkozattal igazolja, és amely a tervben megadott elvárt műszaki teljesítménynek megfelel. A tervben megnevezett termékek helyett velük legalább egyenértékű termék is beépíthető, a tervező jóváhagyásával.']] },
   { id: 'kozmu', cim: 'Közművesítettség', hely: 'leiras', tipus: 'tabla', kot: false, be: true, jog: [],
-    tabla: { fej: ['Közmű', 'Jelenlegi állapot', 'Tervezett állapot'], szel: [34, 33, 33], sorok: [['Vízellátás', 'Ellátott', 'Ellátott'], ['Szennyvízcsatorna', 'Ellátott', 'Ellátott'], ['Villamos energia', 'Ellátott', 'Ellátott'], ['Gázellátás', 'Nem ellátott', 'Nem ellátott'], ['Távhő', 'Nem ellátható', 'Nem ellátható'], ['Csapadékvíz', 'Nem ellátott', 'Szikkasztás telken belül']] },
+    tabla: { valaszt: [null, ['Ellátott', 'Nem ellátott', 'Nem ellátható'], ['Ellátott', 'Új bekötés', 'Bővítés', 'Nem létesül', 'Nem ellátható', 'Szikkasztás telken belül', 'Tárolás, öntözés', 'Egyedi szennyvízkezelés', 'Napelemes rendszerrel kiegészítve']], fej: ['Közmű', 'Jelenlegi állapot', 'Tervezett állapot'], szel: [34, 33, 33], sorok: [['Vízellátás', 'Ellátott', 'Ellátott'], ['Szennyvízcsatorna', 'Ellátott', 'Ellátott'], ['Villamos energia', 'Ellátott', 'Ellátott'], ['Gázellátás', 'Nem ellátott', 'Nem létesül'], ['Távhő', 'Nem ellátható', 'Nem ellátható'], ['Csapadékvíz', 'Nem ellátott', 'Szikkasztás telken belül']] },
     alap: 'A tervezett közműcsatlakozások helye a helyszínrajzon szerepel.' },
   { id: 'egyeztetes', cim: 'Egyeztetés a közműszolgáltatókkal', hely: 'leiras', tipus: 'tabla', kot: false, be: false, jog: [],
-    tabla: { fej: ['Szolgáltatás', 'Szolgáltató', 'Egyeztetés'], szel: [34, 33, 33], sorok: [['Víz, szennyvíz', '[…]', 'Nem történt'], ['Villamos energia', '[…]', 'Nem történt'], ['Gáz', '[…]', 'Nem történt'], ['Távhő', '–', '–'], ['Csapadékvíz', '[…]', 'Nem történt'], ['Hulladék', 'MOHU', 'Nem történt']] } },
+    tabla: { valaszt: [null, null, ['Nem történt', 'Folyamatban', 'Nyilatkozat megérkezett', 'Nem szükséges', '–']], fej: ['Szolgáltatás', 'Szolgáltató', 'Egyeztetés'], szel: [34, 33, 33], sorok: [['Víz, szennyvíz', '[…]', 'Nem történt'], ['Villamos energia', '[…]', 'Nem történt'], ['Gáz', '[…]', 'Nem történt'], ['Távhő', '–', '–'], ['Csapadékvíz', '[…]', 'Nem történt'], ['Hulladék', 'MOHU', 'Nem történt']] } },
   { id: 'egeszseg', cim: 'Egészségvédelem, szociális helyiségek', hely: 'leiras', tipus: 'szoveg', kot: false, be: false, jog: [],
     sablonok: [['Munkahely', 'Az épületben egyidejűleg legfeljebb […] fő dolgozik. A szociális helyiségek (öltöző, zuhanyzó, mosdó, WC, étkező) helye: […]. A helyiségek fűtöttek, mesterséges szellőzéssel. A takarítószerek tárolása zárható szekrényben, falikút mellett történik.']] },
 
   { id: 'foto', cim: 'Fotódokumentáció', hely: 'melleklet', tipus: 'foto', kot: true, be: true, jog: ['281/2024. 1. m. 1.8', 'MÉK VI. 4.3'] }
 ];
+
+// A 0.7.0 beépített szövegei, amelyekből kérdés lett: az át nem írt szöveg az újra cserélődik.
+// [régi szöveg, új szöveg, { kérdés: válasz }]
+var REGI_SZOVEG = {
+  elozmeny: [
+    ["A tervezés tárgya: {tevekenyseg}, {cim} (hrsz. {hrsz}).\nA tervezési programot az építtető ({epitteto}) határozta meg, a terv az ő elképzelései alapján, vele egyeztetve készült. A területre részletes szabályozás érvényes, a terv ennek betartásával készült.\n\nTervelőzmények:\nKorábbi terv vagy engedély a telekre nem készült.", "A tervezés tárgya: {tevekenyseg}, {cim} (hrsz. {hrsz}).\nA tervezési programot az építtető ({epitteto}) határozta meg, a terv az ő elképzelései alapján, vele egyeztetve készült. A területre részletes szabályozás érvényes, a terv ennek betartásával készült.", {}],
+    ["A tervezés tárgya: {tevekenyseg}, {cim} (hrsz. {hrsz}).\nA tervezési programot az építtető ({epitteto}) határozta meg.\n\nAz épület eredeti rendeltetése:\n[…]\n\nTervelőzmények:\n[…]\n\nA módosítás oka és tárgya:\n[…]", "A tervezés tárgya: {tevekenyseg}, {cim} (hrsz. {hrsz}).\nA tervezési programot az építtető ({epitteto}) határozta meg.\n\nAz épület eredeti rendeltetése:\n[…]\n\nA módosítás oka és tárgya:\n[…]", {}]
+  ],
+  helyszin: [
+    ["Telek adottságai:\nA telek címe: {cim}, hrsz. {hrsz}, övezeti besorolása: {ovezet}. A telek az ingatlan-nyilvántartás adatai szerint tehermentes. Környezete: […]. A telken meglévő épület: […].\n\nDomborzat, csapadékvíz:\nA telek enyhén lejtős. A felszíni vizek elvezetése: […].", "Telek adottságai:\nA telek címe: {cim}, hrsz. {hrsz}, övezeti besorolása: {ovezet}. Környezete: […].", {}],
+    ["Telek adottságai:\nA telek {cim} külterületén fekszik, hrsz. {hrsz}, övezeti besorolása: {ovezet}. Megközelítése közútról: […]. A telken meglévő épületek: […].\n\nVédőtávolságok:\n[…]\n\nDomborzat, csapadékvíz:\nA beépítésre igénybe vett terület közel sík, a terepről geodéziai felmérés készült. A csapadékvizet a telken belül szikkasztjuk.", "Védőtávolságok:\n[…]\n\nTelek adottságai:\nA telek külterületen fekszik, címe: {cim}, hrsz. {hrsz}, övezeti besorolása: {ovezet}. Megközelítése közútról: […]. A terepről geodéziai felmérés készült.", {}]
+  ],
+  kozlekedes: [
+    ["A telekkel határos út: […]. A telekre való behajtás a helyszínrajzon jelölt helyen történik, közterületi rakodás nincs.\nKözutat érintő, a közlekedési hatóság engedélyéhez kötött építési tevékenység nem történik.", "A telekkel határos út: […].", {}]
+  ],
+  teruletrend: [
+    ["A tervezett építési tevékenység a hatályos településrendezési eszközökkel összhangban, {ovezet} jelű építési övezetben valósul meg. A telek a Magyarország és egyes kiemelt térségeinek területrendezési tervéről szóló törvény szerinti […] térségi területfelhasználási kategóriába tartozik. A tervezett rendeltetés ennek megfelel. Érintett országos vagy kiemelt térségi övezet: […].", "A telek a Magyarország és egyes kiemelt térségeinek területrendezési tervéről szóló törvény szerinti […] térségi területfelhasználási kategóriába tartozik.", {}]
+  ],
+  akadalymentes: [
+    ["Az épület nem közhasználatú, akadálymentesítése jogszabály és az építtetői program alapján nem szükséges.", "", {}],
+    ["Az épület közhasználatú részei akadálymentesen készülnek.\n- Megközelítés, parkolás: […]\n- Bejárat, szintkülönbség áthidalása: […]\n- Közlekedők, ajtók: […]\n- Akadálymentes mosdó: […]\n- Tájékozódás, info-kommunikáció: […]", "", {"kell": "igen"}],
+    ["Az akadálymentesítési munkarész külön dokumentumban kerül benyújtásra.", "", {"kell": "kulon"}]
+  ],
+  kemeny: [
+    ["Az égéstermék elvezetésének részletes megoldását az épületgépészeti műszaki leírás tartalmazza. Az elvezető típusa, helye: […].", "Az égéstermék elvezetésének részletes megoldását az épületgépészeti műszaki leírás tartalmazza.", {}],
+    ["Az égéstermék elvezetésének részletes megoldását az épületgépészeti műszaki leírás tartalmazza.\n\nSzomszédos kémények:\nA tervezett magasítás által érintett szomszédos égéstermék-elvezetők: […]. A szabványos működésükhöz szükséges intézkedés: […].", "Az égéstermék elvezetésének részletes megoldását az épületgépészeti műszaki leírás tartalmazza.\n\nSzomszédos kémények:\nA tervezett magasítás által érintett szomszédos égéstermék-elvezetők: […]. A szabványos működésükhöz szükséges intézkedés: […].", {}]
+  ],
+  bontas: [
+    ["Bontandó építmény, építményrész: […].\nA bontás módja, sorrendje, ideiglenes megtámasztás: […].\nA bontandó szerkezetekben azbeszt nem található. A bontási hulladékot fajtánként gyűjtve, engedéllyel rendelkező átvevőhöz kell szállítani.", "Bontandó építmény, építményrész: […].\nA bontás módja, sorrendje, ideiglenes megtámasztás: […].\nA bontási hulladékot fajtánként gyűjtve, engedéllyel rendelkező átvevőhöz kell szállítani.", {}],
+    ["Bontandó építmény, építményrész: […].\nA bontás módja, sorrendje: […].\n\nAzbeszt:\nAzbeszttartalmú szerkezet: […], mennyisége: […]. Az azbesztmentesítést a vonatkozó előírások szerint, arra jogosult vállalkozó végzi, a hatóság előzetes értesítésével.", "Bontandó építmény, építményrész: […].\nA bontás módja, sorrendje, ideiglenes megtámasztás: […].\nA bontási hulladékot fajtánként gyűjtve, engedéllyel rendelkező átvevőhöz kell szállítani.", {"azbeszt": "igen"}]
+  ],
+  zold: [
+    ["Fás szárú növény jelenleg nincs a telken. A terület füvesítésre kerül, fák és cserjék telepítésével.", "A terület füvesítésre kerül, fák és cserjék telepítésével.", {}],
+    ["A meglévő épület körül rendezett, háromszintű növényzet van. Megtartandó és kivágandó fák: […]. A zöldfelület füvesítésre kerül, az előírás szerinti fák és cserjék telepítésével.", "A meglévő épület körül rendezett, háromszintű növényzet van. A zöldfelület füvesítésre kerül, az előírás szerinti fák és cserjék telepítésével.", {}]
+  ]
+};

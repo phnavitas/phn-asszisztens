@@ -81,8 +81,13 @@
   .jel { width: 62px !important; font-weight: 600; }
   .vag { display: inline-flex; border: 1px solid var(--vonal); border-radius: 6px; overflow: hidden; }
   .vag button { border: 0; border-radius: 0; padding: 3px 9px; }
+  .vag button + button { border-left: 1px solid var(--vonal); }
   .vag button.akt { background: var(--kiemelt); color: #fff; }
-  @media (prefers-color-scheme: dark) { .vag button.akt { color: #10241a; } }
+  @media (prefers-color-scheme: dark) { .vag button.akt:not(.aut) { color: #10241a; } }
+  .vag button.aut { background: transparent; color: var(--kiemelt); font-weight: 600; box-shadow: inset 0 0 0 1px var(--kiemelt); }
+  .kerd { display: grid; grid-template-columns: 1fr minmax(170px, 46%); gap: 4px 14px; padding: 7px 0; border-bottom: 1px solid var(--vonal); align-items: start; }
+  .kerd input[type=text] { margin-top: 5px; }
+  .valassz { color: var(--figy); }
   .kepek { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
   .kepek img, .bor { width: 100%; border: 1px solid var(--vonal); border-radius: 6px; display: block; background: #fff; }
   .bor { max-height: 220px; object-fit: contain; }

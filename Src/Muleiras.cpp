@@ -167,7 +167,7 @@ GS::UniString Betoltes ()
 	bool hiba = false;
 	API_ModulData adat = {};
 	if (ACAPI_ModulData_Get (&adat, TarNev) == NoError && adat.dataHdl != nullptr) {
-		if (adat.dataVersion == 1)
+		if (adat.dataVersion == 1 || adat.dataVersion == 2)
 			doc.assign (*adat.dataHdl, (size_t) BMGetHandleSize (adat.dataHdl));
 		else
 			hiba = true;		// újabb bővítménnyel mentett adat: nem írjuk felül
@@ -204,7 +204,7 @@ GS::UniString Mentes (const GS::UniString& param)
 
 	size_t meret = s.size () - jel - 1;
 	API_ModulData adat = {};
-	adat.dataVersion = 1;
+	adat.dataVersion = 2;
 	adat.platformSign = GS::Act_Platform_Sign;
 	adat.dataHdl = BMAllocateHandle ((GSSize) meret, 0, 0);
 	if (adat.dataHdl == nullptr)
