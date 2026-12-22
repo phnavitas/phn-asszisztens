@@ -22,6 +22,8 @@ Kézi: `python Tools/BuildAddOn.py --configFile config.json --acVersion 27 --pac
 
 Alap: Graphisoft `archicad-addon-cmake` sablon és az AC27 DevKit `Browser_Control` példája.
 
+- Összecsukás: a paletta fejlécében a nyíl; ekkor csak a mérés jelzője, a mai idő és a projekt látszik.
+
 ## Műleírás-szerkesztő (0.10.0)
 
 - Menü: Ablak → Paletták → **PHN Műleírás**, vagy a palettáról.

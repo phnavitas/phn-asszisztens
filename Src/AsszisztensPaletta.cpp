@@ -8,6 +8,10 @@
 
 static const GS::Guid palettaGuid ("{6B1E3C2A-9D47-4F0B-8E2A-5C7D1F3A9B64}");
 
+// Az összecsukott sáv mérete; ilyen alacsony ablaknál az oldal magától a sávot mutatja
+static const short KisSzel = 210;
+static const short KisMag = 34;
+
 GS::Ref<AsszisztensPaletta> AsszisztensPaletta::peldany;
 
 void AdatlapNyitasa ();		// AddOnMain.cpp
@@ -185,6 +189,7 @@ AsszisztensPaletta::AsszisztensPaletta () :
 	DG::Palette (ACAPI_GetOwnResModule (), ID_PALETTA, ACAPI_GetOwnResModule (), palettaGuid),
 	bongeszo (GetReference (), BongeszoId)
 {
+	SetMinClientSize (KisSzel, KisMag);
 	Attach (*this);
 	BeginEventProcessing ();
 	BongeszoInditasa ();
@@ -228,6 +233,27 @@ void AsszisztensPaletta::Elrejt ()
 {
 	DG::Palette::Hide ();
 	MenuPipa (false);
+}
+
+bool AsszisztensPaletta::Osszecsuk (bool ossze)
+{
+	if (IsDocked ())
+		return false;
+	if (ossze) {
+		if (GetClientHeight () > 3 * KisMag) {
+			nyitottSzel = GetClientWidth ();
+			nyitottMag = GetClientHeight ();
+		}
+		SetClientSize (KisSzel, KisMag);
+	} else {
+		SetClientSize (nyitottSzel, nyitottMag);
+	}
+	// Ha a méretváltásról nem jött esemény, a böngészőt itt igazítjuk
+	const short dSzel = GetClientWidth () - bongeszo.GetWidth ();
+	const short dMag = GetClientHeight () - bongeszo.GetHeight ();
+	if (dSzel != 0 || dMag != 0)
+		bongeszo.Resize (dSzel, dMag);
+	return true;
 }
 
 void AsszisztensPaletta::OldalFrissitese ()
@@ -287,6 +313,11 @@ void AsszisztensPaletta::JSObjektumRegisztralasa ()
 		GS::UniString nev, json;
 		NevEsJson (JSSzoveg (param), nev, json);
 		return JSErtek (Profil::Leiras (nev, Profil::ErtekekBeolvasasa (json)));
+	}));
+
+	// Paraméter: "1" = összecsukás, "0" = kinyitás
+	phn->AddItem (new JS::Function ("Osszecsuk", [] (GS::Ref<JS::Base> param) {
+		return JSErtek (Peldany ().Osszecsuk (JSSzoveg (param) == "1"));
 	}));
 
 	phn->AddItem (new JS::Function ("AdatlapMegnyitasa", [] (GS::Ref<JS::Base>) {

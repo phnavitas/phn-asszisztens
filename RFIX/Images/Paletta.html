@@ -124,10 +124,25 @@
   .pfsor input { width: 100%; padding: 4px 6px; border: 1px solid var(--vonal); border-radius: 6px; background: var(--kartya); color: var(--szoveg); font: inherit; text-align: right; }
   .pfsor .eredeti { color: var(--halvany); font-size: 11px; }
   .gombok { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .fejlec { display: flex; justify-content: space-between; align-items: flex-start; }
+  .ikongomb { border: none; background: none; padding: 4px 6px; color: var(--halvany); line-height: 0; }
+  .ikongomb:hover { color: var(--szoveg); }
+  .ikongomb svg { width: 16px; height: 16px; }
+  /* Összecsukott sáv: alacsony ablaknál csak ez látszik */
+  #sav { display: none; }
+  body.kis { padding: 0; overflow: hidden; background: var(--kartya); }
+  body.kis > *:not(#sav) { display: none; }
+  body.kis #sav { display: flex; align-items: center; gap: 8px; height: 100vh; width: 100%; padding: 0 4px 0 10px; cursor: pointer; border: none; border-radius: 0; background: none; text-align: left; }
+  #sav b { font-size: 15px; font-variant-numeric: tabular-nums; }
+  #sav .pr { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--halvany); font-size: 11px; }
+  #sav svg { width: 16px; height: 16px; color: var(--halvany); flex: none; margin-right: 6px; }
 </style>
 </head>
 <body>
-  <h1>PHN Asszisztens</h1>
+  <button id="sav" title="Kinyitás" onclick="Osszecsukas (false)"><span class="lampa" id="savLampa"></span><b id="savIdo">0:00</b><span class="pr" id="savProjekt"></span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+  <div class="fejlec"><h1>PHN Asszisztens</h1><button class="ikongomb" title="Összecsukás" aria-label="Összecsukás" onclick="Osszecsukas (true)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button></div>
+  <div class="tvhiba" id="csukUzenet" style="display:none">Dokkolva nem csukható össze. Húzd ki a palettát a dokkból.</div>
   <div class="alcim" id="verzio">betöltés…</div>
 
   <div class="fulek">
@@ -250,9 +265,24 @@
       });
       document.getElementById ('lista').innerHTML = html || '<tr><td colspan="3" class="kicsi">Még nincs mért idő ezen a héten.</td></tr>';
       Beir ('maProjekt', Ido (ma));
+      document.getElementById ('savLampa').className = aktiv ? 'lampa mer' : 'lampa';
+      Beir ('savIdo', Ido (ma));
+      Beir ('savProjekt', projekt || 'nincs projekt');
+      document.getElementById ('sav').title = (projekt ? projekt + ' – ma ' + Ido (ma) + (aktiv ? ', mér' : ', szünet') : 'Nem mér') + '. Kattints a kinyitáshoz.';
     });
   }
 
+
+  // --- Összecsukás: a nézetet az ablak magassága dönti el, így kézi méretezésnél is jó ---
+  function MeretNezet () { document.body.classList.toggle ('kis', window.innerHeight > 0 && window.innerHeight < 90); }
+  window.addEventListener ('resize', MeretNezet);
+  MeretNezet ();
+  function Osszecsukas (ossze) {
+    window.PHN.Osszecsuk (ossze ? '1' : '0').then (function (ok) {
+      var u = document.getElementById ('csukUzenet'); u.style.display = ok ? 'none' : 'block';
+      if (!ok) setTimeout (function () { u.style.display = 'none'; }, 6000);
+    });
+  }
 
   // --- Fülek ---
   function Ful (gomb) {

@@ -21,6 +21,8 @@ protected:
 	};
 
 	DG::Browser		bongeszo;
+	short			nyitottSzel = 360;		// méret az összecsukás előtt
+	short			nyitottMag = 520;
 
 	void BongeszoInditasa ();
 	void JSObjektumRegisztralasa ();
@@ -45,6 +47,9 @@ public:
 
 	void Mutat ();
 	void Elrejt ();
+
+	// Összecsukás egysoros sávvá, illetve vissza az előző méretre. Dokkolt palettánál hamis (nem méretezhető).
+	bool Osszecsuk (bool ossze);
 
 	// A HTML-oldal frissítése (projektnyitás, -zárás után).
 	void OldalFrissitese ();
