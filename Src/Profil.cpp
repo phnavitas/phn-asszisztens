@@ -331,6 +331,89 @@ static AttrAdat Attributum (const API_AttributeIndex& index)
 	return a;
 }
 
+// --- Hiányzó módosítók pótlása a profil-attribútumból ---------------------------------
+
+static UInt32 ModositoSzam (const ProfileVectorImage* kep)
+{
+	UInt32 n = 0;
+	if (kep != nullptr)
+		kep->GetParameterTable ().EnumerateConst ([&] (const PVI::ProfileParameterId&, const GS::HashSet<PVI::ProfileParameterSetupId>&) { ++n; });
+	return n;
+}
+
+// Az Archicad az elem saját profilját csak akkor adja módosítókkal, ha azt már átírták. Alapértéken a saját
+// profil hiányzik, a nyújtottban pedig nincsenek módosítók: ilyenkor az attribútum profiljának másolata lesz
+// a saját profil. Ha a nyújtottat el kell dobni (alkalmazáskor), az Archicad számolja újra.
+static void EgyPotlasa (ProfileVectorImage*& orig, ProfileVectorImage*& nyujtott, const API_AttributeIndex& index, bool nyujtottTorlese)
+{
+	if (ModositoSzam (orig) == 0) {
+		API_AttributeDefExt defs = {};
+		if (ACAPI_Attribute_GetDefExt (API_ProfileID, index, &defs) == NoError) {
+			if (ModositoSzam (defs.profile_vectorImageItems) > 0) {
+				if (orig == nullptr)
+					orig = new ProfileVectorImage ();
+				*orig = *defs.profile_vectorImageItems;
+			}
+			ACAPI_DisposeAttrDefsHdlsExt (&defs);
+		}
+	}
+	if (nyujtottTorlese && orig != nullptr && nyujtott != nullptr) {
+		delete nyujtott;
+		nyujtott = nullptr;
+	}
+}
+
+static void Potlas (API_Element& e, API_ElementMemo& memo, bool nyujtottTorlese)
+{
+	if (e.header.type.typeID == API_WallID) {
+		if (e.wall.modelElemStructureType == API_ProfileStructure)
+			EgyPotlasa (memo.customOrigProfile, memo.stretchedProfile, e.wall.profileAttr, nyujtottTorlese);
+		return;
+	}
+	bool gerenda = e.header.type.typeID == API_BeamID;
+	if (!gerenda && e.header.type.typeID != API_ColumnID)
+		return;
+
+	UInt32 szegmensek = gerenda ? e.beam.nSegments : e.column.nSegments;
+	auto szegmens = [&] (UInt32 i) -> const API_AssemblySegmentData* {
+		if (gerenda)
+			return memo.beamSegments != nullptr ? &memo.beamSegments[i].assemblySegmentData : nullptr;
+		return memo.columnSegments != nullptr ? &memo.columnSegments[i].assemblySegmentData : nullptr;
+	};
+
+	// Ha a szegmensekhez egyáltalán nem jött profil, helyet foglalunk nekik.
+	if (memo.assemblySegmentProfiles == nullptr) {
+		std::vector<UInt32> profilos;
+		for (UInt32 i = 0; i < szegmensek; ++i) {
+			const API_AssemblySegmentData* a = szegmens (i);
+			if (a != nullptr && a->modelElemStructureType == API_ProfileStructure)
+				profilos.push_back (i);
+		}
+		if (profilos.empty ())
+			return;
+		memo.assemblySegmentProfiles = reinterpret_cast<API_AssemblySegmentProfileData*> (
+			BMAllocatePtr ((GSSize) (profilos.size () * sizeof (API_AssemblySegmentProfileData)), ALLOCATE_CLEAR, 0));
+		if (memo.assemblySegmentProfiles == nullptr)
+			return;
+		for (size_t i = 0; i < profilos.size (); ++i)
+			memo.assemblySegmentProfiles[i].segmentIndex = profilos[i];
+		if (gerenda)
+			e.beam.nProfiles = (UInt32) profilos.size ();
+		else
+			e.column.nProfiles = (UInt32) profilos.size ();
+	}
+
+	UInt32 profilok = gerenda ? e.beam.nProfiles : e.column.nProfiles;
+	for (UInt32 p = 0; p < profilok; ++p) {
+		API_AssemblySegmentProfileData& sp = memo.assemblySegmentProfiles[p];
+		if (sp.segmentIndex >= szegmensek)
+			continue;
+		const API_AssemblySegmentData* a = szegmens (sp.segmentIndex);
+		if (a != nullptr && a->modelElemStructureType == API_ProfileStructure)
+			EgyPotlasa (sp.customOrigProfile, sp.stretchedProfile, a->profileAttr, nyujtottTorlese);
+	}
+}
+
 // --- JSON-leírás --------------------------------------------------------------------
 
 static void Pont (Iro& w, const Coord& c)
@@ -433,6 +516,7 @@ GS::UniString Leiras (const GS::UniString& kedvencNev, const Ertekek& ertekek)
 		return GS::UniString ();
 
 	GS::UniString eredmeny;
+	Potlas (kedvenc.element, kedvenc.memo.Get (), false);
 	std::vector<Hely> helyek = Profilok (kedvenc.element, kedvenc.memo.Get ());
 
 	// Az elsőt mutatjuk: az elem saját (módosítóértékes) profilja, ha van; különben a nyújtott.
@@ -466,10 +550,11 @@ GS::UniString Leiras (const GS::UniString& kedvencNev, const Ertekek& ertekek)
 	return eredmeny;
 }
 
-GS::UniString Alkalmaz (const API_Element& elem, API_ElementMemo& memo, const Ertekek& ertekek)
+GS::UniString Alkalmaz (API_Element& elem, API_ElementMemo& memo, const Ertekek& ertekek)
 {
 	if (ertekek.empty ())
 		return GS::UniString ();
+	Potlas (elem, memo, true);
 	std::vector<Hely> helyek = Profilok (elem, memo);
 	if (helyek.empty ())
 		return GS::UniString ("#profil_nincs");
@@ -493,9 +578,8 @@ GS::UniString Ellenorzes (const API_ElemType& tipus, const Ertekek& ertekek)
 		return GS::UniString ("#profil_ellenorzes");
 
 	bool ok = true;
+	UInt32 mert = 0;
 	std::vector<Hely> helyek = Profilok (elem, memo);
-	if (helyek.empty ())
-		ok = false;
 	for (Hely& h : helyek) {
 		if (!h.eredeti && helyek.size () > 1)
 			continue;		// a saját profilt mérjük, ha van
@@ -503,13 +587,14 @@ GS::UniString Ellenorzes (const API_ElemType& tipus, const Ertekek& ertekek)
 			auto it = ertekek.find (Azonosito (id));
 			if (it == ertekek.end ())
 				return;
+			++mert;
 			GS::Optional<double> v = ProfileVectorImageOperations::CalculateParameterValue (*h.kep, id);
 			if (!v.HasValue () || std::fabs (*v - it->second) > 1e-4)
 				ok = false;
 		});
 	}
 	ACAPI_DisposeElemMemoHdls (&memo);
-	return ok ? GS::UniString () : GS::UniString ("#profil_nem_vette_at");
+	return (ok && mert > 0) ? GS::UniString () : GS::UniString ("#profil_nem_vette_at");
 }
 
 }

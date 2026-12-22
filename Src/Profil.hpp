@@ -26,7 +26,7 @@ Ertekek		ErtekekBeolvasasa (const GS::UniString& json);
 GS::UniString	Leiras (const GS::UniString& kedvencNev, const Ertekek& ertekek);
 
 // A memo profiljain beállítja a módosítókat. Hibánál hibakód (#...), sikernél üres.
-GS::UniString	Alkalmaz (const API_Element& elem, API_ElementMemo& memo, const Ertekek& ertekek);
+GS::UniString	Alkalmaz (API_Element& elem, API_ElementMemo& memo, const Ertekek& ertekek);
 
 // Az alapbeállítás profiljain méri vissza a módosítókat; üres, ha minden egyezik.
 GS::UniString	Ellenorzes (const API_ElemType& tipus, const Ertekek& ertekek);

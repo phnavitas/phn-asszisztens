@@ -539,7 +539,7 @@
     var lista = (d.mod || []).filter (function (m) { return m.ertek !== undefined; });
     if (!lista.length) {
       document.getElementById ('pfModositok').innerHTML = '';
-      Beir ('pfMegj', 'Ennek a profilnak nincs módosítója.');
+      Beir ('pfMegj', (d.mod || []).length ? 'A profilnak ' + d.mod.length + ' módosítója van, de az értékük nem olvasható ki.' : 'Ennek a profilnak nincs módosítója (az Archicad Profilszerkesztőjében lehet felvenni).');
       return;
     }
     (d.mod || []).forEach (function (m, i) {
