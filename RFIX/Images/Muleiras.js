@@ -564,6 +564,7 @@ function ListaRajz () {
   var hi = Ellenorzes ().filter (function (x) { return x.pont !== 'ok'; }).length;
   PiSav ();
   $ ('fo').classList.toggle ('adatlap', akt === 'adatlap');
+  ['nezetGomb', 'wordGomb', 'pdfGomb'].forEach (function (x) { $ (x).hidden = akt === 'adatlap'; });
   $ ('ellGomb').textContent = 'Ellenőrzés' + (hi ? ' (' + hi + ')' : '');
 }
 function Athelyez (id, ele) {
@@ -795,7 +796,7 @@ function AdatlapSzerk () {
   function Csop (g) {
     var h = (g.megj ? '<div class="halv">' + Esc (g.megj) + '</div>' : '') + (g.masol ? '<div class="gsor"><button data-m="infomasol" data-g="' + Esc (g.masol[1]) + '" data-c="' + Esc (g.cim) + '">' + Esc (g.masol[0]) + '</button></div>' : '') +
       '<div class="urlap' + (g.tervezo ? ' terv' : '') + '">' + g.mezok.map (function (m) {
-        var nincs = !InfoSor (m[0]) ? '<div class="halv">Ebben a projektben nincs ilyen mező, mentéskor létrejön.</div>' : '';
+        var nincs = !InfoSor (m[0]) ? '<div class="halv">Ebben a projektben nincs ilyen mező, kitöltve létrejön.</div>' : '';
         return '<label>' + Esc (m[1]) + '</label>' + (g.tervezo ? '<div class="ket">' + InfoBe (m[0], 'Név', null, 0) + InfoBe (m[0], 'Jogosultsági szám', null, 1) + nincs + '</div>' : '<div>' + InfoBe (m[0], m[2], m[3]) + nincs + '</div>');
       }).join ('') + '</div>';
     return g.ritka ? '<details class="doboz"' + (ritkaNyitva ? ' open' : '') + '><summary><b>' + Esc (g.cim) + '</b></summary>' + h + '</details>' : '<section class="doboz"><h2>' + Esc (g.cim) + '</h2>' + h + '</section>';
