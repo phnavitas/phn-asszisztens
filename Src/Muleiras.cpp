@@ -296,6 +296,159 @@ static void Tervlapok (Iro& w)
 	w.EndArray ();
 }
 
+// --- Szövegként írt rétegrendek a tervlapokon ---------------------------------------
+
+struct SzovegForras {
+	API_DatabaseInfo			db;
+	std::string					nev;
+	std::vector<std::string>	lapok;
+};
+
+static std::string SzovegTartalom (const API_Guid& g)
+{
+	API_ElementMemo memo = {};
+	std::string s;
+	if (ACAPI_Element_GetMemo (g, &memo, APIMemoMask_TextContentUni) == NoError && memo.textContent != nullptr) {
+		const size_t n = (size_t) BMGetHandleSize (reinterpret_cast<GSHandle> (memo.textContent)) / sizeof (wchar_t);
+		const wchar_t* w = reinterpret_cast<const wchar_t*> (*memo.textContent);
+		size_t h = 0;
+		while (h < n && w[h] != 0)
+			++h;
+		s = Utf8 (std::wstring (w, h).c_str ());
+	}
+	ACAPI_DisposeElemMemoHdls (&memo);
+	for (char& c : s) {
+		if (c == '\r')
+			c = '\n';
+	}
+	return s;
+}
+
+// Rétegrendnek látszik: legalább két sora vastagsággal vagy rétegszámmal kezdődik
+static bool RetegrendSzoveg (const std::string& s)
+{
+	int db = 0;
+	size_t eleje = 0;
+	while (eleje < s.size ()) {
+		size_t vege = s.find ('\n', eleje);
+		if (vege == std::string::npos)
+			vege = s.size ();
+		const std::string sor = s.substr (eleje, vege - eleje);
+		const std::string kezd = sor.substr (0, 24);
+		if (kezd.find_first_of ("0123456789") < 6 && (kezd.find ("cm") != std::string::npos || kezd.find ("mm") != std::string::npos || kezd.find ("rtg") != std::string::npos || kezd.find ("r\xC3\xA9teg") != std::string::npos))
+			++db;
+		eleje = vege + 1;
+	}
+	return db >= 2;
+}
+
+static void LapForrasai (const API_NavigatorItem& lap, std::map<std::string, SzovegForras>& forrasok)
+{
+	API_DatabaseInfo lapDb = lap.db;
+	if (ACAPI_Database_ChangeCurrentDatabase (&lapDb) != NoError)
+		return;
+	const std::string lapNev = Utf8 (GS::UniString (lap.uiId, CC_UTF8)) + " " + Utf8 (GS::UniString (lap.uAutoTextedName[0] != 0 ? lap.uAutoTextedName : lap.uName));
+
+	auto felvesz = [&] (const API_DatabaseInfo& db, const std::string& nev) {
+		SzovegForras& f = forrasok[std::to_string ((int) db.typeID) + Utf8 (APIGuidToString (db.databaseUnId.elemSetId))];
+		f.db = db;
+		f.nev = nev;
+		if (f.lapok.empty () || f.lapok.back () != lapNev)
+			f.lapok.push_back (lapNev);
+	};
+	felvesz (lapDb, lapNev);
+
+	GS::Array<API_Guid> rajzok;
+	ACAPI_Element_GetElemList (API_DrawingID, &rajzok);
+	for (const API_Guid& g : rajzok) {
+		API_DrawingLinkInfo link = {};
+		const GSErrCode err = ACAPI_Drawing_GetDrawingLink (&g, &link);
+		const API_Guid nezet = link.linkGuid;
+		delete link.linkPath;
+		if (link.viewPath != nullptr)
+			BMKillPtr (&link.viewPath);
+		API_NavigatorItem elem = {};
+		if (err != NoError || nezet == APINULLGuid || ACAPI_Navigator_GetNavigatorItem (&nezet, &elem) != NoError)
+			continue;
+		felvesz (elem.db, Utf8 (GS::UniString (elem.uName)));
+	}
+}
+
+static void LapokBejarasa (API_NavigatorItem& szulo, int szint, std::map<std::string, SzovegForras>& forrasok)
+{
+	GS::Array<API_NavigatorItem> gyerekek;
+	if (szint > 8 || ACAPI_Navigator_GetNavigatorChildrenItems (&szulo, &gyerekek) != NoError)
+		return;
+	for (API_NavigatorItem& gy : gyerekek) {
+		gy.mapId = API_LayoutMap;
+		if (gy.itemType == API_LayoutNavItem)
+			LapForrasai (gy, forrasok);
+		else if (gy.itemType != API_MasterFolderNavItem && gy.itemType != API_MasterLayoutNavItem && gy.itemType != API_DrawingNavItem)
+			LapokBejarasa (gy, szint + 1, forrasok);
+	}
+}
+
+// Csak az számít, ami tervlapra van téve. A szövegek értelmezése az oldalon történik (MuleirasSzabaly.js).
+static void SzovegesRetegrendek (Iro& w)
+{
+	w.Key ("rszovegek");
+	w.StartArray ();
+	API_DatabaseInfo eredeti = {};
+	API_NavigatorSet keszlet = {};
+	keszlet.mapId = API_LayoutMap;
+	if (ACAPI_Database_GetCurrentDatabase (&eredeti) == NoError && ACAPI_Navigator_GetNavigatorSet (&keszlet) == NoError) {
+		API_NavigatorItem gyoker = {};
+		gyoker.guid = keszlet.rootGuid;
+		gyoker.mapId = API_LayoutMap;
+		std::map<std::string, SzovegForras> forrasok;
+		LapokBejarasa (gyoker, 0, forrasok);
+
+		for (auto& par : forrasok) {
+			SzovegForras& f = par.second;
+			if (ACAPI_Database_ChangeCurrentDatabase (&f.db) != NoError)
+				continue;
+			struct Sor { double x; double y; std::string s; };
+			std::vector<Sor> sorok;
+			bool van = false;
+			GS::Array<API_Guid> lista;
+			ACAPI_Element_GetElemList (API_TextID, &lista);
+			for (const API_Guid& g : lista) {
+				API_Element e = {};
+				e.header.guid = g;
+				if (ACAPI_Element_Get (&e) != NoError)
+					continue;
+				std::string t = SzovegTartalom (g);
+				if (t.empty () || t.size () > 3000)
+					continue;
+				van = van || RetegrendSzoveg (t);
+				sorok.push_back ({ e.text.loc.x, e.text.loc.y, t });
+			}
+			if (!van)
+				continue;
+			w.StartObject ();
+			Mezo (w, "nev", f.nev);
+			w.Key ("lapok");
+			w.StartArray ();
+			for (const std::string& l : f.lapok)
+				w.String (l.c_str ());
+			w.EndArray ();
+			w.Key ("szovegek");
+			w.StartArray ();
+			for (const Sor& t : sorok) {
+				w.StartObject ();
+				Szam (w, "x", t.x);
+				Szam (w, "y", t.y);
+				Mezo (w, "s", t.s);
+				w.EndObject ();
+			}
+			w.EndArray ();
+			w.EndObject ();
+		}
+	}
+	ACAPI_Database_ChangeCurrentDatabase (&eredeti);
+	w.EndArray ();
+}
+
 // --- Attribútumnevek ---------------------------------------------------------------
 
 static std::string AttrNev (API_AttrTypeID tipus, const API_AttributeIndex& index)
@@ -670,6 +823,7 @@ GS::UniString Adatok ()
 	w.EndArray ();
 
 	Tervlapok (w);
+	SzovegesRetegrendek (w);
 	Szerkezetek (w);
 	Zonak (w);
 	Szamitasok (w);

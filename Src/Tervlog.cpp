@@ -45,7 +45,10 @@ static bool						parositasMegszakit = false;
 static std::string				kulcs;			// csak memóriában és DPAPI-val titkosítva lemezen
 static Allapot					allapot;
 static std::map<std::string, std::string> javasoltKodok;	// kisbetűs útvonal → projektkód
-static std::string				tervezokJson;	// a kiszolgáló „tervezok” tömbje, szövegként
+static bool						kellTervezok = false;
+static std::string				tervezokKod;	// melyik projekthez kérjük (üres: az iroda teljes listája)
+static int						tervezokSzam = 0;	// hányszor ért véget lekérés; ebből látja az oldal, hogy kész
+static std::string				tervezokJson;	// a kiszolgáló „szakagak” tömbje, szövegként; csak a memóriában
 static bool						tervezokTamogatva = true;	// a kiszolgáló ismeri-e a műveletet
 static int						utemSzamlalo = 0;
 
@@ -65,7 +68,8 @@ static std::wstring KulcsFajl ()		{ return Mappa () + L"\\tervlog.kulcs"; }
 static std::wstring NevFajl ()			{ return Mappa () + L"\\tervlog.nev"; }
 static std::wstring FeltoltveFajl ()	{ return Mappa () + L"\\feltoltve.txt"; }
 
-static std::wstring TervezokFajl ()		{ return Mappa () + L"\\tervlog_tervezok.json"; }
+// A 0.10.0 ide mentette a listát; személyes adat, ezért már nem tároljuk
+static std::wstring RegiTervezokFajl ()	{ return Mappa () + L"\\tervlog_tervezok.json"; }
 
 static std::string Olvas (const std::wstring& ut)
 {
@@ -345,30 +349,48 @@ static void ProjektekLekerese (const std::string& k)
 	allapot.projektek = lista;
 }
 
-// Szakági tervezők. Ha a kiszolgáló még nem ismeri a műveletet, az nem hiba: csendben kimarad.
+// Szakági tervezők, szakáganként. Ismeretlen projektkódnál az iroda teljes listája.
 static void TervezokLekerese (const std::string& k)
 {
-	rapidjson::Document dok;
-	std::string hiba;
-	if (!Muvelet ("tervezok", "{}", k, dok, hiba)) {
-		std::lock_guard<std::mutex> z (mx);
-		if (!hiba.empty () && hiba[0] != '#')
-			tervezokTamogatva = false;
-		return;
-	}
-	if (!dok.HasMember ("tervezok") || !dok["tervezok"].IsArray ())
-		return;
-	rapidjson::StringBuffer sb;
-	Iro w (sb);
-	dok["tervezok"].Accept (w);
+	std::string kod;
 	{
 		std::lock_guard<std::mutex> z (mx);
-		if (kulcs != k)
-			return;			// közben leválasztották
-		tervezokJson = sb.GetString ();
-		tervezokTamogatva = true;
+		kod = tervezokKod;
 	}
-	Ir (TervezokFajl (), sb.GetString (), L"wb");
+	rapidjson::Document dok;
+	std::string hiba;
+	bool ok = false;
+	if (!kod.empty ()) {
+		rapidjson::StringBuffer sb;
+		Iro w (sb);
+		w.StartObject ();
+		Mezo (w, "projekt_kod", kod);
+		w.EndObject ();
+		ok = Muvelet ("szakagak", sb.GetString (), k, dok, hiba);
+	}
+	if (!ok && (hiba.empty () || hiba[0] != '#')) {
+		dok = rapidjson::Document ();
+		hiba.clear ();
+		ok = Muvelet ("szakagak", "{}", k, dok, hiba);
+	}
+
+	std::string lista;
+	if (ok && dok.HasMember ("szakagak") && dok["szakagak"].IsArray ()) {
+		rapidjson::StringBuffer sb;
+		Iro w (sb);
+		dok["szakagak"].Accept (w);
+		lista = sb.GetString ();
+	}
+	std::lock_guard<std::mutex> z (mx);
+	++tervezokSzam;
+	if (kulcs != k)
+		return;				// közben leválasztották
+	if (!lista.empty ()) {
+		tervezokJson = lista;
+		tervezokTamogatva = true;
+	} else if (!hiba.empty () && hiba[0] != '#') {
+		tervezokTamogatva = false;
+	}
 }
 
 static void Szinkron ()
@@ -569,9 +591,10 @@ static void Hatter ()
 	for (;;) {
 		bool parosit = false;
 		bool szinkron = false;
+		std::string tervKulcs;
 		{
 			std::unique_lock<std::mutex> z (mx);
-			cv.wait (z, [] { return kilep || kellSzinkron || kellParositas; });
+			cv.wait (z, [] { return kilep || kellSzinkron || kellParositas || kellTervezok; });
 			if (kilep)
 				return;
 			parosit = kellParositas;
@@ -579,12 +602,19 @@ static void Hatter ()
 			kellParositas = false;
 			if (szinkron)
 				kellSzinkron = false;
+			if (!parosit) {
+				if (kellTervezok && !szinkron)		// a szinkron maga is lekéri
+					tervKulcs = kulcs;
+				kellTervezok = false;
+			}
 			parositasMegszakit = false;
 		}
 		if (parosit)
 			Parositas ();
 		else if (szinkron)
 			Szinkron ();
+		else if (!tervKulcs.empty ())
+			TervezokLekerese (tervKulcs);
 	}
 }
 
@@ -594,13 +624,12 @@ void Indit ()
 {
 	std::string k = KulcsBetoltese ();
 	std::string nev = Olvas (NevFajl ());
-	std::string tervezok = k.empty () ? std::string () : Olvas (TervezokFajl ());
+	DeleteFileW (RegiTervezokFajl ().c_str ());
 	{
 		std::lock_guard<std::mutex> z (mx);
 		kulcs = k;
 		allapot.osszekotve = !k.empty ();
 		allapot.nev = nev;
-		tervezokJson = tervezok;
 		kilep = false;
 		kellSzinkron = !k.empty ();
 	}
@@ -658,7 +687,6 @@ void Levalasztas ()
 		tervezokJson.clear ();
 	}
 	KulcsTorlese ();
-	DeleteFileW (TervezokFajl ().c_str ());
 }
 
 void SzinkronKerese ()
@@ -686,22 +714,36 @@ Allapot AllapotLekerese ()
 	return allapot;
 }
 
+void TervezokKerese (const std::string& projektKod)
+{
+	{
+		std::lock_guard<std::mutex> z (mx);
+		if (kulcs.empty () || kilep)
+			return;
+		tervezokKod = projektKod;
+		kellTervezok = true;
+	}
+	cv.notify_all ();
+}
+
 std::string Tervezok ()
 {
 	std::string lista;
 	bool ossze = false;
 	bool tamogatja = false;
+	int szam = 0;
 	{
 		std::lock_guard<std::mutex> z (mx);
 		ossze = allapot.osszekotve;
 		tamogatja = tervezokTamogatva;
+		szam = tervezokSzam;
 		lista = ossze ? tervezokJson : std::string ();
 	}
 	rapidjson::Document dok;
 	dok.Parse (lista.c_str ());
 	if (dok.HasParseError () || !dok.IsArray ())
 		lista = "[]";
-	return std::string ("{\"osszekotve\":") + (ossze ? "true" : "false") + ",\"tamogatja\":" + (tamogatja ? "true" : "false") + ",\"lista\":" + lista + "}";
+	return std::string ("{\"osszekotve\":") + (ossze ? "true" : "false") + ",\"tamogatja\":" + (tamogatja ? "true" : "false") + ",\"szam\":" + std::to_string (szam) + ",\"lista\":" + lista + "}";
 }
 
 std::string JavasoltKod (const std::string& utvonal)

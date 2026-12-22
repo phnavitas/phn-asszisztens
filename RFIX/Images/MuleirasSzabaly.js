@@ -442,3 +442,43 @@ function FaIgeny () {
   var van = FAK.reduce (function (s, x) { return s + (Szam ((st.fak || {})[x[0]]) || 0) * x[2]; }, 0);
   return { ter: t, kell: isFinite (t) && t > 0, van: van, ok: van >= t - 0.005, nagy: isFinite (t) ? Math.ceil (t / 400) : 0, kozepes: isFinite (t) ? Math.ceil (t / 300) : 0, kis: isFinite (t) ? Math.ceil (t / 200) : 0 };
 }
+
+// --- Rétegrendek a tervlapokra írt szövegekből --------------------------------------------------------------------
+// Egy sor: „30 cm<tab>vázkerámia falazat”, „1 rtg. PE fólia”, „-- termett talaj”. Cím: „F01<tab>KÜLSŐ FAL RÉTEGREND”, a szöveg fölött vagy az első sorában.
+var RSOR = /^\s*((?:(?:min|max|átl|kb)\.?\s*)?\d+(?:[.,]\d+)?(?:\s*[-–+x×\/]\s*\d+(?:[.,]\d+)?)*\s*(?:cm|mm|m|rtg\.?|réteg|r\.)|--|–|—)(?:\s+|$)(.*)$/i;
+var RCIM = /^\s*([A-ZÁÉÍÓÖŐÚÜŰ]{1,4}[-.]?\d{1,3}(?:[.\/]\d+)?[a-z]?\*{0,2})(?:\s*[\t:–-]\s*|\s{1,})(\D.*)$/;
+function SzepCim (t) {
+  t = t.replace (/\s*r[ée]tegrend(je)?(?=\s|$)/gi, '').replace (/\s+/g, ' ').trim ().replace (/[A-ZÁÉÍÓÖŐÚÜŰ]{4,}|(?<=\()[A-ZÁÉÍÓÖŐÚÜŰ]{2,}|(^|\s)FAL(?=\s|$)/g, function (x) { return x.toLowerCase (); });
+  return t ? t.charAt (0).toUpperCase () + t.slice (1) : '';
+}
+function RetegTipus (jel, nev) { var n = nev.toLowerCase (); return /tető|fedés/.test (n) || /^T\d/.test (jel) ? 'teto' : /fal|lábazat/.test (n) || /^[FL]\d/.test (jel) ? 'fal' : 'fodem'; }
+function SzovegRetegrendek () {
+  return Memo ('szretegek', function () {
+    var ki = [], van = {};
+    (modell.rszovegek || []).forEach (function (f) {
+      var cimek = [], tomb = [];
+      f.szovegek.forEach (function (t) {
+        var sorok = t.s.split ('\n').map (function (x) { return x.replace (/\s+$/, ''); }).filter (function (x) { return x.trim (); });
+        var db = sorok.filter (function (x) { return RSOR.test (x); }).length, m;
+        if (db >= 2) {
+          var c = !RSOR.test (sorok[0]) ? sorok.shift () : null, r = [];
+          sorok.forEach (function (x) { var y = x.match (RSOR); if (y) r.push ({ v: /^[-–—]/.test (y[1]) ? '' : y[1].replace (/\s+/g, ' ').trim (), a: y[2].replace (/\s+/g, ' ').trim () }); else if (r.length) r[r.length - 1].a += ' ' + x.trim (); });
+          tomb.push ({ x: t.x, y: t.y, r: r, cim: c });
+        } else if (sorok.length === 1 && (m = sorok[0].match (RCIM))) cimek.push ({ x: t.x, y: t.y, jel: m[1], nev: m[2] });
+      });
+      // minden szöveghez a fölötte lévő legközelebbi cím; egy cím egyszer
+      var par = [];
+      tomb.forEach (function (b) { if (b.cim) return; cimek.forEach (function (c) { var dy = c.y - b.y; if (dy > 0) par.push ([dy + 3 * Math.abs (c.x - b.x), b, c]); }); });
+      par.sort (function (a, b) { return a[0] - b[0]; }).forEach (function (p) { if (!p[1].c && !p[2].volt) { p[1].c = p[2]; p[2].volt = true; } });
+      tomb.forEach (function (b) {
+        var m = b.cim && b.cim.match (RCIM), jel = b.c ? b.c.jel : m ? m[1] : '', nev = SzepCim (b.c ? b.c.nev : m ? m[2] : b.cim || '') || 'Rétegrend';
+        var ujj = jel + '|' + nev + '|' + b.r.map (function (x) { return x.v + x.a; }).join ();
+        if (van[ujj]) return; van[ujj] = 1;           // ugyanaz több munkalapon is
+        var k = 'szoveg|' + jel + '|' + nev, n = 1; while (ki.some (function (x) { return x.k === k; })) k = 'szoveg|' + jel + '|' + nev + '|' + (++n);
+        ki.push ({ k: k, tipus: RetegTipus (jel, nev), jel: jel, nev: nev, retegek: b.r, lapok: f.lapok, forras: f.nev });
+      });
+    });
+    return ki.sort (function (a, b) { return Rendez (a.jel, b.jel) || Rendez (a.nev, b.nev); });
+  });
+}
+function RetegForras () { var f = St ('retegrendek').forras; return f || (SzovegRetegrendek ().length ? 'szoveg' : 'modell'); }

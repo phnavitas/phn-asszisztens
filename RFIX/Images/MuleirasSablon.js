@@ -95,7 +95,7 @@ var ADATLAP = [
 
 // Szakágak a tervezők listájához: [kulcs, felirat, felismerés a Tervlog szakág-szövegéből, Projektinfó-mezők]
 var SZAKTERV = [
-  ['epitesz', 'Építészet', /építész/i, ['Felelős építész tervező neve', 'Építész tervező neve_1']],
+  ['epitesz', 'Építészet', /^(felelős )?építész/i, ['Felelős építész tervező neve', 'Építész tervező neve_1']],
   ['tarto', 'Tartószerkezet', /statik|tartó/i, ['Tartószerkezeti tervező neve']],
   ['gepesz', 'Épületgépészet', /gépész/i, ['Épületgépész tervező neve']],
   ['villamos', 'Épületvillamosság', /villam|elektr/i, ['Elektromos tervező neve']],

@@ -3,6 +3,7 @@
 #include "MuleirasAblak.hpp"
 #include "Muleiras.hpp"
 #include "Tervlog.hpp"
+#include "ProjektKod.hpp"
 
 static const GS::Guid ablakGuid ("{3E8D5B71-24C6-4A9E-B0F3-7D1C92E4A6B8}");
 
@@ -105,7 +106,7 @@ void MuleirasAblak::JSObjektumRegisztralasa ()
 	mle->AddItem (new JS::Function ("SablonMentes", [] (GS::Ref<JS::Base> p) { return JSErtek (Muleiras::SablonMentes (JSSzoveg (p))); }));
 
 	mle->AddItem (new JS::Function ("Tervezok", [] (GS::Ref<JS::Base>) { return JSErtek (GS::UniString (Tervlog::Tervezok ().c_str (), CC_UTF8)); }));
-	mle->AddItem (new JS::Function ("TervezokFrissitese", [] (GS::Ref<JS::Base>) { Tervlog::SzinkronKerese (); return JSErtek (GS::UniString ()); }));
+	mle->AddItem (new JS::Function ("TervezokFrissitese", [] (GS::Ref<JS::Base>) { Tervlog::TervezokKerese (std::string (ProjektKod::Olvas ().ToCStr (CC_UTF8).Get ())); return JSErtek (GS::UniString ()); }));
 
 	bongeszo.RegisterAsynchJSObject (mle);
 }

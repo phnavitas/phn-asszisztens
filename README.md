@@ -24,12 +24,13 @@ Alap: Graphisoft `archicad-addon-cmake` sablon és az AC27 DevKit `Browser_Contr
 
 - Összecsukás: a paletta fejlécében a nyíl; ekkor csak a mérés jelzője, a mai idő és a projekt látszik.
 
-## Műleírás-szerkesztő (0.10.0)
+## Műleírás-szerkesztő (0.11.0)
 
 - Menü: Ablak → Paletták → **PHN Műleírás**, vagy a palettáról.
 - `RFIX/Images/MuleirasSablon.js`: fejezetek, sablonszövegek, jogszabályi listák (281/2024. 1. és 3. melléklet, MÉK szabályzat, 245/2006. 1. melléklet).
 - Projekt adatlap: a Projektinfó csoportosítva (`ADATLAP` a MuleirasSablon.js-ben), a „Mentés a Projektinfóba” visszaír. A mezőket kulcs vagy megnevezés azonosítja: az egyedi mezőket ne nevezd át az Archicadben.
-- Szakági tervezők listája: gépenként a `muleiras_sablonok.json` `tervezok` tömbjében, összekötve a Tervlog `bovitmeny('tervezok')` műveletéből is (leírás: `docs/tervlog-tervezok.md`).
+- Szakági tervezők listája: gépenként a `muleiras_sablonok.json` `tervezok` tömbjében, összekötve a Tervlog `bovitmeny('szakagak')` műveletéből is; az onnan jövő lista csak a memóriában van (leírás: Tervlog tároló, `docs/phn-asszisztens-api.md` 3/b.).
+- Rétegrendek: a tervlapra tett szövegekből (`rszovegek`, értelmezés: `SzovegRetegrendek`), ennek híján a modell réteges szerkezeteiből; választható.
 - `RFIX/Images/MuleirasSzabaly.js`: automatikus döntések (rendeltetés, egységszám, eljárás, szakkérdések, parkolás, építményérték) és jogszabályi vizsgálatok (TÉKA, 281/2024., 282/2024., 245/2006., OTSZ). A parkolószámok a `PARK` táblában vannak; TÉKA-módosításkor ezt kell cserélni.
 - `RFIX/Images/Muleiras.js`: szerkesztő, ellenőrzés, Word- és PDF-kimenet. `Src/Muleiras.cpp`: adatok a modellből, tárolás a .pln-ben.
 - Külső könyvtárak (MIT): [docx](https://github.com/dolanmiu/docx) 9.19.0, [pdfmake](https://github.com/bpampuch/pdfmake) 0.3.16. Licencek: `licencek/`.
