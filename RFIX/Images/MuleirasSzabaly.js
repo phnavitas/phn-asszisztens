@@ -392,9 +392,9 @@ function Vizsgalatok () {
   if (!EgysegDb ().biztos && EgysegDb ().n) V ('figy', 'Az egységek nem ismerhetők fel biztosan', 'A lakások többsége egyetlen helyiség, valószínűleg helyiségenként más a zóna azonosítója. Adj egy lakás minden zónájának azonos azonosítót (például L.01), vagy válassz más csoportosítást.', '', 'helyisegek');
   var info = Szam (AutoAdat ('egysegek')); if (isFinite (info) && EgysegDb ().biztos && EgysegDb ().n !== info) V ('figy', 'Eltérő egységszám', 'A Projektinfóban ' + info + ', a modellben ' + EgysegDb ().n + ' önálló rendeltetési egység van. A műleírásba ' + e.n + ' kerül.', '', 'rendeltetes');
 
-  var el = EljarasAuto (); if (el.v) V (A ('eljaras') === el.v ? 'ok' : 'figy', 'Eljárás: ' + A ('eljaras'), el.miert + (A ('eljaras') === el.v ? '.' : '; automatikusan ' + el.v + ' lenne.'), '281/2024.', 'adatlap');
-  var ko = KockazatAuto (); if (ko.v) V ('ok', 'Tűzvédelmi kockázati osztály: ' + Kockazat (), 'Becslés: ' + ko.miert + '. A tűzvédelmi tervező állapítja meg.', 'OTSZ 10–12. §', 'adatlap');
-  if (s.kul > 10) V (Kapcs ('felvono') ? 'ok' : 'hiany', 'Személyfelvonó', 'A legalsó és legfelső szint között ' + F (s.kul) + ' m van, 10 m felett kötelező. Kétszintes egység felső szintje nem számít.', 'TÉKA 110. §', 'adatlap');
+  var el = EljarasAuto (); if (el.v) V (A ('eljaras') === el.v ? 'ok' : 'figy', 'Eljárás: ' + A ('eljaras'), el.miert + (A ('eljaras') === el.v ? '.' : '; automatikusan ' + el.v + ' lenne.'), '281/2024.', 'dontesek');
+  var ko = KockazatAuto (); if (ko.v) V ('ok', 'Tűzvédelmi kockázati osztály: ' + Kockazat (), 'Becslés: ' + ko.miert + '. A tűzvédelmi tervező állapítja meg.', 'OTSZ 10–12. §', 'dontesek');
+  if (s.kul > 10) V (Kapcs ('felvono') ? 'ok' : 'hiany', 'Személyfelvonó', 'A legalsó és legfelső szint között ' + F (s.kul) + ' m van, 10 m felett kötelező. Kétszintes egység felső szintje nem számít.', 'TÉKA 110. §', 'dontesek');
   else if (Kapcs ('kozhasznalatu') && s.db > 1) V (Kapcs ('felvono') ? 'ok' : 'figy', 'Szintek akadálymentes elérése', s.db + ' szint van, felvonó vagy más akadálymentes megközelítés kell.', 'TÉKA 110. §', 'akadalymentes');
   if (Kapcs ('kozhasznalatu')) V (TargyDb (/mozgássérült|akadálymentes/) || Zonak ().some (function (z) { return /akadálymentes|mozgáskorl/.test (Kn (z)); }) ? 'ok' : 'figy', 'Akadálymentes illemhely', 'Szintenként legalább egy kell.', 'TÉKA 122. §', 'akadalymentes');
   if (Kapcs ('zoldtan')) V ('figy', 'Zöldfelületi tanúsítvány', 'A használatbavételi kérelemhez kell, legalább „C” minősítéssel.', '282/2024. 27. §', 'zold');

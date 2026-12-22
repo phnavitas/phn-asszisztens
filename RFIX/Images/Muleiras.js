@@ -25,6 +25,7 @@ function Hanyzik (t) { return '[' + t + ']'; }
 
 var HIBAK = {
   hibas: 'Hibás adat.', masik_projekt: 'Közben másik projekt nyílt meg, ezért nem mentettem bele.', memoria: 'Kevés a memória a mentéshez.',
+  info_iras: 'A Projektinfó írása nem sikerült: @. Teamworkben előbb le kell foglalni a Projektinfót.',
   tarolas: 'A projektbe mentés nem sikerült (hibakód: @).', ablak: 'Ebből az ablakból nem készíthető kép. Válts a 3D ablakra, és próbáld újra.',
   fajl_iras: 'A fájl nem írható. Lehet, hogy meg van nyitva.'
 };
@@ -37,7 +38,7 @@ function Allapot (t, hiba) { var a = $ ('allapot'); a.textContent = t; a.classNa
 
 // --- Dokumentum ---------------------------------------------------------------------
 function UjDoc () {
-  var d = { v: 2, adat: {}, kapcs: {}, sorrend: FEJEZETEK.map (function (f) { return f.id; }), fej: {},
+  var d = { v: 3, pi: {}, adat: {}, kapcs: {}, sorrend: FEJEZETEK.map (function (f) { return f.id; }), fej: {},
     stilus: { betu: 'Calibri', meret: 11, szin: '#2f6f4f', sorkoz: 1.15, sorkizart: true, jog: true, fejlec: true, cimlap: 'kepes' } };
   Kiegeszit (d);
   return d;
@@ -46,6 +47,8 @@ function UjDoc () {
 function Kiegeszit (d) {
   MemoTorol ();
   if (!(d.v >= 2)) Atalakit (d);
+  d.pi = d.pi || {};
+  if (!(d.v >= 3)) { AdatAtvetel (d); d.v = 3; }
   FEJEZETEK.forEach (function (f, i) {
     if (!d.fej[f.id]) {
       var s = { szoveg: f.alap != null ? f.alap : f.sablonok ? f.sablonok[0][1] : '' };
@@ -90,9 +93,58 @@ function St (id) { return doc.fej[id]; }
 function Cim (id) { return St (id).cim || FDef (id).cim; }
 function Kotelezo (f) { return f.kot === true || (typeof f.kot === 'string' && Kapcs (f.kot) === true); }
 
+// --- Projektinfó: tárolt érték és mentésre váró módosítás (doc.pi) --------------------
+function InfoSor (az) { return modell.info.filter (function (s) { return String (s[1]).replace (/[<>]/g, '') === az || s[0] === az; })[0] || null; }
+function Tiszta (t) { var e = String (t == null ? '' : t).replace (/\r\n?|\n/g, '\r').trim (); return e === '-' || e === '–' ? '' : e; }
+function InfoTarolt (az) { var s = InfoSor (az); return s ? Tiszta (s[2]) : ''; }
+function InfoMost (az) { var p = doc.pi[az]; return p != null ? p : InfoTarolt (az); }
+function InfoBeir (az, ertek) { MemoTorol (); var e = Tiszta (ertek); if (e === InfoTarolt (az)) delete doc.pi[az]; else doc.pi[az] = e; }
+function PiLista () { return Object.keys (doc.pi).filter (function (az) { return doc.pi[az] !== InfoTarolt (az); }); }
+// Az ADATMEZOK közül melyik írható a Projektinfóba; ezekhez nem tartozik külön műleírás-érték
+function InfoAz (kulcs) {
+  var m = ADATMEZOK.filter (function (x) { return x[0] === kulcs; })[0], az = m && m[2][0];
+  return az && kulcs !== 'egysegek' && ADATLAP.some (function (g) { return g.mezok.some (function (x) { return x[0] === az; }); }) ? az : null;
+}
+// Korábbi változatban csak a műleírásban felülírt adat: mentésre váró módosítás lesz belőle
+function AdatAtvetel (d) {
+  Object.keys (d.adat).forEach (function (k) {
+    var az = InfoAz (k); if (!az) return;
+    if (d.adat[k] && d.pi[az] == null) d.pi[az] = Tiszta (k.indexOf ('t_') === 0 ? String (d.adat[k]).replace (/\s+\/\s+/, '\r') : d.adat[k]);
+    delete d.adat[k];
+  });
+}
+function InfoMent () {
+  var l = [], cimek = { SITEFULLADDRESS: 'SITE', CLIENTFULLADDRESS: 'CLIENT' };
+  function Tesz (az, ertek) { var s = InfoSor (az); if (s) l.push ([s[1], s[0], ertek]); else if (!/^[A-Z_\d]+$/.test (az) || az.length < 4) l.push (['', az, ertek]); }
+  PiLista ().forEach (function (az) {
+    var c = cimek[az], v = doc.pi[az];
+    if (!c) { Tesz (az, v); return; }
+    // a teljes cím számított mező: az első címsorba kerül, a többi részcím kiürül
+    Tesz (c + 'ADDRESS1', v);
+    ['ADDRESS2', 'ADDRESS3', 'POSTBOX', 'CITY', 'STATE', 'POSTCODE', 'COUNTRY'].forEach (function (r) { if (InfoTarolt (c + r)) Tesz (c + r, ''); });
+  });
+  if (!l.length) return Promise.resolve ();
+  Allapot ('Mentés a Projektinfóba…');
+  return window.MLE.InfoMentes (projekt + '\n' + JSON.stringify (l)).then (function (h) {
+    return ModellBetolt ().then (function () {
+      Object.keys (doc.pi).forEach (function (az) { if (doc.pi[az] === InfoTarolt (az)) delete doc.pi[az]; });
+      Valtozas (true);
+      return Ment ().then (function () {
+        var m = PiLista ().length;
+        if (h) Allapot (Hiba (h), true); else if (m) Allapot (m + ' adatot az Archicad nem vett át.', true); else Allapot ('A Projektinfó frissült, a tervlapok innen veszik az adatot. Mentsd el a projektet is.');
+      });
+    });
+  });
+}
+function PiSav () {
+  var n = PiLista ().length; $ ('piSav').innerHTML = n ? '<b>' + n + ' módosított adat</b><button class="fo" data-m="infoment">Mentés a Projektinfóba</button><button data-m="infoelvet">Elvetés</button>' : '';
+  $ ('pdfGomb').className = n ? '' : 'fo';
+}
+
 // --- Adatlap ---------------------------------------------------------------------------
 function InfoErtek (kulcsok) {
   for (var i = 0; i < kulcsok.length; i++) {
+    if (doc && doc.pi && doc.pi[kulcsok[i]] != null) { if (doc.pi[kulcsok[i]]) return doc.pi[kulcsok[i]]; continue; }
     for (var j = 0; j < modell.info.length; j++) {
       var s = modell.info[j], k = String (s[1]).replace (/[<>]/g, '');
       if (k === kulcsok[i] || s[0] === kulcsok[i]) {
@@ -115,7 +167,6 @@ function A (kulcs) { var f = doc.adat[kulcs]; return f != null && f !== '' ? f :
 function Tervezo (kulcs) {
   var r = A (kulcs).split (/[\r\n]+|\s+\/\s+/).map (function (x) { return x.trim (); }).filter (Boolean);
   var jog = r[1] || '';
-  if (!jog && kulcs === 't_felelos') jog = InfoErtek (['CONTACT_ID']);
   return r.length ? { nev: r[0], jog: jog } : null;
 }
 function TervezoLista () {
@@ -479,7 +530,7 @@ function Ellenorzes () {
     if (k != null && a.v != null && (k === 1) !== a.v) U ('tart', 'figy', 'Szakkérdés: ' + x[2], '„' + (k ? 'Igen' : 'Nem') + '” a válasz, a modell alapján „' + (a.v ? 'Igen' : 'Nem') + '” lenne (' + a.miert + ').', 'szakkerdes');
   });
   var nyitott = KAPCSOLOK.filter (function (k) { return Kapcs (k[0]) == null; });
-  if (nyitott.length) U ('tart', 'figy', 'Eldöntendő az Adatlapon', nyitott.map (function (k) { return k[1]; }).join (', ') + '.', 'adatlap');
+  if (nyitott.length) U ('tart', 'figy', 'Még eldöntendő', nyitott.map (function (k) { return k[1]; }).join (', ') + '.', 'dontesek');
   l = l.concat (Vizsgalatok ());
   var bt = Szam (BeepErtek ('felett')), zb = Szam (St ('zold').beepitett);
   if (isFinite (bt) && isFinite (zb) && Math.abs (bt - zb) > 0.01) U ('tart', 'figy', 'Eltérő beépített terület', 'A beépítésnél ' + F (bt) + ', a zöldfelületnél ' + F (zb) + ' m² áll.', 'zold');
@@ -511,6 +562,8 @@ function ListaRajz () {
   $ ('lista').innerHTML = h;
   document.querySelectorAll ('#sav [data-lap]').forEach (function (g) { g.style.borderColor = g.dataset.lap === akt ? 'var(--kiemelt)' : ''; });
   var hi = Ellenorzes ().filter (function (x) { return x.pont !== 'ok'; }).length;
+  PiSav ();
+  $ ('fo').classList.toggle ('adatlap', akt === 'adatlap');
   $ ('ellGomb').textContent = 'Ellenőrzés' + (hi ? ' (' + hi + ')' : '');
 }
 function Athelyez (id, ele) {
@@ -536,6 +589,19 @@ function Utvonal (u, ertek) {
 }
 function U () { return Array.prototype.slice.call (arguments).join ('\u0001'); }
 function Be (u, hely, extra) { var e = Utvonal (u); return '<input type="text" data-u="' + Esc (u) + '" value="' + Esc (e == null ? '' : e) + '" placeholder="' + Esc (hely || '') + '" ' + (extra || '') + '>'; }
+// Projektinfó-mező: a tárolt érték látszik benne, az átírt a Mentésig várakozik
+var sajatSzoveg = {};
+function InfoBe (az, sugo, opc, resz) {
+  var v = InfoMost (az), var_ = doc.pi[az] != null, r = v.split ('\r'), ert = resz == null ? v.replace (/\r/g, ', ') : resz ? r.slice (1).join (', ') : r[0] || '';
+  var kozos = ' data-i="' + Esc (az) + '"' + (resz == null ? '' : ' data-r="' + resz + '"') + ' class="' + (var_ ? 'felul' : '') + '" aria-label="' + Esc (sugo && resz != null ? sugo : az) + '"';
+  if (opc && !sajatSzoveg[az]) {
+    var l = opc.map (function (o) { return typeof o === 'string' ? [o, o] : o; });
+    if (ert && !l.some (function (o) { return o[0] === ert; })) l.push ([ert, ert]);
+    return '<select' + kozos + '><option value="">–</option>' + l.map (function (o) { return '<option value="' + Esc (o[0]) + '"' + (o[0] === ert ? ' selected' : '') + '>' + Esc (o[1]) + '</option>'; }).join ('') + '<option value="\u0002">Saját szöveg…</option></select>';
+  }
+  return '<input type="text"' + kozos + ' value="' + Esc (ert) + '" placeholder="' + Esc (sugo || '') + '">';
+}
+function InfoBeK (kulcs, sugo) { return InfoBe (InfoAz (kulcs), sugo); }
 function Pipa (u, felirat, ujra) { return '<label style="display:flex;gap:7px;align-items:center"><input type="checkbox" data-u="' + Esc (u) + '"' + (ujra ? ' data-ujra="1"' : '') + (Utvonal (u) ? ' checked' : '') + '><span>' + felirat + '</span></label>'; }
 // Döntés: kézi választás vagy automatikus érték az indoklásával. opc: [[érték, felirat]], a: { v, miert }
 function Dontes (u, opc, a) {
@@ -587,6 +653,7 @@ function KeziValto (kezi) {
 function SzerkRajz () {
   var s = $ ('szerk'), h;
   if (akt === 'adatlap') h = AdatlapSzerk ();
+  else if (akt === 'dontesek') h = DontesekSzerk ();
   else if (akt === 'stilus') h = StilusSzerk ();
   else if (akt === 'ellenorzes') h = EllSzerk ();
   else {
@@ -632,9 +699,9 @@ function TipusSzerk (f, st) {
       return '<h2>Egyedi adatok</h2><p class="halv">Amit a projektről az elején ki akarsz emelni, például ütemezés, referenciaszám, kapcsolattartó.</p>' + TablaSzerk (e ('mezok'), ['Megnevezés', 'Érték'], st.mezok || [], [36, 58]) + SzovegSzerk (id, 'Bevezető szöveg');
     case 'rendeltetes': {
       var eg = ZonaCsoportok ().filter (function (c) { return c.egyseg; });
-      return '<h2>Adatok</h2>' + Urlap ([['Rendeltetés', Be (U ('adat', 'rendeltetes'), AutoAdat ('rendeltetes'))]].concat (Kapcs ('bovites') ? [['Eredeti rendeltetés', Be (e ('eredeti'))]] : [], [
+      return '<h2>Adatok</h2>' + Urlap ([['Rendeltetés', InfoBeK ('rendeltetes')]].concat (Kapcs ('bovites') ? [['Eredeti rendeltetés', Be (e ('eredeti'))]] : [], [
         ['Önálló egységek száma', Be (U ('adat', 'egysegek'), Egysegek () ? Egysegek () + ' (' + EgysegSzam ().miert + ')' : '') + '<div class="halv">' + Esc (EgysegSzoveg ()) + '</div>'], ['Hasznos alapterület (m²)', Be (e ('hasznos'), HasznosOssz () ? F (HasznosOssz ()) + ' (zónákból)' : '')],
-        ['±0,00 szint', Be (U ('adat', 'nullaszint'), AutoAdat ('nullaszint'))], ['Legkisebb belmagasság', Be (e ('belmag'), 'zónákból')]])) +
+        ['±0,00 szint', InfoBeK ('nullaszint')], ['Legkisebb belmagasság', Be (e ('belmag'), 'zónákból')]])) +
         '<p class="halv">Hogy melyik zóna számít önálló egységnek és melyik hasznos területnek, a <button class="link" data-m="lap" data-l="helyisegek">Helyiségkimutatásban</button> állítható.</p>' + (eg.length ? Pipa (e ('egysegNelkul'), 'Az egységenkénti táblázat ne kerüljön bele') : '') + SzovegSzerk (id, 'Kiegészítés');
     }
     case 'szerkezetek': return Pipa (e ('lista'), 'A modell egyrétegű falai, födémei, gerendái, oszlopai táblázatban is') + '<p class="halv">A többrétegű szerkezeteket a <button class="link" data-m="lap" data-l="retegrendek">Rétegrendi kimutatás</button> tartalmazza.</p>' + SzovegSzerk (id);
@@ -654,7 +721,7 @@ function TipusSzerk (f, st) {
     }
     case 'beepites': {
       return '<h2>Tervezett értékek</h2><p class="halv">Az előírások a Projektinfóból jönnek, az <button class="link" data-m="lap" data-l="adatlap">Adatlapon</button> írhatók felül. A százalékot a telekterületből számolja.</p>' +
-        Urlap ([['Telek területe (m²)', Be (U ('adat', 'telek'), AutoAdat ('telek'))], ['Tervezett beépítési mód', Be (e ('bmod'), A ('bmod'))]].concat (BEEP.slice (1).map (function (s) {
+        Urlap ([['Telek területe (m²)', InfoBeK ('telek')], ['Tervezett beépítési mód', Be (e ('bmod'), A ('bmod'))]].concat (BEEP.slice (1).map (function (s) {
           var r = BeepSor (s);
           return [s[1] + ' (' + (s[5] ? 'm²' : s[4]) + ')', '<div style="display:flex;gap:8px;align-items:center">' + Be (e (s[0]), s[0] === 'zold' && isFinite (Zold ().zold) ? F (Zold ().zold) + ' (zöldfelületből)' : BeepAuto (s[0]).v ? F (BeepAuto (s[0]).v) + ' (modellből)' : '') + '<span class="halv" style="flex:none;width:130px">előírás: ' + Esc (r.elo) + '</span></div>'];
         }))) + '<p class="halv">Ha a helyi szabályzat nem rendelkezik: előkert 5 m, hátsókert legalább 6 m, oldalkert szabadon álló és ikres beépítésnél a párkánymagasság fele, oldalhatáron állónál 4 m (TÉKA 46. §). A terepszint feletti beépítés és a szintterület a „SZÁMÍTÁSOK” tulajdonságú kitöltésekből jön, ha vannak a modellben.</p>' + SzovegSzerk (id, 'Kiegészítés');
@@ -706,7 +773,7 @@ function TipusSzerk (f, st) {
     }
     case 'zold': {
       var fi = FaIgeny ();
-      return KerdSzerk (id) + '<h2>Zöldfelület</h2>' + Urlap ([['Előírt zöldfelület (%)', Be (U ('adat', 'e_zold'), AutoAdat ('e_zold'))], ['Telek területe (m²)', Be (U ('adat', 'telek'), AutoAdat ('telek'))], ['Beépített terület (m²)', Be (e ('beepitett'), typeof BeepErtek ('felett') === 'number' ? F (BeepErtek ('felett')) : BeepErtek ('felett'))], ['Burkolt felület (m²)', Be (e ('burkolt'))], ['Ebből teljes értékű zöldfelület (m²)', Be (e ('teljes'), isFinite (Zold ().zold) ? F (Zold ().zold) + ' (a teljes zöldfelület)' : '')]]) +
+      return KerdSzerk (id) + '<h2>Zöldfelület</h2>' + Urlap ([['Előírt zöldfelület (%)', InfoBeK ('e_zold')], ['Telek területe (m²)', InfoBeK ('telek')], ['Beépített terület (m²)', Be (e ('beepitett'), typeof BeepErtek ('felett') === 'number' ? F (BeepErtek ('felett')) : BeepErtek ('felett'))], ['Burkolt felület (m²)', Be (e ('burkolt'))], ['Ebből teljes értékű zöldfelület (m²)', Be (e ('teljes'), isFinite (Zold ().zold) ? F (Zold ().zold) + ' (a teljes zöldfelület)' : '')]]) +
         '<h2>Telepítendő fák</h2>' + Urlap (FAK.map (function (x) { return [x[1], Be (e ('fak') + '\u0001' + x[0], 'db')]; })) + (fi.kell ? '<p class="halv">' + F (fi.ter) + ' m² teljes értékű zöldfelülethez ' + fi.nagy + ' nagy, vagy ' + fi.kozepes + ' közepes, vagy ' + fi.kis + ' kis fa kell, vegyesen is lehet (TÉKA 50. §).</p>' : '') + SzovegSzerk (id);
     }
     case 'szakagak':
@@ -725,15 +792,24 @@ function TipusSzerk (f, st) {
 }
 
 function AdatlapSzerk () {
-  var cs = {}, h = '<h1>Adatlap</h1><div class="jog">Az értékek a Projektinfóból jönnek. Amit ide beírsz, az csak a műleírásban írja felül; törölve visszaáll.</div><h2>Mi vonatkozik a projektre?</h2>' +
+  function Csop (g) {
+    var h = (g.megj ? '<div class="halv">' + Esc (g.megj) + '</div>' : '') + (g.masol ? '<div class="gsor"><button data-m="infomasol" data-g="' + Esc (g.masol[1]) + '" data-c="' + Esc (g.cim) + '">' + Esc (g.masol[0]) + '</button></div>' : '') +
+      '<div class="urlap' + (g.tervezo ? ' terv' : '') + '">' + g.mezok.map (function (m) {
+        var nincs = !InfoSor (m[0]) ? '<div class="halv">Ebben a projektben nincs ilyen mező, mentéskor létrejön.</div>' : '';
+        return '<label>' + Esc (m[1]) + '</label>' + (g.tervezo ? '<div class="ket">' + InfoBe (m[0], 'Név', null, 0) + InfoBe (m[0], 'Jogosultsági szám', null, 1) + nincs + '</div>' : '<div>' + InfoBe (m[0], m[2], m[3]) + nincs + '</div>');
+      }).join ('') + '</div>';
+    return g.ritka ? '<details class="doboz"' + (ritkaNyitva ? ' open' : '') + '><summary><b>' + Esc (g.cim) + '</b></summary>' + h + '</details>' : '<section class="doboz"><h2>' + Esc (g.cim) + '</h2>' + h + '</section>';
+  }
+  return '<div class="lapfej"><h1>Projekt adatlap</h1><div class="jog">Az Archicad Projektinfója. Amit itt mentesz, azt veszi a pecsét, a tervlapok és a műleírás.</div></div><div class="csopok">' + ADATLAP.map (Csop).join ('') + '</div>';
+}
+var ritkaNyitva = false;
+function DontesekSzerk () {
+  return '<h1>Döntések</h1><div class="jog">Mi vonatkozik a projektre? Ettől függnek a kötelező fejezetek és a szakkérdések.</div>' +
     '<div class="kerd"><div>Eljárás</div><div>' + Dontes (U ('adat', 'eljaras'), [['Építési engedélyezési eljárás', 'Engedélyezés'], ['Egyszerű bejelentés', 'Egyszerű bejelentés']], EljarasAuto ()) + '</div></div>' +
     '<div class="kerd"><div>Tűzvédelmi kockázati osztály<div class="halv">becslés, a tűzvédelmi tervező állapítja meg</div></div><div>' + Dontes (U ('adat', 'kockazat'), OSZT.map (function (x) { return [x, x]; }), KockazatAuto ()) + '</div></div>' +
-    KAPCSOLOK.map (function (k) { return '<div class="kerd"><div>' + Esc (k[1]) + '<div class="halv">' + Esc (k[2]) + '</div></div><div>' + Dontes (U ('kapcs', k[0]), IN, KapcsAuto (k[0])) + '</div></div>'; }).join ('');
-  ADATMEZOK.forEach (function (m) { (cs[m[3]] = cs[m[3]] || []).push (m); });
-  Object.keys (cs).forEach (function (c) {
-    h += '<h2>' + c + '</h2>' + Urlap (cs[c].map (function (m) { return [m[1], Be (U ('adat', m[0]), AutoAdat (m[0]).replace (/[\r\n]+/g, ' / ') || 'nincs a Projektinfóban', doc.adat[m[0]] ? 'class="felul"' : '')]; }));
-  });
-  return h + '<p class="halv">Tervezőnél a kamarai számot perjellel válaszd el: Minta Béla / É 11-0000.</p><h2>Műleírás átvitele</h2><div class="gsor"><button data-m="fajlba">Mentés fájlba…</button><button data-m="fajlbol">Betöltés fájlból…</button></div><div class="halv">A betöltés a mostani műleírás helyére kerül.</div><div id="betoltHely"></div>';
+    KAPCSOLOK.map (function (k) { return '<div class="kerd"><div>' + Esc (k[1]) + '<div class="halv">' + Esc (k[2]) + '</div></div><div>' + Dontes (U ('kapcs', k[0]), IN, KapcsAuto (k[0])) + '</div></div>'; }).join ('') +
+    '<h2>Méretezési adatok</h2>' + Urlap (ADATMEZOK.filter (function (m) { return !InfoAz (m[0]) && m[0] !== 'egysegek'; }).map (function (m) { return [m[1], Be (U ('adat', m[0]), AutoAdat (m[0]).replace (/[\r\n]+/g, ' / '), doc.adat[m[0]] ? 'class="felul"' : '')]; })) +
+    '<h2>Műleírás átvitele</h2><div class="gsor"><button data-m="fajlba">Mentés fájlba…</button><button data-m="fajlbol">Betöltés fájlból…</button></div><div class="halv">A betöltés a mostani műleírás helyére kerül.</div><div id="betoltHely"></div>';
 }
 var STILUSOK = { 'Letisztult': { betu: 'Calibri', meret: 11, szin: '#2f6f4f', sorkoz: 1.15, sorkizart: false }, 'Klasszikus': { betu: 'Times New Roman', meret: 12, szin: '#222222', sorkoz: 1.2, sorkizart: true }, 'Műszaki': { betu: 'Arial', meret: 10.5, szin: '#1f4e79', sorkoz: 1.15, sorkizart: false } };
 function StilusSzerk () {
@@ -790,17 +866,17 @@ function NezetRajz (ugras) {
 var nezetIdo = null;
 // Gépelés közben a számolt összegek is kövessék; a kurzor a helyén marad
 function SzerkFrissit () {
-  var a = document.activeElement, u = a && a.dataset ? a.dataset.u : null, k = a && a.selectionStart, v = a && a.selectionEnd, sc = $ ('szerk'), top = sc.scrollTop;
+  var a = document.activeElement, u = a && a.dataset ? a.dataset.u || a.dataset.i : null, k = a && a.selectionStart, v = a && a.selectionEnd, sc = $ ('szerk'), top = sc.scrollTop;
   if (a && a.tagName === 'TEXTAREA') return;
   SzerkRajz (); sc.scrollTop = top;
   if (!u) return;
-  var e = Array.prototype.filter.call (sc.querySelectorAll ('[data-u]'), function (x) { return x.dataset.u === u && x.tagName !== 'BUTTON'; })[0];
+  var e = Array.prototype.filter.call (sc.querySelectorAll ('[data-u],[data-i]'), function (x) { return (x.dataset.u || x.dataset.i) === u && x.tagName !== 'BUTTON'; })[0];
   if (e) { e.focus ({ preventScroll: true }); if (e.setSelectionRange && e.type === 'text') e.setSelectionRange (k, v); }
 }
 function Valtozas (mind) {
   MemoTorol ();
   valtozott = true;
-  clearTimeout (nezetIdo); nezetIdo = setTimeout (function () { ListaRajz (); NezetRajz (); if (!mind && /^(kozlekedes|ertek|zold|beepites|adatlap)$/.test (akt)) SzerkFrissit (); }, mind ? 0 : 250);
+  clearTimeout (nezetIdo); nezetIdo = setTimeout (function () { ListaRajz (); NezetRajz (); if (!mind && /^(kozlekedes|ertek|zold|beepites|dontesek)$/.test (akt)) SzerkFrissit (); }, mind ? 0 : 250);
   if (mind) SzerkRajz ();
   clearTimeout (mentesIdo); mentesIdo = setTimeout (Ment, 700);
   if (!tiltva) Allapot ('Módosítva…');
@@ -822,6 +898,7 @@ function ModellBetolt () {
   return window.MLE.Adatok ().then (function (j) {
     MemoTorol ();
     try { modell = JSON.parse (j); } catch (e) { Allapot ('A modell adatai nem olvashatók.', true); return; }
+    if (doc) Object.keys (doc.pi).forEach (function (az) { if (doc.pi[az] === InfoTarolt (az)) delete doc.pi[az]; });
     Allapot (tiltva ? $ ('allapot').textContent : modell.retegrendek.length + ' rétegrend, ' + modell.zonak.length + ' zóna, ' + modell.tervlapok.filter (function (t) { return t.lap; }).length + ' tervlap beolvasva.');
   });
 }
@@ -837,7 +914,7 @@ function Indul () {
     if (b.ujabb) { tiltva = true; baj = 'Ezt a műleírást újabb bővítménnyel mentették. Frissítsd a bővítményt; addig itt nem mentek.'; }
     else if (b.doc) { try { doc = JSON.parse (b.doc); Kiegeszit (doc); } catch (e) { doc = null; tiltva = true; baj = 'A projektben tárolt műleírás sérült. Nem írom felül; mentés kikapcsolva.'; } }
     if (!doc) doc = UjDoc ();
-    return ModellBetolt ().then (function () { if (baj) Allapot (baj, true); Nyit (FDef (akt) && (doc.fej[akt] || /adatlap|stilus|ellenorzes/.test (akt)) ? akt : 'adatlap'); });
+    return ModellBetolt ().then (function () { if (baj) Allapot (baj, true); Nyit (FDef (akt) && (doc.fej[akt] || /adatlap|dontesek|stilus|ellenorzes/.test (akt)) ? akt : 'adatlap'); });
   });
 }
 // C++ hívja projektnyitáskor, -záráskor: a másik projekt műleírását tölti be
@@ -1036,6 +1113,12 @@ function RFel (k) { var st = St ('retegrendek'); if (k.indexOf ('sajat|') === 0)
 function RRetegek (k) { var f = RFel (k); if (!f.retegek) f.retegek = Klon (Retegrendek ().filter (function (r) { return r.k === k; })[0].retegek); return f.retegek; }
 
 var MUVELET = {
+  infoment: function () { InfoMent (); },
+  infoelvet: function () { doc.pi = {}; Valtozas (true); },
+  infomasol: function (g) {
+    var M = function (c) { return ADATLAP.filter (function (x) { return x.cim === c; })[0].mezok; }, be = M (g.dataset.g), ki = M (g.dataset.c);
+    ki.forEach (function (m, i) { InfoBeir (m[0], InfoMost (be[i][0])); }); Valtozas (true);
+  },
   lap: function (g) { Nyit (g.dataset.l); },
   fel: function () { Mozgat (akt, -1); }, le: function () { Mozgat (akt, 1); },
   bekapcs: function () { St (akt).be = true; Valtozas (true); },
@@ -1076,7 +1159,7 @@ var MUVELET = {
   fotomozg: function (g) { var l = St ('foto').kepek, i = +g.dataset.i, x = l.splice (i, 1)[0]; l.splice (i + +g.dataset.d, 0, x); Valtozas (true); },
   alairopdf: function (g) { AlairoPdf (g.dataset.k); },
   fajlba: function () { Futtat ('Mentés…', function () { return window.MLE.FajlMentes (FajlNev ('Muleiras', 'json') + '\n' + btoa (unescape (encodeURIComponent (JSON.stringify ({ phn_muleiras: 1, doc: doc }))))); }); },
-  fajlbol: function () { FajlValaszt ('.json', false, function (l) { if (l[0]) Olvas (l[0], true).then (function (s) { var d; try { d = JSON.parse (s); } catch (e) { d = null; } if (!d || !d.phn_muleiras || !d.doc || !d.doc.fej) { Allapot ('Ez nem műleírásfájl.', true); return; } doc = d.doc; Kiegeszit (doc); Valtozas (true); }); }); }
+  fajlbol: function () { FajlValaszt ('.json', false, function (l) { if (l[0]) Olvas (l[0], true).then (function (s) { var d; try { d = JSON.parse (s); } catch (e) { d = null; } if (!d || !d.phn_muleiras || !d.doc || !d.doc.fej) { Allapot ('Ez nem műleírásfájl.', true); return; } doc = d.doc; if (doc.v >= 3) doc.pi = {}; Kiegeszit (doc); Valtozas (true); }); }); }
 };
 
 document.addEventListener ('click', function (ev) {
@@ -1091,14 +1174,22 @@ document.addEventListener ('keydown', function (ev) {
   if (ev.key === 'Enter') Nyit (ev.target.dataset.id);
   if (ev.altKey && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) { ev.preventDefault (); Mozgat (ev.target.dataset.id, ev.key === 'ArrowUp' ? -1 : 1); }
 });
+function InfoMezoValt (e) {
+  var az = e.dataset.i, v = e.value;
+  if (e.dataset.r != null) { var r = InfoMost (az).split ('\r'), uj = [r[0] || '', r.slice (1).join (', ')]; uj[+e.dataset.r] = v.trim (); v = uj[1] ? uj.join ('\r') : uj[0]; }
+  InfoBeir (az, v); e.classList.toggle ('felul', doc.pi[az] != null);
+}
+document.addEventListener ('toggle', function (ev) { if (ev.target.tagName === 'DETAILS') ritkaNyitva = ev.target.open; }, true);
 document.addEventListener ('input', function (ev) {
   var e = ev.target;
+  if (e.dataset.i) { if (e.tagName !== 'SELECT') { InfoMezoValt (e); Valtozas (); } return; }
   if (e.dataset.u && e.type !== 'checkbox' && e.tagName !== 'SELECT') { Utvonal (e.dataset.u, e.value === '' && !/\u0001\d+\u0001|szoveg$/.test (e.dataset.u) ? null : e.value); Valtozas (); }
   else if (e.dataset.m === 'rmezo') { RFel (e.dataset.k)[e.dataset.f] = e.value; Valtozas (); }
   else if (e.dataset.m === 'rreteg') { RRetegek (e.dataset.k)[+e.dataset.i][e.dataset.f] = e.value; Valtozas (); }
 });
 document.addEventListener ('change', function (ev) {
   var e = ev.target, d = e.dataset;
+  if (d.i) { if (e.tagName !== 'SELECT') return; if (e.value === '\u0002') { sajatSzoveg[d.i] = true; SzerkRajz (); return; } InfoMezoValt (e); Valtozas (true); return; }
   if (e.id === 'beszur' && e.value) { var t = document.querySelector ('#szerk textarea[data-u$="' + akt + '\u0001szoveg"]'); t.setRangeText ('{' + e.value + '}', t.selectionStart, t.selectionEnd, 'end'); t.dispatchEvent (new Event ('input', { bubbles: true })); e.value = ''; t.focus (); return; }
   if (e.closest && e.closest ('.tetel')) { St (e.closest ('.tetel').dataset.id).be = e.checked; Valtozas (true); return; }
   if (d.u && (e.type === 'checkbox' || e.tagName === 'SELECT')) { Utvonal (d.u, e.type === 'checkbox' ? e.checked : d.szam ? +e.value : e.value); Valtozas (!!d.ujra || d.u.indexOf ('kapcs') === 0); }
@@ -1120,3 +1211,5 @@ $ ('pdfGomb').onclick = function () { Futtat ('PDF készül…', function () { r
 $ ('wordGomb').onclick = function () { Futtat ('Word készül…', function () { return WordKeszit ().then (function (b) { return window.MLE.FajlMentes (FajlNev ('Muszaki_leiras', 'docx') + '\n' + b); }); }); };
 
 Indul ();
+
+function AdatlapNyit () { if (doc) Nyit ('adatlap'); }

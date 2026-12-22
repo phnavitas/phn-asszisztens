@@ -23,6 +23,9 @@ GS::UniString	Mentes (const GS::UniString& param);
 // Projektinfó, tervlapok, emeletek, zónák, réteges és egyszerű szerkezetek (JSON)
 GS::UniString	Adatok ();
 
+// Projektinfó írása. Paraméter: "sorszám\n[[kulcs, megnevezés, érték], ...]"; üres kulcs = új egyedi mező
+GS::UniString	InfoMentes (const GS::UniString& param);
+
 // Az aktuális Archicad-ablak képe data URI-ként
 GS::UniString	AblakKep ();
 

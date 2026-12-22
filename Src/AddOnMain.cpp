@@ -19,6 +19,13 @@ static void PalettaKiBe ()
 	}
 }
 
+void AdatlapNyitasa ()
+{
+	MuleirasAblak::PeldanyLetrehozasa ();
+	MuleirasAblak::Peldany ().Mutat ();
+	MuleirasAblak::Peldany ().AdatlapraUgras ();
+}
+
 void MuleirasKiBe ()
 {
 	if (MuleirasAblak::VanPeldany () && MuleirasAblak::Peldany ().IsVisible ()) {

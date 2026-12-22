@@ -10,6 +10,7 @@ static const GS::Guid palettaGuid ("{6B1E3C2A-9D47-4F0B-8E2A-5C7D1F3A9B64}");
 
 GS::Ref<AsszisztensPaletta> AsszisztensPaletta::peldany;
 
+void AdatlapNyitasa ();		// AddOnMain.cpp
 void MuleirasKiBe ();		// AddOnMain.cpp
 
 // --- Segédfüggvények ----------------------------------------------------------
@@ -288,6 +289,10 @@ void AsszisztensPaletta::JSObjektumRegisztralasa ()
 		return JSErtek (Profil::Leiras (nev, Profil::ErtekekBeolvasasa (json)));
 	}));
 
+	phn->AddItem (new JS::Function ("AdatlapMegnyitasa", [] (GS::Ref<JS::Base>) {
+		AdatlapNyitasa ();
+		return JSErtek (GS::UniString ());
+	}));
 	phn->AddItem (new JS::Function ("MuleirasMegnyitasa", [] (GS::Ref<JS::Base>) {
 		MuleirasKiBe ();
 		return JSErtek (true);

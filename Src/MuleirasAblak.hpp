@@ -49,6 +49,9 @@ public:
 	// Projektnyitás, -zárás után: az oldal az új projekt műleírását tölti be.
 	void ProjektValtozott ();
 
+	// A projekt adatlapja (új ablaknál ez a kezdőlap)
+	void AdatlapraUgras ();
+
 	static GSErrCode AblakRegisztralasa ();
 };
 

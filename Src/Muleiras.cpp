@@ -8,6 +8,7 @@
 #include <shellapi.h>
 
 #include <cstdio>
+#include <functional>
 #include <map>
 #include <set>
 #include <string>
@@ -676,6 +677,83 @@ GS::UniString Adatok ()
 
 	w.EndObject ();
 	return GS::UniString (sb.GetString (), CC_UTF8);
+}
+
+// --- Projektinfó írása ---------------------------------------------------------------
+
+// Előbb közvetlenül, hiba esetén visszavonható parancsban (Archicad-ablaktól függően az egyik megy)
+static GSErrCode Vegrehajt (const std::function<GSErrCode ()>& fn)
+{
+	GSErrCode err = fn ();
+	if (err != NoError)
+		err = ACAPI_CallUndoableCommand (GS::UniString ("PHN Asszisztens: projektinfo"), [&] () -> GSErrCode { return fn (); });
+	return err;
+}
+
+static bool InfoKulcsok (std::set<std::string>& kulcsok)
+{
+	GS::Array<GS::ArrayFB<GS::UniString, 3>> autok;
+	if (ACAPI_AutoText_GetAutoTexts (&autok, APIAutoText_All) != NoError)
+		return false;
+	for (const GS::ArrayFB<GS::UniString, 3>& t : autok)
+		kulcsok.insert (Utf8 (t[1]));
+	return true;
+}
+
+GS::UniString InfoMentes (const GS::UniString& param)
+{
+	std::string s = Utf8 (param);
+	size_t jel = s.find ('\n');
+	if (jel == std::string::npos)
+		return GS::UniString ("#hibas");
+	if (atoi (s.substr (0, jel).c_str ()) != projektSorszam)
+		return GS::UniString ("#masik_projekt");
+
+	rapidjson::Document d;
+	d.Parse (s.c_str () + jel + 1);
+	if (d.HasParseError () || !d.IsArray ())
+		return GS::UniString ("#hibas");
+
+	std::set<std::string> kulcsok;
+	if (!InfoKulcsok (kulcsok))
+		return GS::UniString ("#info_iras|");
+
+	// [kulcs, megnevezés, érték]; üres kulcs = a mező még nincs a projektben, létrehozandó
+	for (rapidjson::SizeType i = 0; i < d.Size (); ++i) {
+		const auto& e = d[i];
+		if (!e.IsArray () || e.Size () != 3 || !e[0u].IsString () || !e[1u].IsString () || !e[2u].IsString ())
+			return GS::UniString ("#hibas");
+		std::string kulcs = e[0u].GetString ();
+		const GS::UniString nev (e[1u].GetString (), CC_UTF8);
+		const GS::UniString ertek (e[2u].GetString (), CC_UTF8);
+
+		if (kulcs.empty ()) {
+			if (nev.IsEmpty ())
+				return GS::UniString ("#hibas");
+			GS::Guid uj;
+			uj.Generate ();
+			API_Guid ujGuid = GSGuid2APIGuid (uj);
+			ACAPI_CallUndoableCommand (GS::UniString ("PHN Asszisztens: projektinfo"), [&] () -> GSErrCode { return ACAPI_AutoText_CreateAnAutoText (&ujGuid, nev.ToCStr ()); });
+			// A hívás akkor is hibátlant jelezhet, ha nem jött létre semmi: az új kulcs a listából derül ki
+			std::set<std::string> utana;
+			InfoKulcsok (utana);
+			for (const std::string& k : utana) {
+				if (kulcsok.find (k) == kulcsok.end ())
+					kulcs = k;
+			}
+			kulcsok = utana;
+			if (kulcs.empty ())
+				return GS::UniString ("#info_iras|") + nev;
+		} else if (kulcsok.find (kulcs) == kulcsok.end ()) {
+			return GS::UniString ("#info_iras|") + nev;
+		}
+
+		// Üres értéket az API nullptr-rel vár
+		const GS::UniString k (kulcs.c_str (), CC_UTF8);
+		if (Vegrehajt ([&] () -> GSErrCode { return ACAPI_AutoText_SetAnAutoText (&k, ertek.IsEmpty () ? nullptr : &ertek); }) != NoError)
+			return GS::UniString ("#info_iras|") + nev;
+	}
+	return GS::UniString ();
 }
 
 // --- Kép, fájlok ---------------------------------------------------------------------

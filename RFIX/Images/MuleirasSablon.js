@@ -48,7 +48,7 @@ var ADATMEZOK = [
   ['ceg_cim', 'Cég címe', ['CONTACTFULLADDRESS'], 'Szereplők'],
   ['ceg_email', 'E-mail', ['CONTACTEMAIL'], 'Szereplők'],
   ['ceg_tel', 'Telefon', ['CONTACTPHONE'], 'Szereplők'],
-  ['t_felelos', 'Felelős építész tervező', ['Felelős építész tervező neve', 'CONTACT_FULLNAME'], 'Szereplők'],
+  ['t_felelos', 'Felelős építész tervező', ['Felelős építész tervező neve'], 'Szereplők'],
   ['t_epitesz1', 'Építész tervező', ['Építész tervező neve_1'], 'Szereplők'],
   ['t_epitesz2', 'Építész tervező', ['Építész tervező neve_2'], 'Szereplők'],
   ['t_tarto', 'Tartószerkezeti tervező', ['Tartószerkezeti tervező neve'], 'Szereplők'],
@@ -56,6 +56,41 @@ var ADATMEZOK = [
   ['t_villany', 'Épületvillamossági tervező', ['Elektromos tervező neve'], 'Szereplők'],
   ['t_tuz', 'Tűzvédelmi tervező', ['Tűzvédelmi tervező'], 'Szereplők'],
   ['t_taj', 'Tájépítész tervező', ['Tájépítész tervező'], 'Szereplők']
+];
+
+// --- Projekt adatlap: a Projektinfó érthető nevekkel, logikus sorrendben ------------------
+// { cim, megj, ritka (összecsukva), mezok: [azonosító, felirat, súgó, lehetőségek] }
+// azonosító = a Projektinfó kulcsa vagy megnevezése; ezzel egyezik az ADATMEZOK első azonosítója.
+var ADATLAP = [
+  { cim: 'Terv', mezok: [
+    ['PROJECTNAME', 'Terv megnevezése', 'pl. Társasház építése'], ['Építési tevékenység megnevezés', 'Építési tevékenység', 'pl. 14 lakásos lakóépület építése'],
+    ['PROJECTNUMBER', 'Munkaszám'], ['PROJECTSTATUS', 'Tervfázis', '', ['Koncepcióterv', 'Vázlatterv', 'Engedélyezési terv', 'Kiviteli terv']],
+    ['Munkaközi állapot', 'Munkaközi jelzés a pecséten', '', ['MUNKAKÖZI TERV']],
+    ['ÉTDR azonosító', 'ÉTDR azonosító'], ['Engedély kelte', 'Engedély kelte'], ['Engedély hatálya', 'Engedély hatálya']] },
+  { cim: 'Épület', mezok: [
+    ['BUILDING_NAME', 'Épület neve'], ['BUILDING_DESCRIPTION', 'Rövid jellemzés', 'pl. 66 lakásos társasház'], ['Épület rendeltetése', 'Rendeltetés', 'pl. Lakóépület'], ['Épület rendeltetési egységeinek száma', 'Önálló rendeltetési egységek száma']] },
+  { cim: 'Helyszín', mezok: [
+    ['SITEFULLADDRESS', 'Építés helye', 'irányítószám, település, utca, házszám'], ['Helyrajzi szám', 'Helyrajzi szám'], ['SITE_NAME', 'Helyszín rövid neve', 'a plakátra'],
+    ['SITEGROSSAREA', 'Telek területe (m²)'], ['Helyszín Balti feletti magassága', '±0,00 szint', 'pl. 89,100 mBf']] },
+  { cim: 'Építési övezet', megj: 'A helyi építési szabályzat előírásai.', mezok: [
+    ['Építési övezet jele', 'Övezet jele'], ['Beépítési mód', 'Beépítési mód', '', [['SZ', 'SZ – szabadon álló'], ['O', 'O – oldalhatáron álló'], ['I', 'I – ikres'], ['Z', 'Z – zártsorú']]],
+    ['Kialakítható legkisebb telekterület', 'Legkisebb telekterület (m²)'], ['Legkisebb telekszélesség', 'Legkisebb telekszélesség (m)'],
+    ['Beépítési%_Terepszint felett', 'Beépítettség terepszint felett, legfeljebb (%)'], ['Beépítési%_Terepszint alatt', 'Beépítettség terepszint alatt, legfeljebb (%)'],
+    ['Szintterületi mutató_ált.', 'Szintterületi mutató, általános (m²/m²)'], ['Szintterületi mutató_pinceszint', 'Szintterületi mutató, parkolási (m²/m²)'],
+    ['Zöldfelület %', 'Zöldfelület, legalább (%)'], ['Épületmagasság', 'Épületmagasság, legfeljebb (m)'], ['EK', 'Előkert (m)'], ['OK', 'Oldalkert (m)'], ['HK', 'Hátsókert, legalább (m)']] },
+  { cim: 'Különleges övezeti előírások', megj: 'Csak ha a szabályzat ilyet ad meg.', ritka: true, mezok: [
+    ['ÉLP_Ut', 'Legmagasabb pont, utcai és udvari sáv, keresztszárny (m)'], ['ÉLP_Ud', 'Legmagasabb pont, udvari sáv, oldalszárny (m)'], ['UTm', 'Utcai sáv mérete (m)'],
+    ['TSZ>x', 'Egyoldali távolság: telekszélesség (m)', 'pl. <16'], ['Oldaltávolság_1', 'Egyoldali távolság (m)'], ['TSZ<x', 'Kétoldali távolság: telekszélesség (m)', 'pl. >18'], ['Oldaltávolság_2', 'Kétoldali távolság (m)'], ['Re', 'Rendeltetési egységek: osztószám']] },
+  { cim: 'Építtető', mezok: [
+    ['Építtető cége', 'Név vagy cég'], ['Építtető teljes címe', 'Cím'], ['Építtető e-mail címe', 'E-mail'], ['Építtető telefonszáma', 'Telefon']] },
+  { cim: 'Megrendelő', megj: 'A pecséten külön szerepel.', masol: ['Ugyanaz, mint az építtető', 'Építtető'], mezok: [
+    ['CLIENTCOMPANY', 'Név vagy cég'], ['CLIENTFULLADDRESS', 'Cím'], ['CLIENTEMAIL', 'E-mail'], ['CLIENTPHONE', 'Telefon']] },
+  { cim: 'Tervezők', megj: 'Név és jogosultsági szám.', tervezo: true, mezok: [
+    ['Felelős építész tervező neve', 'Felelős építész tervező'], ['Építész tervező neve_1', 'Építész tervező'], ['Tartószerkezeti tervező neve', 'Tartószerkezet'], ['Épületgépész tervező neve', 'Épületgépészet'],
+    ['Elektromos tervező neve', 'Épületvillamosság'], ['Tűzvédelmi tervező', 'Tűzvédelem'], ['Tájépítész tervező', 'Tájépítészet']] },
+  { cim: 'Tervező cég és kapcsolattartó', megj: 'Állandó irodai adat, a sablonban van.', mezok: [
+    ['CONTACTCOMPANY', 'Cég'], ['Kamarai nyilvántartási szám', 'Cég kamarai száma'], ['CONTACTADDRESS1', 'Irányítószám, település'], ['CONTACTADDRESS2', 'Utca, házszám'], ['CONTACTEMAIL', 'E-mail'], ['CONTACTPHONE', 'Telefon'],
+    ['CONTACT_FAMILYNAME', 'Kapcsolattartó vezetékneve'], ['CONTACT_GIVENNAME', 'Kapcsolattartó utóneve'], ['CONTACT_ID', 'Kapcsolattartó azonosítója', 'pl. É 11-0000']] }
 ];
 
 // --- Kapcsolók: mitől függ, hogy egy fejezet kötelező -------------------------------
