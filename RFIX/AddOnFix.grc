@@ -36,3 +36,7 @@
 'DATA' ID_VFS_JS "Roboto" {
 	"vfs_fonts.js"
 }
+
+'DATA' ID_MULEIRAS_SZABALY "Muleiras szabalyok" {
+	"MuleirasSzabaly.js"
+}

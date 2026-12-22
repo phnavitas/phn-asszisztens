@@ -470,6 +470,119 @@ static void Szerkezetek (Iro& w)
 	w.EndArray ();
 }
 
+// --- Egyedi tulajdonságok (irodai sablon) ------------------------------------------
+
+// Csoport- és tulajdonságnév alapján (UTF-8); ha nincs a projektben, APINULLGuid.
+static API_Guid TulajdonsagKeres (const char* csoport, const char* nev)
+{
+	GS::Array<API_PropertyGroup> csoportok;
+	if (ACAPI_Property_GetPropertyGroups (csoportok) != NoError)
+		return APINULLGuid;
+	for (const API_PropertyGroup& cs : csoportok) {
+		if (Utf8 (cs.name) != csoport)
+			continue;
+		GS::Array<API_PropertyDefinition> lista;
+		if (ACAPI_Property_GetPropertyDefinitions (cs.guid, lista) != NoError)
+			continue;
+		for (const API_PropertyDefinition& d : lista) {
+			if (Utf8 (d.name) == nev)
+				return d.guid;
+		}
+	}
+	return APINULLGuid;
+}
+
+static std::string TulajdonsagErtek (const API_Guid& elem, const API_Guid& tulajdonsag)
+{
+	if (tulajdonsag == APINULLGuid)
+		return std::string ();
+	API_Property p;
+	if (ACAPI_Element_GetPropertyValue (elem, tulajdonsag, p) != NoError || p.status != API_Property_HasValue)
+		return std::string ();
+	GS::UniString szoveg;
+	if (ACAPI_Property_GetPropertyValueString (p, &szoveg) != NoError)
+		return std::string ();
+	return Utf8 (szoveg);
+}
+
+// A számítási kitöltések (SZÁMÍTÁSOK csoport) összege az alaprajzokon
+static void Szamitasok (Iro& w)
+{
+	static const char* csoport = "SZ\xC3\x81M\xC3\x8DT\xC3\x81SOK";
+	const API_Guid beepitett = TulajdonsagKeres (csoport, "Be\xC3\xA9p\xC3\xADtett ter\xC3\xBClet sz\xC3\xA1m\xC3\xADt\xC3\xA1s");
+	const API_Guid szintter = TulajdonsagKeres (csoport, "Szintter\xC3\xBClet");
+	double osszB = 0.0;
+	double osszSz = 0.0;
+
+	API_DatabaseInfo eredeti = {};
+	API_DatabaseInfo alaprajz = {};
+	alaprajz.typeID = APIWind_FloorPlanID;
+	if ((beepitett != APINULLGuid || szintter != APINULLGuid) &&
+		ACAPI_Database_GetCurrentDatabase (&eredeti) == NoError &&
+		ACAPI_Database_ChangeCurrentDatabase (&alaprajz) == NoError)
+	{
+		GS::Array<API_Guid> lista;
+		ACAPI_Element_GetElemList (API_HatchID, &lista);
+		auto ertek = [] (const API_Guid& g, const API_Guid& t) -> double {
+			API_Property p;
+			if (t == APINULLGuid || ACAPI_Element_GetPropertyValue (g, t, p) != NoError || p.status != API_Property_HasValue)
+				return 0.0;
+			return p.value.singleVariant.variant.type == API_PropertyRealValueType ? p.value.singleVariant.variant.doubleValue : 0.0;
+		};
+		for (const API_Guid& g : lista) {
+			if (!ACAPI_Element_Filter (g, APIFilt_OnVisLayer))
+				continue;
+			osszB += ertek (g, beepitett);
+			osszSz += ertek (g, szintter);
+		}
+		ACAPI_Database_ChangeCurrentDatabase (&eredeti);
+	}
+	w.Key ("szamitas");
+	w.StartObject ();
+	Szam (w, "beepitett", osszB);
+	Szam (w, "szintterulet", osszSz);
+	w.EndObject ();
+}
+
+// Látható tárgyak könyvtárielem-név szerint, darabszámmal (parkolóhely, felvonó, akadálymentes WC ...)
+static void Targyak (Iro& w)
+{
+	std::map<std::string, int> db;
+	std::map<Int32, std::string> nevek;
+	GS::Array<API_Guid> lista;
+	ACAPI_Element_GetElemList (API_ObjectID, &lista);
+	for (const API_Guid& g : lista) {
+		if (!ACAPI_Element_Filter (g, APIFilt_OnVisLayer))
+			continue;
+		API_Element e = {};
+		e.header.guid = g;
+		if (ACAPI_Element_Get (&e) != NoError)
+			continue;
+		auto it = nevek.find (e.object.libInd);
+		if (it == nevek.end ()) {
+			API_LibPart lp = {};
+			lp.index = e.object.libInd;
+			std::string nev;
+			if (ACAPI_LibraryPart_Get (&lp) == NoError)
+				nev = Utf8 (GS::UniString (lp.docu_UName));
+			delete lp.location;
+			it = nevek.insert (std::make_pair (e.object.libInd, nev)).first;
+		}
+		if (!it->second.empty ())
+			++db[it->second];
+	}
+	w.Key ("targyak");
+	w.StartArray ();
+	for (const auto& t : db) {
+		w.StartObject ();
+		Mezo (w, "nev", t.first);
+		w.Key ("db");
+		w.Int (t.second);
+		w.EndObject ();
+	}
+	w.EndArray ();
+}
+
 // --- Zónák, emeletek ---------------------------------------------------------------
 
 static void Zonak (Iro& w)
@@ -478,6 +591,8 @@ static void Zonak (Iro& w)
 	w.StartArray ();
 	GS::Array<API_Guid> lista;
 	ACAPI_Element_GetElemList (API_ZoneID, &lista);
+	const API_Guid rendeltetes = TulajdonsagKeres ("HELYIS\xC3\x89GEK", "Rendeltet\xC3\xA9s");
+	const API_Guid tulajdon = TulajdonsagKeres ("HELYIS\xC3\x89GEK", "Tulajdon");
 	for (const API_Guid& g : lista) {
 		API_Element e = {};
 		e.header.guid = g;
@@ -500,6 +615,8 @@ static void Zonak (Iro& w)
 		Mezo (w, "nev", GS::UniString (e.zone.roomName));
 		Mezo (w, "szam", GS::UniString (e.zone.roomNoStr));
 		Mezo (w, "kat", AttrNev (API_ZoneCatID, e.zone.catInd));
+		Mezo (w, "rend", TulajdonsagErtek (g, rendeltetes));
+		Mezo (w, "tulajdon", TulajdonsagErtek (g, tulajdon));
 		w.Key ("szint");
 		w.Int (e.header.floorInd);
 		w.Key ("lathato");
@@ -554,6 +671,8 @@ GS::UniString Adatok ()
 	Tervlapok (w);
 	Szerkezetek (w);
 	Zonak (w);
+	Szamitasok (w);
+	Targyak (w);
 
 	w.EndObject ();
 	return GS::UniString (sb.GetString (), CC_UTF8);
@@ -689,7 +808,7 @@ GS::UniString OldalCime ()
 	std::wstring mappa = Mappa () + L"\\muleiras";
 	CreateDirectoryW (mappa.c_str (), nullptr);
 	static const struct { short id; const wchar_t* nev; } fajlok[] = {
-		{ ID_MULEIRAS_HTML, L"Muleiras.html" }, { ID_MULEIRAS_JS, L"Muleiras.js" }, { ID_MULEIRAS_SABLON, L"MuleirasSablon.js" },
+		{ ID_MULEIRAS_HTML, L"Muleiras.html" }, { ID_MULEIRAS_JS, L"Muleiras.js" }, { ID_MULEIRAS_SABLON, L"MuleirasSablon.js" }, { ID_MULEIRAS_SZABALY, L"MuleirasSzabaly.js" },
 		{ ID_DOCX_JS, L"docx.js" }, { ID_PDFMAKE_JS, L"pdfmake.js" }, { ID_VFS_JS, L"vfs_fonts.js" }
 	};
 	for (const auto& f : fajlok) {

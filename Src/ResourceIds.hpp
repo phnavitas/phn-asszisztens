@@ -12,5 +12,6 @@
 #define ID_DOCX_JS			113
 #define ID_PDFMAKE_JS		114
 #define ID_VFS_JS			115
+#define ID_MULEIRAS_SZABALY	116
 
 #endif
