@@ -325,9 +325,11 @@ function Retegrendek () {
   return l;
 }
 function RetegOssz (r) {
-  var ossz = 0;
-  for (var i = 0; i < r.retegek.length; i++) { var n = Szam (r.retegek[i].v); if (isFinite (n)) ossz += /mm/.test (r.retegek[i].v) ? n / 10 : /cm/.test (r.retegek[i].v) ? n : 0; }
-  return ossz;
+  return r.retegek.reduce (function (o, x) {
+    var e = /mm/.test (x.v) ? 0.1 : /cm/.test (x.v) ? 1 : 0;
+    // „5+2 cm” összeadódik; „5-12 cm” esetén az első szám számít
+    return o + (e ? String (x.v).split ('+').reduce (function (s, y) { var n = Szam (y); return s + (isFinite (n) ? n : 0); }, 0) * e : 0);
+  }, 0);
 }
 
 // Beépítési mutatók
@@ -824,7 +826,7 @@ function TipusSzerk (f, st) {
       var sr = SzovegRetegrendek ().length, rf = RetegForras (), auto = sr ? 'szoveg' : 'modell', fn = { szoveg: 'A tervlapok szövegeiből (' + sr + ')', modell: 'A modell réteges szerkezeteiből (' + modell.retegrendek.length + ')', mind: 'Mindkettőből' };
       return Urlap ([['Honnan vegye', '<select data-u="' + Esc (e ('forras')) + '" data-ujra="1"><option value="">Automatikus: ' + (auto === 'szoveg' ? 'tervlapok szövege' : 'modell') + '</option>' + Object.keys (fn).map (function (k) { return '<option value="' + k + '"' + (st.forras === k ? ' selected' : '') + '>' + fn[k] + '</option>'; }).join ('') + '</select>']]) +
         (rf !== 'modell' && !sr ? '<div class="uzi figy">Tervlapra tett rétegrend-szöveget nem találtam. Felismert forma soronként: vastagság, majd anyag, például „30 cm vázkerámia falazat”; fölötte a cím, például „F01 Külső fal rétegrend”.</div>' : '') +
-        '<p class="halv">Amit átírsz, az frissítéskor is megmarad. Falnál kívülről befelé, padlónál és tetőnél felülről lefelé.</p><button data-m="ujreteg">+ Saját rétegrend</button>' +
+        '<p class="halv">Amit átírsz, az frissítéskor is megmarad. ' + (rf === 'szoveg' ? 'A rétegek sorrendje a tervlapé.' : 'Falnál kívülről befelé, padlónál és tetőnél felülről lefelé.') + '</p><button data-m="ujreteg">+ Saját rétegrend</button>' +
         rl.map (function (r) {
           var k = Esc (r.k);
           return '<div class="doboz' + (r.be ? '' : ' ki') + '"><div class="fejsor">' + (r.sajat != null ? '' : '<input type="checkbox" data-m="rbe" data-k="' + k + '"' + (r.be ? ' checked' : '') + ' aria-label="Benne van">') +
