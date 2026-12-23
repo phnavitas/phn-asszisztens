@@ -5,6 +5,9 @@
 #include "Tervlog.hpp"
 #include "Munkaido.hpp"
 #include "Kedvencek.hpp"
+#include "Keret.hpp"
+
+#include <cstdlib>
 
 static const GS::Guid palettaGuid ("{6B1E3C2A-9D47-4F0B-8E2A-5C7D1F3A9B64}");
 
@@ -239,21 +242,53 @@ bool AsszisztensPaletta::Osszecsuk (bool ossze)
 {
 	if (IsDocked ())
 		return false;
-	if (ossze) {
-		if (GetClientHeight () > 3 * KisMag) {
-			nyitottSzel = GetClientWidth ();
-			nyitottMag = GetClientHeight ();
+
+	const Keret::Meretek elotte = Keret::Meres (GetWindow (), ACAPI_GetMainWindow ());
+	if (ossze && GetClientHeight () > 3 * KisMag) {
+		nyitottSzel = GetClientWidth ();
+		nyitottMag = GetClientHeight ();
+		if (elotte.jo && elotte.belsoMag > 0) {
+			skala = (double) elotte.belsoMag / nyitottMag;
+			if (skala < 0.5 || skala > 5.0)
+				skala = 1.0;
+			keretSzel = elotte.szel - elotte.belsoSzel;
+			keretMag = elotte.mag - elotte.belsoMag;
 		}
-		SetClientSize (KisSzel, KisMag);
-	} else {
-		SetClientSize (nyitottSzel, nyitottMag);
 	}
-	// Ha a méretváltásról nem jött esemény, a böngészőt itt igazítjuk
+	const short celSzel = ossze ? KisSzel : nyitottSzel;
+	const short celMag = ossze ? KisMag : nyitottMag;
+	osszecsukva = ossze;
+	SetClientSize (celSzel, celMag);
+
+	// A külső keret nem mindig követi a palettát: ilyenkor azt is méretezzük
+	if (elotte.jo) {
+		const int kSzel = (int) (celSzel * skala + 0.5) + keretSzel;
+		const int kMag = (int) (celMag * skala + 0.5) + keretMag;
+		const Keret::Meretek utana = Keret::Meres (GetWindow (), ACAPI_GetMainWindow ());
+		if (utana.jo && (std::abs (utana.mag - kMag) > 3 || std::abs (utana.szel - kSzel) > 3))
+			Keret::Atmeretez (GetWindow (), kSzel, kMag);
+	}
+	BongeszoIgazitasa ();
+	return true;
+}
+
+// Ha a méretváltásról nem jött (vagy kétszer jött) esemény, a böngésző méretét a palettáéhoz igazítjuk.
+void AsszisztensPaletta::BongeszoIgazitasa ()
+{
 	const short dSzel = GetClientWidth () - bongeszo.GetWidth ();
 	const short dMag = GetClientHeight () - bongeszo.GetHeight ();
 	if (dSzel != 0 || dMag != 0)
 		bongeszo.Resize (dSzel, dMag);
-	return true;
+}
+
+// A méretváltás után kevéssel hívja az oldal. Üres, ha a keret összement; különben az ablakok leírása.
+GS::UniString AsszisztensPaletta::OsszecsukasEllenorzese ()
+{
+	BongeszoIgazitasa ();
+	const Keret::Meretek m = Keret::Meres (GetWindow (), ACAPI_GetMainWindow ());
+	if (!osszecsukva || !m.jo || m.mag <= (int) (KisMag * skala) + keretMag + 40)
+		return GS::UniString ();
+	return GS::UniString (Keret::Leiras (GetWindow ()).c_str (), CC_UTF8);
 }
 
 void AsszisztensPaletta::OldalFrissitese ()
@@ -318,6 +353,10 @@ void AsszisztensPaletta::JSObjektumRegisztralasa ()
 	// Paraméter: "1" = összecsukás, "0" = kinyitás
 	phn->AddItem (new JS::Function ("Osszecsuk", [] (GS::Ref<JS::Base> param) {
 		return JSErtek (Peldany ().Osszecsuk (JSSzoveg (param) == "1"));
+	}));
+
+	phn->AddItem (new JS::Function ("OsszecsukasEllenorzese", [] (GS::Ref<JS::Base>) {
+		return JSErtek (Peldany ().OsszecsukasEllenorzese ());
 	}));
 
 	phn->AddItem (new JS::Function ("AdatlapMegnyitasa", [] (GS::Ref<JS::Base>) {

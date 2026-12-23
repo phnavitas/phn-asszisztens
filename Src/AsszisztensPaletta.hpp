@@ -23,10 +23,15 @@ protected:
 	DG::Browser		bongeszo;
 	short			nyitottSzel = 360;		// méret az összecsukás előtt
 	short			nyitottMag = 520;
+	double			skala = 1.0;			// képpont / palettaegység
+	int				keretSzel = 0;			// a külső keret többlete a palettához képest (képpont)
+	int				keretMag = 0;
+	bool			osszecsukva = false;
 
 	void BongeszoInditasa ();
 	void JSObjektumRegisztralasa ();
 	void MenuPipa (bool bekapcsolva);
+	void BongeszoIgazitasa ();
 
 	virtual void PanelResized (const DG::PanelResizeEvent& ev) override;
 	virtual void PanelCloseRequested (const DG::PanelCloseRequestEvent& ev, bool* accepted) override;
@@ -50,6 +55,7 @@ public:
 
 	// Összecsukás egysoros sávvá, illetve vissza az előző méretre. Dokkolt palettánál hamis (nem méretezhető).
 	bool Osszecsuk (bool ossze);
+	GS::UniString OsszecsukasEllenorzese ();
 
 	// A HTML-oldal frissítése (projektnyitás, -zárás után).
 	void OldalFrissitese ();

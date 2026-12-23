@@ -288,7 +288,13 @@
   function Osszecsukas (ossze) {
     window.PHN.Osszecsuk (ossze ? '1' : '0').then (function (ok) {
       var u = document.getElementById ('csukUzenet'); u.style.display = ok ? 'none' : 'block';
-      if (!ok) setTimeout (function () { u.style.display = 'none'; }, 6000);
+      if (!ok) { setTimeout (function () { u.style.display = 'none'; }, 6000); return; }
+      setTimeout (function () {
+        window.PHN.OsszecsukasEllenorzese ().then (function (h) {
+          if (h) document.getElementById ('sav').title = 'Az ablak kerete nem ment össze: ' + h;
+          else document.getElementById ('sav').title = 'Kinyitás';
+        });
+      }, 300);
     });
   }
 
