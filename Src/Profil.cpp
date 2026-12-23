@@ -231,17 +231,70 @@ static bool Egyezik (const Coord& a, const Coord& b)
 	return std::fabs (a.x - b.x) < 1e-7 && std::fabs (a.y - b.y) < 1e-7;
 }
 
+// Ha egy oldal több, egy egyenesbe eső élből áll, de a módosítóhoz csak az egyik tartozik, a folytatása is
+// vele mozdul; különben a közös sarok elmozdulna, a túlsó vége nem, és a réteg ékké torzulna.
+static std::vector<Mozgatas> RetegMozgatasai (HatchObject& h, const std::vector<Mozgatas>& mozgatasok)
+{
+	std::vector<Mozgatas> l;
+	for (const Mozgatas& m : mozgatasok) {
+		if (m.reteg == h.GetUniqueId ())
+			l.push_back (m);
+	}
+	if (l.empty ())
+		return l;
+
+	const GS::Array<Coord> p = h.GetCoords ();
+	const GS::Array<UInt32> vegek = h.GetSubPolyEnds ();
+	auto felvesz = [&] (const Mozgatas& minta, const Coord& hova) {
+		for (const Mozgatas& m : l) {
+			if (Egyezik (m.honnan, hova) && std::fabs (m.dx - minta.dx) < 1e-9 && std::fabs (m.dy - minta.dy) < 1e-9)
+				return false;
+		}
+		Mozgatas uj = minta;
+		uj.honnan = hova;
+		l.push_back (uj);
+		return true;
+	};
+	for (bool valtozott = true; valtozott; ) {
+		valtozott = false;
+		for (UIndex i = 1; i + 1 < p.GetSize (); ++i) {
+			bool konturVege = false;
+			for (UInt32 v : vegek)
+				konturVege = konturVege || v == i;
+			double ex = p[i + 1].x - p[i].x;
+			double ey = p[i + 1].y - p[i].y;
+			double eh = std::sqrt (ex * ex + ey * ey);
+			if (konturVege || eh < 1e-9)
+				continue;
+			for (size_t k = 0; k < l.size (); ++k) {
+				const Mozgatas m = l[k];
+				double dh = std::sqrt (m.dx * m.dx + m.dy * m.dy);
+				if (std::fabs (ex * m.dx + ey * m.dy) > 1e-6 * eh * dh)
+					continue;
+				if (Egyezik (m.honnan, p[i]))
+					valtozott = felvesz (m, p[i + 1]) || valtozott;
+				else if (Egyezik (m.honnan, p[i + 1]))
+					valtozott = felvesz (m, p[i]) || valtozott;
+			}
+		}
+	}
+	return l;
+}
+
 static void Eltolas (ProfileVectorImage& kep, const std::vector<Mozgatas>& mozgatasok, double elojel)
 {
 	ProfileVectorImageOperations::EnumerateHatchObjectsNotConst (kep, [&] (HatchObject& h) {
+		const std::vector<Mozgatas> sajat = RetegMozgatasai (h, mozgatasok);
+		if (sajat.empty ())
+			return;
 		GS::Array<Coord> p = h.GetCoords ();
 		bool valtozott = false;
 		for (UIndex i = 1; i < p.GetSize (); ++i) {		// a 0. elem nem csúcs
 			// Két mozgó él közös sarka mindkét irányban elmozdul; azonos irányban csak egyszer.
 			const Coord eredeti = p[i];
 			std::vector<Coord> volt;
-			for (const Mozgatas& m : mozgatasok) {
-				if (!(m.reteg == h.GetUniqueId ()) || !Egyezik (eredeti, m.honnan))
+			for (const Mozgatas& m : sajat) {
+				if (!Egyezik (eredeti, m.honnan))
 					continue;
 				Coord d;
 				d.x = m.dx;
@@ -313,19 +366,28 @@ static bool Beallit (ProfileVectorImage& kep, const PVI::ProfileParameterId& id,
 
 static bool ErtekekBeallitasa (ProfileVectorImage& kep, const Ertekek& ertekek)
 {
-	bool ok = true;
 	std::vector<PVI::ProfileParameterId> idk;
 	kep.GetParameterTable ().EnumerateConst ([&] (const PVI::ProfileParameterId& id, const GS::HashSet<PVI::ProfileParameterSetupId>&) {
 		idk.push_back (id);
 	});
-	for (const PVI::ProfileParameterId& id : idk) {
-		auto it = ertekek.find (Azonosito (id));
-		if (it == ertekek.end ())
-			continue;
-		if (!Beallit (kep, id, it->second))
-			ok = false;
+	// A méretek egymásra hatnak (a falvastagság a mellette lévő réteg vastagságát is), ezért addig megyünk
+	// körbe, amíg minden méret egyszerre a kért értéken áll.
+	for (int kor = 0; kor < 8; ++kor) {
+		bool mindJo = true;
+		for (const PVI::ProfileParameterId& id : idk) {
+			auto it = ertekek.find (Azonosito (id));
+			if (it == ertekek.end ())
+				continue;
+			GS::Optional<double> most = ProfileVectorImageOperations::CalculateParameterValue (kep, id);
+			if (most.HasValue () && std::fabs (*most - it->second) < 1e-5)
+				continue;
+			mindJo = false;
+			Beallit (kep, id, it->second);
+		}
+		if (mindJo)
+			return true;
 	}
-	return ok;
+	return false;
 }
 
 // --- Attribútum adatai ------------------------------------------------------------
