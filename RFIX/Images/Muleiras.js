@@ -668,11 +668,13 @@ function Blokkok (id) {
     case 'retegrendek': {
       var rl = Retegrendek ().filter (function (r) { return r.be; });
       if (!rl.length) b.push (P (Hanyzik ('nincs rétegrend')));
-      rl.forEach (function (r) {
-        b.push ({ t: 'h', s: r.jel + ' – ' + r.nev, suru: true });
-        var rt = T (null, r.retegek.map (function (x) { return [x.v || '–', x.mag ? { s: x.a, vastag: 1 } : x.a]; }), [13, 87], ['j']); rt.suru = true; b.push (rt);
-        if (r.megj) b.push (P (r.megj));
+      // két hasáb: soronként balról jobbra, egy pár mindig egy lapon marad
+      var egyb = rl.map (function (r) {
+        var rt = T (null, r.retegek.map (function (x) { return [x.v || '–', x.mag ? { s: x.a, vastag: 1 } : x.a]; }), st.egyhasab ? [13, 87] : [18, 82], ['j']); rt.suru = true;
+        return [{ t: 'h', s: r.jel + ' – ' + r.nev, suru: true }, rt].concat (r.megj ? [P (r.megj)] : []);
       });
+      if (st.egyhasab) egyb.forEach (function (x) { b = b.concat (x); });
+      else for (var ri = 0; ri < egyb.length; ri += 2) b.push ({ t: 'ketto', l: [egyb[ri], egyb[ri + 1] || []] });
       return b.concat (sz);
     }
     case 'ertek': {
@@ -740,7 +742,7 @@ function CimlapAdat () {
 
 // --- Ellenőrzés -------------------------------------------------------------------------
 function BlokkSzoveg (b) {
-  return b.map (function (x) { return x.t === 'tabla' ? x.sorok.map (function (r) { return r.map (function (c) { return c && c.s != null ? c.s : c; }).join (' '); }).join (' ') : x.t === 'ul' ? x.l.join (' ') : x.t === 'kep' ? 'kép' : x.s || ''; }).join (' ');
+  return b.map (function (x) { return x.t === 'ketto' ? x.l.map (BlokkSzoveg).join (' ') : x.t === 'tabla' ? x.sorok.map (function (r) { return r.map (function (c) { return c && c.s != null ? c.s : c; }).join (' '); }).join (' ') : x.t === 'ul' ? x.l.join (' ') : x.t === 'kep' ? 'kép' : x.s || ''; }).join (' ');
 }
 function Hianyok (id) { return (BlokkSzoveg (Blokkok (id)).match (/\[[^\]]*\]/g) || []); }
 function Pont (id) {
@@ -1001,6 +1003,7 @@ function TipusSzerk (f, st) {
       var rl = Retegrendek ();
       var sr = SzovegRetegrendek ().length, rf = RetegForras (), auto = sr ? 'szoveg' : 'modell', fn = { szoveg: 'A tervlapok szövegeiből (' + sr + ')', modell: 'A modell réteges szerkezeteiből (' + modell.retegrendek.length + ')', mind: 'Mindkettőből' };
       return Urlap ([['Honnan vegye', '<select data-u="' + Esc (e ('forras')) + '" data-ujra="1"><option value="">Automatikus: ' + (auto === 'szoveg' ? 'tervlapok szövege' : 'modell') + '</option>' + Object.keys (fn).map (function (k) { return '<option value="' + k + '"' + (st.forras === k ? ' selected' : '') + '>' + fn[k] + '</option>'; }).join ('') + '</select>']]) +
+        Pipa (e ('egyhasab'), 'Egy hasábban (hosszú rétegneveknél)', true) +
         (rf !== 'modell' && RetegLapok ().length > 1 ? '<div class="doboz"><b>Munkalapok</b>' + RetegLapok ().map (function (x) { return '<div><label><input type="checkbox" data-m="rlap" data-k="' + Esc (x.nev) + '"' + (x.ki ? '' : ' checked') + '> ' + Esc (x.nev) + ' (' + x.db + ')</label></div>'; }).join ('') + '</div>' : '') +
         (rf !== 'modell' && !sr ? '<div class="uzi figy">Tervlapra tett rétegrend-szöveget nem találtam. Felismert forma soronként: vastagság, majd anyag, például „30 cm vázkerámia falazat”; fölötte a cím, például „F01 Külső fal rétegrend”.</div>' : '') +
         '<p class="halv">Amit átírsz, az frissítéskor is megmarad. ' + (rf === 'szoveg' ? 'A rétegek sorrendje a tervlapé.' : 'Falnál kívülről befelé, padlónál és tetőnél felülről lefelé.') + '</p><button data-m="ujreteg">+ Saját rétegrend</button>' +
@@ -1084,6 +1087,7 @@ function EllSzerk () {
 function Inline (s) { return Esc (s).replace (/\*\*(.+?)\*\*/g, '<b>$1</b>').replace (/\[[^\]]*\]/g, '<span class="hianyzik">$&</span>').replace (/\n/g, '<br>'); }
 function BlokkHtml (b) {
   switch (b.t) {
+    case 'ketto': return '<div class="ketto">' + b.l.map (function (l) { return '<div>' + l.map (BlokkHtml).join ('') + '</div>'; }).join ('') + '</div>';
     case 'h': return '<h3' + (b.suru ? ' class="suru"' : '') + '>' + Inline (b.s) + '</h3>';
     case 'p': return '<p' + (doc.stilus.sorkizart ? ' style="text-align:justify"' : '') + '>' + Inline (b.s) + '</p>';
     case 'ul': return '<ul>' + b.l.map (function (x) { return '<li>' + Inline (x) + '</li>'; }).join ('') + '</ul>';
@@ -1228,13 +1232,15 @@ function PdfBetu () {
   });
 }
 var LAPSZEL = 595.28 - 71 - 57;   // A4, bal margó 25 mm, jobb 20 mm
-function PdfTabla (b) {
+var HASABKOZ = 12;
+function PdfTabla (b, szeles) {
+  szeles = szeles || LAPSZEL;
   var hatar = function (i, node) { return b.fej && i === 1 ? 1 : i === 0 || i === node.table.body.length ? 0 : 0.5; };
-  return { margin: b.suru ? [0, 0, 0, 5] : [0, 3, 0, 10], lineHeight: b.suru ? 1 : undefined, table: { headerRows: b.fej ? 1 : 0, keepWithHeaderRows: b.fej ? 1 : 0, dontBreakRows: true, widths: b.szel.map (function (w) { return w / 100 * LAPSZEL - 8; }), body: (b.fej ? [b.fej.map (function (x, i) { return { text: x, bold: true, alignment: b.ig[i] === 'j' ? 'right' : 'left' }; })] : []).concat (b.sorok.map (function (r, ri) {
-    return b.szel.map (function (w, i) { var c = Cella (r[i]); return { text: Darabok (c.s).map (function (d) { return { text: d.s, bold: d.b || undefined }; }), bold: !!(c.vastag || c.rossz || b.ig[i] === 'f' || (b.ossz && ri === b.sorok.length - 1)), color: c.rossz ? '#a32020' : undefined, alignment: b.ig[i] === 'j' ? 'right' : 'left' }; });
-  })) }, layout: { hLineWidth: b.suru ? function () { return 0; } : hatar, vLineWidth: function () { return 0; }, hLineColor: function (i) { return b.fej && i === 1 ? '#666666' : '#d0d0d0'; }, paddingLeft: function () { return 4; }, paddingRight: function () { return 4; }, paddingTop: function () { return b.suru ? 0.4 : 3; }, paddingBottom: function () { return b.suru ? 0.4 : 3; } }, fontSize: doc.stilus.meret - 1 };
+  return { margin: b.suru ? [0, 0, 0, 5] : [0, 3, 0, 10], lineHeight: b.suru ? 1 : undefined, table: { headerRows: b.fej ? 1 : 0, keepWithHeaderRows: b.fej ? 1 : 0, dontBreakRows: true, widths: b.szel.map (function (w) { return w / 100 * szeles - 8; }), body: (b.fej ? [b.fej.map (function (x, i) { return { text: x, bold: true, alignment: b.ig[i] === 'j' ? 'right' : 'left' }; })] : []).concat (b.sorok.map (function (r, ri) {
+    return b.szel.map (function (w, i) { var c = Cella (r[i]); return { text: Darabok (c.s).map (function (d) { return { text: d.s, bold: d.b || undefined }; }), bold: !!(c.vastag || c.rossz || b.ig[i] === 'f' || (b.ossz && ri === b.sorok.length - 1)), color: c.rossz ? '#a32020' : undefined, alignment: b.ig[i] === 'j' ? 'right' : 'left', noWrap: (b.suru && i === 0) || undefined }; });
+  })) }, layout: { hLineWidth: b.suru ? function () { return 0; } : hatar, vLineWidth: function () { return 0; }, hLineColor: function (i) { return b.fej && i === 1 ? '#666666' : '#d0d0d0'; }, paddingLeft: function () { return 4; }, paddingRight: function () { return 4; }, paddingTop: function () { return b.suru ? 0.4 : 3; }, paddingBottom: function () { return b.suru ? 0.4 : 3; } }, fontSize: doc.stilus.meret - (szeles < LAPSZEL ? 1.5 : 1) };
 }
-function PdfBlokk (b) {
+function PdfBlokk (b, szeles) {
   var ig = doc.stilus.sorkizart ? 'justify' : 'left', D = function (s) { return Darabok (s).map (function (d) { return { text: d.s, bold: d.b }; }); };
   switch (b.t) {
     case 'h': return { text: b.s, bold: true, fontSize: doc.stilus.meret + 0.5, margin: b.suru ? [0, 4, 0, 1] : [0, 8, 0, 3], lineHeight: b.suru ? 1 : undefined, headlineLevel: 2 };
@@ -1243,7 +1249,8 @@ function PdfBlokk (b) {
     case 'kep': return { unbreakable: true, stack: [{ image: b.src, fit: [LAPSZEL, 300], alignment: 'center' }, b.s ? { text: b.s, alignment: 'center', color: '#555555', fontSize: doc.stilus.meret - 1, margin: [0, 4, 0, 0] } : ''], margin: [0, 4, 0, 12] };
     case 'alairas': return { unbreakable: true, margin: [LAPSZEL / 2, 46, 0, 0], stack: [{ canvas: [{ type: 'line', x1: 0, y1: 0, x2: LAPSZEL / 2, y2: 0, lineWidth: 0.7 }] }, { text: b.s, alignment: 'center', margin: [0, 4, 0, 0] }] };
     case 'oldal': return { text: '', pageBreak: 'after' };
-    case 'tabla': return PdfTabla (b);
+    case 'tabla': return PdfTabla (b, szeles);
+    case 'ketto': var fel = (LAPSZEL - HASABKOZ) / 2; return { unbreakable: true, columnGap: HASABKOZ, columns: b.l.map (function (l) { return { width: fel, stack: l.map (function (x) { var y = PdfBlokk (x, fel); delete y.headlineLevel; return y; }) }; }) };
   }
 }
 // Alcím és rövid táblázata egy lapon marad
@@ -1292,7 +1299,7 @@ function AlairoPdf (kulcs) {
   var t = TervezoLista ().filter (function (x) { return x.kulcs === kulcs; })[0];
   return Futtat ('Aláírólap készül…', function () {
     return Konyvtar ('pdfmake.js').then (function () { return Konyvtar ('vfs_fonts.js'); }).then (PdfBetu).then (function (b) {
-      return pdfMake.createPdf (PdfAlap (b, 'Aláírólap – ' + t.nev, [{ text: 'Aláírólap', fontSize: 20, bold: true, color: doc.stilus.szin, margin: [0, 0, 0, 12] }].concat (AlairoBlokk (t).map (PdfBlokk)))).getBase64 ();
+      return pdfMake.createPdf (PdfAlap (b, 'Aláírólap – ' + t.nev, [{ text: 'Aláírólap', fontSize: 20, bold: true, color: doc.stilus.szin, margin: [0, 0, 0, 12] }].concat (AlairoBlokk (t).map (function (x) { return PdfBlokk (x); })))).getBase64 ();
     }).then (function (b64) { return window.MLE.FajlMentes (FajlNev ('Alairolap_' + t.nev.replace (/\s+/g, '_'), 'pdf') + '\n' + b64); });
   }).then (function (h) { if (!h) { Utvonal (U ('fej', 'alairo', 'kesz', t.nev), Ma ()); Valtozas (true); } });
 }
@@ -1318,6 +1325,26 @@ function WordKeszit () {
       return new D.Table ({ width: { size: TW, type: D.WidthType.DXA }, columnWidths: w, layout: D.TableLayoutType.FIXED, borders: { top: nincs, bottom: nincs, left: nincs, right: nincs, insideHorizontal: nincs, insideVertical: nincs },
         rows: (b.fej ? [Sor (b.fej, true, false, true)] : []).concat (b.sorok.map (function (r, i) { var u = i === b.sorok.length - 1; return Sor (r, false, b.ossz && u, !u && b.sorok.length <= (b.suru ? 40 : 16)); })) });
     }
+    // Két rétegrend egymás mellett: egysoros táblázat, így a lapváltás nem vágja ketté, és a két oldal sorai
+    // nem húzzák szét egymást. A vastagság jobbra zárt tabulátoron áll, a hosszú rétegnév a név alatt folytatódik.
+    function Ketto (b) {
+      var koz = 240, f = Math.floor ((TW - koz) / 2), v = Math.round (f * 0.17), nev = v + 130;
+      function Oldal (l) {
+        var k = [];
+        l.forEach (function (x) {
+          if (x.t === 'h') k.push (Bek (x.s, { style: 'Reteg', spacing: { after: 20 } }, { bold: true, size: fel }));
+          else if (x.t === 'tabla') x.sorok.forEach (function (y) {
+            var n = Cella (y[1]);
+            k.push (new D.Paragraph ({ style: 'Reteg', indent: { left: nev, hanging: nev }, tabStops: [{ type: D.TabStopType.RIGHT, position: v }, { type: D.TabStopType.LEFT, position: nev }], children: [new D.TextRun ({ text: '\t' + Cella (y[0]).s + '\t', size: fel - 3 })].concat (Futam (n.s, { bold: !!n.vastag, size: fel - 3 })) }));
+          });
+          else k.push (Bek (x.s, { style: 'Reteg' }));
+        });
+        return k.length ? k : [new D.Paragraph ({ style: 'Reteg' })];
+      }
+      function C (sz, k) { return new D.TableCell ({ width: { size: sz, type: D.WidthType.DXA }, margins: { top: 0, bottom: 0, left: 0, right: 0 }, borders: { top: nincs, left: nincs, right: nincs, bottom: nincs }, children: k }); }
+      return [new D.Table ({ width: { size: TW, type: D.WidthType.DXA }, columnWidths: [f, koz, f], layout: D.TableLayoutType.FIXED, borders: { top: nincs, bottom: nincs, left: nincs, right: nincs, insideHorizontal: nincs, insideVertical: nincs },
+        rows: [new D.TableRow ({ cantSplit: true, children: [C (f, Oldal (b.l[0])), C (koz, [new D.Paragraph ({ style: 'Reteg' })]), C (f, Oldal (b.l[1]))] })] }), new D.Paragraph ({ spacing: { after: 0, line: 160, lineRule: D.LineRuleType.EXACT }, children: [] })];
+    }
     function Blokk (b) {
       switch (b.t) {
         case 'h': return [Bek (b.s, { heading: D.HeadingLevel.HEADING_2, spacing: b.suru ? { before: 60, after: 0, line: 240, lineRule: D.LineRuleType.AUTO } : undefined })];
@@ -1326,6 +1353,7 @@ function WordKeszit () {
         case 'kep': return [new D.Paragraph ({ alignment: D.AlignmentType.CENTER, keepNext: !!b.s, children: [Kep (b.src, b.w, b.h, 600, 400)] })].concat (b.s ? [Bek (b.s, { alignment: D.AlignmentType.CENTER, spacing: { after: 240 } }, { color: '555555' })] : []);
         case 'alairas': return [Bek (b.s, { alignment: D.AlignmentType.CENTER, indent: { left: TW / 2 }, spacing: { before: 1000 }, border: { top: { style: D.BorderStyle.SINGLE, size: 6, space: 4, color: '444444' } } })];
         case 'oldal': return [new D.Paragraph ({ children: [new D.PageBreak ()] })];
+        case 'ketto': return Ketto (b);
         case 'tabla': return [Tabla (b), new D.Paragraph ({ spacing: b.suru ? { after: 0, line: 100, lineRule: D.LineRuleType.EXACT } : { after: 60, line: 200, lineRule: D.LineRuleType.AUTO }, children: [] })];
       }
     }
