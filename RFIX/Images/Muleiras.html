@@ -26,7 +26,7 @@
   .fo { background: var(--kiemelt); border-color: var(--kiemelt); color: #fff; }
   @media (prefers-color-scheme: dark) { .fo { color: #10241a; } }
   .link { border: 0; background: none; padding: 0; color: var(--kiemelt); text-decoration: underline; }
-  input[type=text], input[type=number], select, textarea { border: 1px solid var(--vonal); border-radius: 6px; background: var(--kartya); padding: 5px 8px; width: 100%; }
+  input[type=text], input[type=email], input[type=password], input[type=number], select, textarea { border: 1px solid var(--vonal); border-radius: 6px; background: var(--kartya); padding: 5px 8px; width: 100%; }
   input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--kiemelt); flex: none; }
   textarea { resize: vertical; line-height: 1.5; min-height: 90px; }
 
@@ -118,6 +118,9 @@
   .lap th, .lap td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #d5d5d5; vertical-align: top; }
   .lap th { border-bottom: 1.5px solid #666; font-weight: 600; }
   .lap .j { text-align: right; }
+  .lap h3.suru { margin: .6em 0 .1em; line-height: 1.2; break-after: avoid; }
+  .lap table.suru { margin: 0 0 .5em; break-inside: avoid; line-height: 1.22; }
+  .lap table.suru td { border: 0; padding: 0 6px; }
   .lap .ossz td { font-weight: 700; border-bottom: 0; }
   .lap img { max-width: 100%; display: block; margin: .5em auto; }
   .lap .alair { margin-top: 3em; margin-left: 50%; border-top: 1px solid #555; padding-top: 5px; text-align: center; }

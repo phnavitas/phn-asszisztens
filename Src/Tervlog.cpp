@@ -49,6 +49,9 @@ static bool						kellTervezok = false;
 static std::string				tervezokKod;	// melyik projekthez kérjük (üres: az iroda teljes listája)
 static int						tervezokSzam = 0;	// hányszor ért véget lekérés; ebből látja az oldal, hogy kész
 static std::string				tervezokJson;	// a kiszolgáló „szakagak” tömbje, szövegként; csak a memóriában
+static std::string				projektJson;		// a projekt adatai (projekt_adatok művelet); csak a memóriában
+static std::string				projektJsonKod;		// melyik projektkódhoz tartozik
+static bool						projektTamogatva = false;
 static bool						tervezokTamogatva = true;	// a kiszolgáló ismeri-e a műveletet
 static int						utemSzamlalo = 0;
 
@@ -381,8 +384,37 @@ static void TervezokLekerese (const std::string& k)
 		dok["szakagak"].Accept (w);
 		lista = sb.GetString ();
 	}
+	// A projekt adatai a Projektinfó kitöltéséhez. Régebbi kiszolgáló nem ismeri a műveletet.
+	std::string projekt;
+	bool projektIsmert = false;
+	if (!kod.empty ()) {
+		rapidjson::StringBuffer keres;
+		Iro kw (keres);
+		kw.StartObject ();
+		Mezo (kw, "projekt_kod", kod);
+		kw.EndObject ();
+		rapidjson::Document pd;
+		std::string pHiba;
+		if (Muvelet ("projekt_adatok", keres.GetString (), k, pd, pHiba)) {
+			projektIsmert = true;
+			if (pd.HasMember ("projekt") && pd["projekt"].IsObject ()) {
+				rapidjson::StringBuffer sb;
+				Iro w (sb);
+				pd["projekt"].Accept (w);
+				projekt = sb.GetString ();
+			}
+		} else {
+			projektIsmert = pHiba.find ("Ismeretlen") == std::string::npos;
+		}
+	}
+
 	std::lock_guard<std::mutex> z (mx);
 	++tervezokSzam;
+	if (kulcs == k && kod == tervezokKod) {
+		projektJson = projekt;
+		projektJsonKod = kod;
+		projektTamogatva = projektIsmert;
+	}
 	if (kulcs != k)
 		return;				// közben leválasztották
 	if (!lista.empty ()) {
@@ -685,6 +717,7 @@ void Levalasztas ()
 		allapot.uzenet = "#levalasztva";
 		javasoltKodok.clear ();
 		tervezokJson.clear ();
+		projektJson.clear ();
 	}
 	KulcsTorlese ();
 }
@@ -731,6 +764,8 @@ std::string Tervezok ()
 	std::string lista;
 	bool ossze = false;
 	bool tamogatja = false;
+	bool pTamogatja = false;
+	std::string kod, projekt;
 	int szam = 0;
 	{
 		std::lock_guard<std::mutex> z (mx);
@@ -738,12 +773,21 @@ std::string Tervezok ()
 		tamogatja = tervezokTamogatva;
 		szam = tervezokSzam;
 		lista = ossze ? tervezokJson : std::string ();
+		kod = tervezokKod;
+		pTamogatja = projektTamogatva;
+		if (ossze && projektJsonKod == tervezokKod)
+			projekt = projektJson;
 	}
 	rapidjson::Document dok;
 	dok.Parse (lista.c_str ());
 	if (dok.HasParseError () || !dok.IsArray ())
 		lista = "[]";
-	return std::string ("{\"osszekotve\":") + (ossze ? "true" : "false") + ",\"tamogatja\":" + (tamogatja ? "true" : "false") + ",\"szam\":" + std::to_string (szam) + ",\"lista\":" + lista + "}";
+	if (projekt.empty ())
+		projekt = "null";
+	rapidjson::StringBuffer ks;
+	Iro kiro (ks);
+	kiro.String (kod.c_str ());
+	return std::string ("{\"kod\":") + ks.GetString () + ",\"projekt\":" + projekt + ",\"projektTamogatja\":" + (pTamogatja ? "true" : "false") + ",\"osszekotve\":" + (ossze ? "true" : "false") + ",\"tamogatja\":" + (tamogatja ? "true" : "false") + ",\"szam\":" + std::to_string (szam) + ",\"lista\":" + lista + "}";
 }
 
 std::string JavasoltKod (const std::string& utvonal)

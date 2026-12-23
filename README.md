@@ -24,11 +24,14 @@ Alap: Graphisoft `archicad-addon-cmake` sablon és az AC27 DevKit `Browser_Contr
 
 - Összecsukás: a paletta fejlécében a nyíl; ekkor csak a mérés jelzője, a mai idő és a projekt látszik.
 
-## Műleírás-szerkesztő (0.11.0)
+## Műleírás-szerkesztő (0.13.0)
 
 - Menü: Ablak → Paletták → **PHN Műleírás**, vagy a palettáról.
 - `RFIX/Images/MuleirasSablon.js`: fejezetek, sablonszövegek, jogszabályi listák (281/2024. 1. és 3. melléklet, MÉK szabályzat, 245/2006. 1. melléklet).
 - Projekt adatlap: a Projektinfó csoportosítva (`ADATLAP` a MuleirasSablon.js-ben), a „Mentés a Projektinfóba” visszaír. A mezőket kulcs vagy megnevezés azonosítja: az egyedi mezőket ne nevezd át az Archicadben.
+- Projektadatok a Tervlogból: `bovitmeny('projekt_adatok')`; csak a kitöltött és eltérő mezőket kínálja, üreset nem ír. A régebbi kiszolgáló „Ismeretlen művelet” válasza esetén csak a tervezők jönnek át.
+- Átvétel az Architoolsból: a szerkesztő közvetlenül, a felhasználó saját belépésével olvas (REST, `projektek`, `module_mek_program`, `module_csapadekviz`, `module_geotechnika`); nem ír, jelszót nem tárol, a jegy csak a memóriában van.
+- Szöveges rétegrend: egy szövegben („30 cm<tab>anyag”) vagy két egymás melletti hasábban (vastagság | rétegnév), külön jellel és címmel. A „Műleírás” nevű munkalap kimarad, ha máshol is van rétegrend; a fejezetben átállítható.
 - Szakági tervezők listája: gépenként a `muleiras_sablonok.json` `tervezok` tömbjében, összekötve a Tervlog `bovitmeny('szakagak')` műveletéből is; az onnan jövő lista csak a memóriában van (leírás: Tervlog tároló, `docs/phn-asszisztens-api.md` 3/b.).
 - Rétegrendek: a tervlapra tett szövegekből (`rszovegek`, értelmezés: `SzovegRetegrendek`), ennek híján a modell réteges szerkezeteiből; választható.
 - `RFIX/Images/MuleirasSzabaly.js`: automatikus döntések (rendeltetés, egységszám, eljárás, szakkérdések, parkolás, építményérték) és jogszabályi vizsgálatok (TÉKA, 281/2024., 282/2024., 245/2006., OTSZ). A parkolószámok a `PARK` táblában vannak; TÉKA-módosításkor ezt kell cserélni.

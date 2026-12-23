@@ -451,13 +451,47 @@ function SzepCim (t) {
   t = t.replace (/\s*r[ée]tegrend(je)?(?=\s|$)/gi, '').replace (/\s+/g, ' ').trim ().replace (/[A-ZÁÉÍÓÖŐÚÜŰ]{4,}|(?<=\()[A-ZÁÉÍÓÖŐÚÜŰ]{2,}|(^|\s)FAL(?=\s|$)/g, function (x) { return x.toLowerCase (); });
   return t ? t.charAt (0).toUpperCase () + t.slice (1) : '';
 }
+// Kéthasábos rétegrend: a vastagságok és a rétegnevek külön szövegben, egymás mellett; a jel és a cím is külön
+var RVONAL = /^[-–—\s]+$/;
+var RJEL = /^\s*([A-ZÁÉÍÓÖŐÚÜŰ]{1,4}[-.]?\d{1,3}(?:\/[a-z\d]+)?[a-z]?\*{0,2})\.?\s*$/;
+function Sorai (t) { return t.s.replace (/\s+$/, '').split ('\n').map (function (x) { return x.trim (); }); }
+function VastagHasab (t) {
+  var l = Sorai (t).filter (Boolean), db = 0;
+  return l.every (function (x) { var m = x.match (RSOR); if (m && !m[2] && !RVONAL.test (x)) { db++; return true; } return RVONAL.test (x); }) && db >= 2;
+}
+function KetHasab (v, n) {
+  var a = Sorai (v), b = Sorai (n), r = [];
+  for (var i = 0; i < Math.max (a.length, b.length); i++) {
+    var x = a[i] || '', y = (b[i] || '').replace (/\s+/g, ' ');
+    if (!x && !y) continue;
+    if (!x && r.length && i < a.length) r[r.length - 1].a += ' ' + y;           // a név második sora
+    else r.push ({ v: RVONAL.test (x) ? '' : x.replace (/\s+/g, ' '), a: y });
+  }
+  return r;
+}
+function Parosit (balok, jobbok, tav) {
+  var par = [], volt = [], ki = [];
+  balok.forEach (function (b) { jobbok.forEach (function (j) { var t = tav (b, j); if (t != null) par.push ([t, b, j]); }); });
+  par.sort (function (p, q) { return p[0] - q[0]; }).forEach (function (p) { if (volt.indexOf (p[1]) < 0 && volt.indexOf (p[2]) < 0) { volt.push (p[1], p[2]); ki.push ([p[1], p[2]]); } });
+  return ki;
+}
 function RetegTipus (jel, nev) { var n = nev.toLowerCase (); return /tető|fedés/.test (n) || /^T\d/.test (jel) ? 'teto' : /fal|lábazat/.test (n) || /^[FL]\d/.test (jel) ? 'fal' : 'fodem'; }
 function SzovegRetegrendek () {
   return Memo ('szretegek', function () {
     var ki = [], van = {};
     (modell.rszovegek || []).forEach (function (f) {
-      var cimek = [], tomb = [];
+      var cimek = [], tomb = [], kesz = [];
+      var hasabok = f.szovegek.filter (VastagHasab);
+      Parosit (hasabok, f.szovegek.filter (function (t) { return hasabok.indexOf (t) < 0 && Sorai (t).length >= 2 && Sorai (t).filter (function (x) { return RSOR.test (x); }).length * 2 <= Sorai (t).length; }), function (v, n) {
+        var dx = n.x - v.x, dy = Math.abs (n.y - v.y);
+        return dx > 0 && dx < 3 && dy < 0.15 && Math.abs (Sorai (v).length - Sorai (n).length) <= 2 ? dx + 5 * dy : null;
+      }).forEach (function (p) { kesz.push (p[0], p[1]); tomb.push ({ x: p[0].x, y: p[0].y, r: KetHasab (p[0], p[1]), cim: null }); });
+      Parosit (f.szovegek.filter (function (t) { return RJEL.test (t.s); }), f.szovegek.filter (function (t) { return kesz.indexOf (t) < 0 && Sorai (t).length <= 3 && /réteg|fal|födém|padló|tető|lábazat|terasz|erkély/i.test (t.s); }), function (j, n) {
+        var dx = n.x - j.x, dy = n.y - j.y;
+        return dx > 0 && dx < 2.5 && dy > -0.3 && dy < 0.8 ? dx + Math.abs (dy) : null;
+      }).forEach (function (p) { kesz.push (p[0], p[1]); cimek.push ({ x: p[0].x, y: Math.max (p[0].y, p[1].y), jel: p[0].s.match (RJEL)[1], nev: Sorai (p[1]).map (function (x) { return x.replace (/\s*r[ée]tegrend(je)?(?=[\s:]|$)/gi, '').replace (/[\s:]+$/, ''); }).filter (Boolean).join (' – ').replace (/\s+-\s+/g, ' – ') }); });
       f.szovegek.forEach (function (t) {
+        if (kesz.indexOf (t) >= 0) return;
         var sorok = t.s.split ('\n').map (function (x) { return x.replace (/\s+$/, ''); }).filter (function (x) { return x.trim (); });
         var db = sorok.filter (function (x) { return RSOR.test (x); }).length, m;
         if (db >= 2) {
@@ -480,5 +514,13 @@ function SzovegRetegrendek () {
     });
     return ki.sort (function (a, b) { return Rendez (a.jel, b.jel) || Rendez (a.nev, b.nev); });
   });
+}
+// Melyik munkalapokról vegye: a régi „Műleírás” munkalap kimarad, ha máshol is van rétegrend
+function RetegLapok () {
+  var st = St ('retegrendek'), l = [];
+  SzovegRetegrendek ().forEach (function (r) { var x = l.filter (function (y) { return y.nev === r.forras; })[0]; if (x) x.db++; else l.push ({ nev: r.forras, db: 1 }); });
+  var mas = l.some (function (x) { return !/műleírás/i.test (x.nev); });
+  l.forEach (function (x) { var k = (st.lapki || {})[x.nev]; x.ki = k != null ? k : mas && /műleírás/i.test (x.nev); });
+  return l;
 }
 function RetegForras () { var f = St ('retegrendek').forras; return f || (SzovegRetegrendek ().length ? 'szoveg' : 'modell'); }

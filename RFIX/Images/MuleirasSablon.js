@@ -230,6 +230,8 @@ var FEJEZETEK = [
   { id: 'kozmu', cim: 'Közművesítettség', hely: 'leiras', tipus: 'tabla', kot: false, be: true, jog: [],
     tabla: { valaszt: [null, ['Ellátott', 'Nem ellátott', 'Nem ellátható'], ['Ellátott', 'Új bekötés', 'Bővítés', 'Nem létesül', 'Nem ellátható', 'Szikkasztás telken belül', 'Tárolás, öntözés', 'Egyedi szennyvízkezelés', 'Napelemes rendszerrel kiegészítve']], fej: ['Közmű', 'Jelenlegi állapot', 'Tervezett állapot'], szel: [34, 33, 33], sorok: [['Vízellátás', 'Ellátott', 'Ellátott'], ['Szennyvízcsatorna', 'Ellátott', 'Ellátott'], ['Villamos energia', 'Ellátott', 'Ellátott'], ['Gázellátás', 'Nem ellátott', 'Nem létesül'], ['Távhő', 'Nem ellátható', 'Nem ellátható'], ['Csapadékvíz', 'Nem ellátott', 'Szikkasztás telken belül']] },
     alap: 'A tervezett közműcsatlakozások helye a helyszínrajzon szerepel.' },
+  { id: 'csapadek', cim: 'Csapadékvíz-kezelés', hely: 'leiras', tipus: 'csapadek', kot: false, be: false, jog: [],
+    sablonok: [['Általános', 'A burkolt felületekről és a tetőről lefolyó csapadékvizet a telken belül kell kezelni: […].']] },
   { id: 'egyeztetes', cim: 'Egyeztetés a közműszolgáltatókkal', hely: 'leiras', tipus: 'tabla', kot: false, be: false, jog: [],
     tabla: { valaszt: [null, null, ['Nem történt', 'Folyamatban', 'Nyilatkozat megérkezett', 'Nem szükséges', '–']], fej: ['Szolgáltatás', 'Szolgáltató', 'Egyeztetés'], szel: [34, 33, 33], sorok: [['Víz, szennyvíz', '[…]', 'Nem történt'], ['Villamos energia', '[…]', 'Nem történt'], ['Gáz', '[…]', 'Nem történt'], ['Távhő', '–', '–'], ['Csapadékvíz', '[…]', 'Nem történt'], ['Hulladék', 'MOHU', 'Nem történt']] } },
   { id: 'egeszseg', cim: 'Egészségvédelem, szociális helyiségek', hely: 'leiras', tipus: 'szoveg', kot: false, be: false, jog: [],
