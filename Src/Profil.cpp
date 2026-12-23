@@ -191,6 +191,7 @@ static std::vector<Modosito> Modositok (const ProfileVectorImage& kep, const GS:
 // --- Módosító beállítása az élek eltolásával --------------------------------------
 
 struct Mozgatas {
+	GS::Guid reteg;		// csak ennek a rétegnek a sarkai mozdulnak, a vele egybeeső szomszédoké nem
 	Coord	honnan;
 	double	dx;
 	double	dy;
@@ -236,13 +237,24 @@ static void Eltolas (ProfileVectorImage& kep, const std::vector<Mozgatas>& mozga
 		GS::Array<Coord> p = h.GetCoords ();
 		bool valtozott = false;
 		for (UIndex i = 1; i < p.GetSize (); ++i) {		// a 0. elem nem csúcs
+			// Két mozgó él közös sarka mindkét irányban elmozdul; azonos irányban csak egyszer.
+			const Coord eredeti = p[i];
+			std::vector<Coord> volt;
 			for (const Mozgatas& m : mozgatasok) {
-				if (Egyezik (p[i], m.honnan)) {
-					p[i].x += elojel * m.dx;
-					p[i].y += elojel * m.dy;
-					valtozott = true;
-					break;
-				}
+				if (!(m.reteg == h.GetUniqueId ()) || !Egyezik (eredeti, m.honnan))
+					continue;
+				Coord d;
+				d.x = m.dx;
+				d.y = m.dy;
+				bool marVolt = false;
+				for (const Coord& v : volt)
+					marVolt = marVolt || Egyezik (v, d);
+				if (marVolt)
+					continue;
+				volt.push_back (d);
+				p[i].x += elojel * d.x;
+				p[i].y += elojel * d.y;
+				valtozott = true;
 			}
 		}
 		if (valtozott)
@@ -279,8 +291,8 @@ static bool Beallit (ProfileVectorImage& kep, const PVI::ProfileParameterId& id,
 			double nx = vy / l;
 			double ny = -vx / l;
 			double irany = (el.GetDirectionFlag () == PVI::AssociatedEdge::DirectionFlag::Right) ? 1.0 : -1.0;
-			Mozgatas m1 = { s->c1, irany * nx * delta, irany * ny * delta };
-			Mozgatas m2 = { s->c2, irany * nx * delta, irany * ny * delta };
+			Mozgatas m1 = { el.GetHatchEdgeId ().GetHatchId (), s->c1, irany * nx * delta, irany * ny * delta };
+			Mozgatas m2 = { el.GetHatchEdgeId ().GetHatchId (), s->c2, irany * nx * delta, irany * ny * delta };
 			mozgatasok.push_back (m1);
 			mozgatasok.push_back (m2);
 		}
