@@ -2,7 +2,9 @@
 
 #include "Profil.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -109,6 +111,7 @@ struct Modosito {
 	Coord		a;
 	Coord		b;
 	bool		vanVonal = false;
+	std::vector<GS::Guid> retegek;		// azok a rétegek, amelyeknek élét a módosító mozgatja
 };
 
 static Coord Vetites (const Coord& p, const Sector& s)
@@ -173,6 +176,13 @@ static std::vector<Modosito> Modositok (const ProfileVectorImage& kep, const GS:
 			m.vanErtek = true;
 		}
 		MeretVonal (kep, kep.GetParameterDef (*beallitasok.Begin ()), m);
+		beallitasok.Enumerate ([&] (const PVI::ProfileParameterSetupId& sid) {
+			const PVI::ProfileVectorImageParameter& par = kep.GetParameterDef (sid);
+			if (par.GetType () != PVI::ProfileVectorImageParameter::ParameterType::EdgeOffset)
+				return;
+			for (const PVI::AssociatedEdge& el : par.GetEdgeOffsetParameter ().GetAssociatedEdges ())
+				m.retegek.push_back (el.GetHatchEdgeId ().GetHatchId ());
+		});
 		lista.push_back (m);
 	});
 	return lista;
@@ -424,8 +434,28 @@ static void Pont (Iro& w, const Coord& c)
 	w.EndArray ();
 }
 
+// A réteg építőanyagának felületszíne "#rrggbb" alakban; üres, ha nem olvasható.
+static std::string AnyagSzin (const API_AttributeIndex& epitoanyag)
+{
+	API_Attribute a = {};
+	a.header.typeID = API_BuildingMaterialID;
+	a.header.index = epitoanyag;
+	if (ACAPI_Attribute_Get (&a) != NoError)
+		return std::string ();
+	API_Attribute f = {};
+	f.header.typeID = API_MaterialID;
+	f.header.index = a.buildingMaterial.cutMaterial;
+	if (ACAPI_Attribute_Get (&f) != NoError)
+		return std::string ();
+	auto bajt = [] (double v) { return (int) std::lround (std::min (1.0, std::max (0.0, v)) * 255.0); };
+	char szoveg[8];
+	std::snprintf (szoveg, sizeof (szoveg), "#%02x%02x%02x", bajt (f.material.surfaceRGB.f_red), bajt (f.material.surfaceRGB.f_green), bajt (f.material.surfaceRGB.f_blue));
+	return std::string (szoveg);
+}
+
 static void KepLeirasa (Iro& w, const ProfileVectorImage& kep, const GS::HashTable<PVI::ProfileParameterId, GS::UniString>& nevek)
 {
+	std::vector<GS::Guid> sorrend;
 	w.Key ("skinek");
 	w.StartArray ();
 	kep.GetConstHatchObjects ().EnumerateValuesConst ([&] (const HatchObject& h) {
@@ -442,6 +472,14 @@ static void KepLeirasa (Iro& w, const ProfileVectorImage& kep, const GS::HashTab
 		w.StartObject ();
 		w.Key ("t");
 		w.String (tipus);
+		sorrend.push_back (h.GetUniqueId ());
+		if (h.IsBuildingMaterialHatch ()) {
+			std::string szin = AnyagSzin (h.GetBuildMatIdx ());
+			if (!szin.empty ()) {
+				w.Key ("c");
+				w.String (szin.c_str ());
+			}
+		}
 		w.Key ("k");
 		w.StartArray ();
 		UInt32 elozo = 0;
@@ -484,6 +522,13 @@ static void KepLeirasa (Iro& w, const ProfileVectorImage& kep, const GS::HashTab
 			w.Key ("b");
 			Pont (w, m.b);
 		}
+		w.Key ("s");
+		w.StartArray ();
+		for (size_t i = 0; i < sorrend.size (); ++i) {
+			if (std::find (m.retegek.begin (), m.retegek.end (), sorrend[i]) != m.retegek.end ())
+				w.Int ((int) i);
+		}
+		w.EndArray ();
 		w.EndObject ();
 	}
 	w.EndArray ();
