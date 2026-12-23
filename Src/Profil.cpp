@@ -486,7 +486,7 @@ static void KepLeirasa (Iro& w, const ProfileVectorImage& kep, const GS::HashTab
 		w.String (tipus);
 		sorrend.push_back (h.GetUniqueId ());
 		if (h.IsBuildingMaterialHatch ()) {
-			std::string szin = AnyagSzin (ACAPI_CreateAttributeIndex (h.GetBuildMatIdx ().ToInt32_Deprecated ()));
+			std::string szin = AnyagSzin (ACAPI_CreateAttributeIndex (h.GetBuildMatIdx ().ToGSAttributeIndex ()));
 			if (!szin.empty ()) {
 				w.Key ("c");
 				w.String (szin.c_str ());
