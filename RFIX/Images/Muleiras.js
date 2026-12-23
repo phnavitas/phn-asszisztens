@@ -88,6 +88,33 @@ function Atalakit (d) {
   }
   d.v = 2;
 }
+// Új projekthez: a projektre adott válaszok, méretek, képek törlése. Megmarad a stílus, a fejezetek sorrendje,
+// címe, be- és kikapcsolása, az átírt szöveg és a saját fejezet.
+var elozoDoc = null, torlesKerd = '';
+function ValaszTorles (mindent) {
+  elozoDoc = Klon (doc);
+  if (mindent) { var st = doc.stilus; doc = UjDoc (); doc.stilus = st; }
+  else {
+    var fej = {};
+    Object.keys (doc.fej).forEach (function (id) {
+      var r = doc.fej[id], f = FDef (id), n = {};
+      ['be', 'cim', 'szoveg', 'szak', 'mappa', 'forras', 'egyhasab', 'lapki'].forEach (function (k) { if (r[k] != null) n[k] = r[k]; });
+      if (r.sajat === true) n.sajat = true;
+      if (r.at != null && r.at === r.szoveg) { n.szoveg = f.alap != null ? f.alap : f.sablonok ? f.sablonok[0][1] : ''; if (f.id === 'csapadek') n.be = f.be; }      // az Architoolsból jött
+      if (f.tabla) n.sorok = Klon (f.tabla.sorok);
+      if (Array.isArray (r.mezok)) n.mezok = r.mezok.map (function (m) { return [m[0], '']; });
+      fej[id] = n;
+    });
+    doc.fej = fej; doc.adat = {}; doc.kapcs = {}; doc.pi = {}; delete doc.architools;
+    Kiegeszit (doc);
+  }
+  at.id = ''; at.adat = null; at.ki = {};
+}
+function TorlesDoboz () {
+  return '<h2>Új projekt</h2>' + (torlesKerd
+    ? '<div class="uzi figy">' + (torlesKerd === 'mind' ? 'Minden visszaáll a gyári műleírásra, az átírt szövegeid is. Csak a stílus marad.' : 'Törlődnek a válaszok, a kézzel beírt adatok és táblázatok, a rétegrendek kézi módosításai és a képek. A szövegeid, a fejezetek és a stílus maradnak.') + '</div><div class="gsor"><button class="fo" data-m="torlesigen">Törlés</button><button data-m="torlesnem">Mégse</button></div>'
+    : '<div class="gsor"><button data-m="torles" data-k="valasz">Válaszok törlése</button><button data-m="torles" data-k="mind">Teljes alaphelyzet</button>' + (elozoDoc ? '<button data-m="torlesvissza">Visszavonás</button>' : '') + '</div><div class="halv">Sablonból indított projekthez. A Projektinfó adatait nem törli, azokat a Projekt adatlapon írd át.</div>');
+}
 function FDef (id) { return Def (id) || { id: id, cim: 'Új fejezet', hely: 'leiras', tipus: 'szoveg', kot: false, jog: [], sajat: true }; }
 function St (id) { return doc.fej[id]; }
 function Cim (id) { return St (id).cim || FDef (id).cim; }
@@ -1064,7 +1091,7 @@ function DontesekSzerk () {
     '<div class="kerd"><div>Tűzvédelmi kockázati osztály<div class="halv">becslés, a tűzvédelmi tervező állapítja meg</div></div><div>' + Dontes (U ('adat', 'kockazat'), OSZT.map (function (x) { return [x, x]; }), KockazatAuto ()) + '</div></div>' +
     KAPCSOLOK.map (function (k) { return '<div class="kerd"><div>' + Esc (k[1]) + '<div class="halv">' + Esc (k[2]) + '</div></div><div>' + Dontes (U ('kapcs', k[0]), IN, KapcsAuto (k[0])) + '</div></div>'; }).join ('') +
     '<h2>Méretezési adatok</h2>' + Urlap (ADATMEZOK.filter (function (m) { return !InfoAz (m[0]) && m[0] !== 'egysegek'; }).map (function (m) { return [m[1], Be (U ('adat', m[0]), AutoAdat (m[0]).replace (/[\r\n]+/g, ' / '), doc.adat[m[0]] ? 'class="felul"' : '')]; })) +
-    '<h2>Műleírás átvitele</h2><div class="gsor"><button data-m="fajlba">Mentés fájlba…</button><button data-m="fajlbol">Betöltés fájlból…</button></div><div class="halv">A betöltés a mostani műleírás helyére kerül.</div><div id="betoltHely"></div>';
+    TorlesDoboz () + '<h2>Műleírás átvitele</h2><div class="gsor"><button data-m="fajlba">Mentés fájlba…</button><button data-m="fajlbol">Betöltés fájlból…</button></div><div class="halv">A betöltés a mostani műleírás helyére kerül.</div><div id="betoltHely"></div>';
 }
 var STILUSOK = { 'Letisztult': { betu: 'Calibri', meret: 11, szin: '#2f6f4f', sorkoz: 1.15, sorkizart: false }, 'Klasszikus': { betu: 'Times New Roman', meret: 12, szin: '#222222', sorkoz: 1.2, sorkizart: true }, 'Műszaki': { betu: 'Arial', meret: 10.5, szin: '#1f4e79', sorkoz: 1.15, sorkizart: false } };
 function StilusSzerk () {
@@ -1174,7 +1201,7 @@ function Indul () {
   });
 }
 // C++ hívja projektnyitáskor, -záráskor: a másik projekt műleírását tölti be
-window.ProjektValtozott = function () { tlKihagy = {}; at.id = ''; at.adat = null; at.ki = {}; at.uzenet = ''; akt = 'adatlap'; Indul (); };
+window.ProjektValtozott = function () { elozoDoc = null; torlesKerd = ''; tlKihagy = {}; at.id = ''; at.adat = null; at.ki = {}; at.uzenet = ''; akt = 'adatlap'; Indul (); };
 
 // --- Képek ----------------------------------------------------------------------------------
 function KepKicsinyit (src, max, png) {
@@ -1419,6 +1446,10 @@ var MUVELET = {
     l.forEach (function (x) { InfoBeir (x.az, x.uj); });
     Valtozas (true); InfoMent ();
   },
+  torles: function (g) { torlesKerd = g.dataset.k; SzerkRajz (); },
+  torlesnem: function () { torlesKerd = ''; SzerkRajz (); },
+  torlesigen: function () { ValaszTorles (torlesKerd === 'mind'); torlesKerd = ''; Valtozas (true); Allapot ('Törölve. A Visszavonás az ablak bezárásáig él.'); },
+  torlesvissza: function () { doc = elozoDoc; elozoDoc = null; Valtozas (true); Allapot ('Visszaállítva.'); },
   infoelvet: function () { doc.pi = {}; Valtozas (true); },
   infomasol: function (g) {
     var M = function (c) { return ADATLAP.filter (function (x) { return x.cim === c; })[0].mezok; }, be = M (g.dataset.g), ki = M (g.dataset.c);
