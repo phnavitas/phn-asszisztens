@@ -190,13 +190,6 @@ static std::vector<Modosito> Modositok (const ProfileVectorImage& kep, const GS:
 
 // --- Módosító beállítása az élek eltolásával --------------------------------------
 
-struct Mozgatas {
-	GS::Guid reteg;		// csak ennek a rétegnek a sarkai mozdulnak, a vele egybeeső szomszédoké nem
-	Coord	honnan;
-	double	dx;
-	double	dy;
-};
-
 struct Geometria {
 	GS::Array<Coord>		pontok;
 	GS::Array<PolyArcRec>	ivek;
@@ -231,103 +224,64 @@ static bool Egyezik (const Coord& a, const Coord& b)
 	return std::fabs (a.x - b.x) < 1e-7 && std::fabs (a.y - b.y) < 1e-7;
 }
 
-// Ha egy oldal több, egy egyenesbe eső élből áll, de a módosítóhoz csak az egyik tartozik, a folytatása is
-// vele mozdul; különben a közös sarok elmozdulna, a túlsó vége nem, és a réteg ékké torzulna.
-static std::vector<Mozgatas> RetegMozgatasai (HatchObject& h, const std::vector<Mozgatas>& mozgatasok)
+// Egy sarok mozgása, ha a módosító értéke 1 m-rel nő. A tervet a még érintetlen profilból készítjük el:
+// így akkor is a jó sarkok mozdulnak jó irányba, ha közben két él egybeesik vagy átfordul.
+struct SarokMozgas {
+	GS::Guid reteg;
+	UIndex	sarok;
+	double	dx;
+	double	dy;
+};
+
+struct ModositoTerv {
+	PVI::ProfileParameterId		id;
+	double						cel = 0.0;
+	std::vector<SarokMozgas>	mozgasok;
+	double						ux = 0.0;		// a mért távolság eredeti iránya
+	double						uy = 0.0;
+	bool						vanIrany = false;
+};
+
+static bool MertVonal (const ProfileVectorImage& kep, const PVI::ProfileParameterId& id, Modosito& m)
 {
-	std::vector<Mozgatas> l;
-	for (const Mozgatas& m : mozgatasok) {
-		if (m.reteg == h.GetUniqueId ())
-			l.push_back (m);
-	}
-	if (l.empty ())
-		return l;
-
-	const GS::Array<Coord> p = h.GetCoords ();
-	const GS::Array<UInt32> vegek = h.GetSubPolyEnds ();
-	auto felvesz = [&] (const Mozgatas& minta, const Coord& hova) {
-		for (const Mozgatas& m : l) {
-			if (Egyezik (m.honnan, hova) && std::fabs (m.dx - minta.dx) < 1e-9 && std::fabs (m.dy - minta.dy) < 1e-9)
-				return false;
-		}
-		Mozgatas uj = minta;
-		uj.honnan = hova;
-		l.push_back (uj);
-		return true;
-	};
-	for (bool valtozott = true; valtozott; ) {
-		valtozott = false;
-		for (UIndex i = 1; i + 1 < p.GetSize (); ++i) {
-			bool konturVege = false;
-			for (UInt32 v : vegek)
-				konturVege = konturVege || v == i;
-			double ex = p[i + 1].x - p[i].x;
-			double ey = p[i + 1].y - p[i].y;
-			double eh = std::sqrt (ex * ex + ey * ey);
-			if (konturVege || eh < 1e-9)
-				continue;
-			for (size_t k = 0; k < l.size (); ++k) {
-				const Mozgatas m = l[k];
-				double dh = std::sqrt (m.dx * m.dx + m.dy * m.dy);
-				if (std::fabs (ex * m.dx + ey * m.dy) > 1e-6 * eh * dh)
-					continue;
-				if (Egyezik (m.honnan, p[i]))
-					valtozott = felvesz (m, p[i + 1]) || valtozott;
-				else if (Egyezik (m.honnan, p[i + 1]))
-					valtozott = felvesz (m, p[i]) || valtozott;
-			}
-		}
-	}
-	return l;
-}
-
-static void Eltolas (ProfileVectorImage& kep, const std::vector<Mozgatas>& mozgatasok, double elojel)
-{
-	ProfileVectorImageOperations::EnumerateHatchObjectsNotConst (kep, [&] (HatchObject& h) {
-		const std::vector<Mozgatas> sajat = RetegMozgatasai (h, mozgatasok);
-		if (sajat.empty ())
-			return;
-		GS::Array<Coord> p = h.GetCoords ();
-		bool valtozott = false;
-		for (UIndex i = 1; i < p.GetSize (); ++i) {		// a 0. elem nem csúcs
-			// Két mozgó él közös sarka mindkét irányban elmozdul; azonos irányban csak egyszer.
-			const Coord eredeti = p[i];
-			std::vector<Coord> volt;
-			for (const Mozgatas& m : sajat) {
-				if (!Egyezik (eredeti, m.honnan))
-					continue;
-				Coord d;
-				d.x = m.dx;
-				d.y = m.dy;
-				bool marVolt = false;
-				for (const Coord& v : volt)
-					marVolt = marVolt || Egyezik (v, d);
-				if (marVolt)
-					continue;
-				volt.push_back (d);
-				p[i].x += elojel * d.x;
-				p[i].y += elojel * d.y;
-				valtozott = true;
-			}
-		}
-		if (valtozott)
-			h.SetPolygonGeometry (p, h.GetArcs (), h.GetSubPolyEnds ());
-	});
-}
-
-// Egy módosító értékének beállítása egy profilképen. true, ha a visszamért érték egyezik.
-static bool Beallit (ProfileVectorImage& kep, const PVI::ProfileParameterId& id, double cel)
-{
-	GS::Optional<double> most = ProfileVectorImageOperations::CalculateParameterValue (kep, id);
-	if (!most.HasValue ())
-		return false;
-	double delta = cel - *most;
-	if (std::fabs (delta) < 1e-6)
-		return true;
-
-	std::vector<Mozgatas> mozgatasok;
 	const GS::HashSet<PVI::ProfileParameterSetupId>& beallitasok = kep.GetSetupIDs (id);
-	beallitasok.Enumerate ([&] (const PVI::ProfileParameterSetupId& sid) {
+	if (beallitasok.IsEmpty ())
+		return false;
+	MeretVonal (kep, kep.GetParameterDef (*beallitasok.Begin ()), m);
+	return m.vanVonal;
+}
+
+// Előjeles érték: átfordult profilnál negatív, így a visszaállítás a jó oldalra viszi vissza.
+static GS::Optional<double> MertErtek (const ProfileVectorImage& kep, const ModositoTerv& t)
+{
+	Modosito m;
+	if (t.vanIrany && MertVonal (kep, t.id, m))
+		return (m.b.x - m.a.x) * t.ux + (m.b.y - m.a.y) * t.uy;
+	return ProfileVectorImageOperations::CalculateParameterValue (kep, t.id);
+}
+
+static ModositoTerv TervKeszites (ProfileVectorImage& kep, const PVI::ProfileParameterId& id, double cel)
+{
+	ModositoTerv t;
+	t.id = id;
+	t.cel = cel;
+
+	Modosito vonal;
+	if (MertVonal (kep, id, vonal)) {
+		double vx = vonal.b.x - vonal.a.x;
+		double vy = vonal.b.y - vonal.a.y;
+		double l = std::sqrt (vx * vx + vy * vy);
+		GS::Optional<double> v = ProfileVectorImageOperations::CalculateParameterValue (kep, id);
+		if (l > 1e-9 && v.HasValue () && std::fabs (*v - l) < 1e-6) {
+			t.ux = vx / l;
+			t.uy = vy / l;
+			t.vanIrany = true;
+		}
+	}
+
+	struct ElMozgas { GS::Guid reteg; Coord c1; Coord c2; double dx; double dy; };
+	std::vector<ElMozgas> elek;
+	kep.GetSetupIDs (id).Enumerate ([&] (const PVI::ProfileParameterSetupId& sid) {
 		const PVI::ProfileVectorImageParameter& par = kep.GetParameterDef (sid);
 		if (par.GetType () != PVI::ProfileVectorImageParameter::ParameterType::EdgeOffset)
 			return;
@@ -341,48 +295,118 @@ static bool Beallit (ProfileVectorImage& kep, const PVI::ProfileParameterId& id,
 			if (l < 1e-9)
 				continue;
 			// jobbra mutató normális; a bal oldali élek ellentétes irányba mozognak
-			double nx = vy / l;
-			double ny = -vx / l;
 			double irany = (el.GetDirectionFlag () == PVI::AssociatedEdge::DirectionFlag::Right) ? 1.0 : -1.0;
-			Mozgatas m1 = { el.GetHatchEdgeId ().GetHatchId (), s->c1, irany * nx * delta, irany * ny * delta };
-			Mozgatas m2 = { el.GetHatchEdgeId ().GetHatchId (), s->c2, irany * nx * delta, irany * ny * delta };
-			mozgatasok.push_back (m1);
-			mozgatasok.push_back (m2);
+			ElMozgas e = { el.GetHatchEdgeId ().GetHatchId (), s->c1, s->c2, irany * vy / l, -irany * vx / l };
+			elek.push_back (e);
 		}
 	});
-	if (mozgatasok.empty ())
-		return false;
 
+	ProfileVectorImageOperations::EnumerateHatchObjectsNotConst (kep, [&] (HatchObject& h) {
+		const GS::Array<Coord> p = h.GetCoords ();
+		const GS::Array<UInt32> vegek = h.GetSubPolyEnds ();
+		std::vector<SarokMozgas> l;
+		auto felvesz = [&] (UIndex sarok, double dx, double dy) {
+			for (const SarokMozgas& m : l) {
+				if (m.sarok == sarok && std::fabs (m.dx - dx) < 1e-6 && std::fabs (m.dy - dy) < 1e-6)
+					return false;
+			}
+			SarokMozgas m = { h.GetUniqueId (), sarok, dx, dy };
+			l.push_back (m);
+			return true;
+		};
+		for (const ElMozgas& e : elek) {
+			if (!(e.reteg == h.GetUniqueId ()))
+				continue;
+			for (UIndex i = 1; i < p.GetSize (); ++i) {		// a 0. elem nem csúcs
+				if (Egyezik (p[i], e.c1) || Egyezik (p[i], e.c2))
+					felvesz (i, e.dx, e.dy);
+			}
+		}
+		// Ha egy oldal több, egy egyenesbe eső élből áll, de a módosítóhoz csak az egyik tartozik, a folytatása
+		// is vele mozdul; különben a réteg ékké torzulna.
+		for (bool valtozott = !l.empty (); valtozott; ) {
+			valtozott = false;
+			for (UIndex i = 1; i + 1 < p.GetSize (); ++i) {
+				bool konturVege = false;
+				for (UInt32 v : vegek)
+					konturVege = konturVege || v == i;
+				double ex = p[i + 1].x - p[i].x;
+				double ey = p[i + 1].y - p[i].y;
+				double eh = std::sqrt (ex * ex + ey * ey);
+				if (konturVege || eh < 1e-9)
+					continue;
+				for (size_t k = 0; k < l.size (); ++k) {
+					const SarokMozgas m = l[k];
+					if ((m.sarok != i && m.sarok != i + 1) || std::fabs (ex * m.dx + ey * m.dy) > 1e-6 * eh)
+						continue;
+					for (UIndex j = 1; j < p.GetSize (); ++j) {
+						if (Egyezik (p[j], p[i]) || Egyezik (p[j], p[i + 1]))
+							valtozott = felvesz (j, m.dx, m.dy) || valtozott;
+					}
+				}
+			}
+		}
+		t.mozgasok.insert (t.mozgasok.end (), l.begin (), l.end ());
+	});
+	return t;
+}
+
+static void Eltolas (ProfileVectorImage& kep, const ModositoTerv& t, double mertek)
+{
+	ProfileVectorImageOperations::EnumerateHatchObjectsNotConst (kep, [&] (HatchObject& h) {
+		GS::Array<Coord> p = h.GetCoords ();
+		bool valtozott = false;
+		for (const SarokMozgas& m : t.mozgasok) {
+			if (!(m.reteg == h.GetUniqueId ()) || m.sarok >= p.GetSize ())
+				continue;
+			p[m.sarok].x += mertek * m.dx;		// két mozgó él közös sarka mindkét irányban elmozdul
+			p[m.sarok].y += mertek * m.dy;
+			valtozott = true;
+		}
+		if (valtozott)
+			h.SetPolygonGeometry (p, h.GetArcs (), h.GetSubPolyEnds ());
+	});
+}
+
+static bool Beallit (ProfileVectorImage& kep, const ModositoTerv& t)
+{
+	GS::Optional<double> most = MertErtek (kep, t);
+	if (!most.HasValue () || t.mozgasok.empty ())
+		return false;
+	double delta = t.cel - *most;
 	std::vector<Geometria> mentett = Mentes (kep);
 	for (double elojel : { 1.0, -1.0 }) {
-		Eltolas (kep, mozgatasok, elojel);
-		GS::Optional<double> uj = ProfileVectorImageOperations::CalculateParameterValue (kep, id);
-		if (uj.HasValue () && std::fabs (*uj - cel) < 1e-5)
+		Eltolas (kep, t, elojel * delta);
+		GS::Optional<double> uj = MertErtek (kep, t);
+		if (uj.HasValue () && std::fabs (*uj - t.cel) < 1e-5)
 			return true;
 		Visszaallitas (kep, mentett);
 	}
 	return false;
 }
 
+// A méretek egymásra hatnak (a falvastagság a mellette lévő réteg vastagságát is), ezért addig megyünk körbe,
+// amíg minden méret egyszerre a kért értéken áll.
 static bool ErtekekBeallitasa (ProfileVectorImage& kep, const Ertekek& ertekek)
 {
 	std::vector<PVI::ProfileParameterId> idk;
 	kep.GetParameterTable ().EnumerateConst ([&] (const PVI::ProfileParameterId& id, const GS::HashSet<PVI::ProfileParameterSetupId>&) {
 		idk.push_back (id);
 	});
-	// A méretek egymásra hatnak (a falvastagság a mellette lévő réteg vastagságát is), ezért addig megyünk
-	// körbe, amíg minden méret egyszerre a kért értéken áll.
+	std::vector<ModositoTerv> tervek;
+	for (const PVI::ProfileParameterId& id : idk) {
+		auto it = ertekek.find (Azonosito (id));
+		if (it != ertekek.end ())
+			tervek.push_back (TervKeszites (kep, id, it->second));
+	}
 	for (int kor = 0; kor < 8; ++kor) {
 		bool mindJo = true;
-		for (const PVI::ProfileParameterId& id : idk) {
-			auto it = ertekek.find (Azonosito (id));
-			if (it == ertekek.end ())
-				continue;
-			GS::Optional<double> most = ProfileVectorImageOperations::CalculateParameterValue (kep, id);
-			if (most.HasValue () && std::fabs (*most - it->second) < 1e-5)
+		for (const ModositoTerv& t : tervek) {
+			GS::Optional<double> most = MertErtek (kep, t);
+			if (most.HasValue () && std::fabs (*most - t.cel) < 1e-6)
 				continue;
 			mindJo = false;
-			Beallit (kep, id, it->second);
+			Beallit (kep, t);
 		}
 		if (mindJo)
 			return true;
