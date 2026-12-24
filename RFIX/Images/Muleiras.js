@@ -1163,6 +1163,7 @@ function SzerkFrissit () {
   if (e) { e.focus ({ preventScroll: true }); if (e.setSelectionRange && e.type === 'text') e.setSelectionRange (k, v); }
 }
 function Valtozas (mind) {
+  if (!tvTart) tvNyers = null;
   MemoTorol ();
   valtozott = true;
   clearTimeout (nezetIdo); nezetIdo = setTimeout (function () { ListaRajz (); NezetRajz (); if (!mind && /^(kozlekedes|ertek|zold|beepites|dontesek)$/.test (akt)) SzerkFrissit (); }, mind ? 0 : 250);
@@ -1212,7 +1213,7 @@ function Indul () {
   });
 }
 // C++ hívja projektnyitáskor, -záráskor: a másik projekt műleírását tölti be
-window.ProjektValtozott = function () { rajzAdat = null; rjAll.uzenet = ''; geo = null; tvAll.uzenet = ''; tvAll.felul = ''; elozoDoc = null; torlesKerd = ''; tlKihagy = {}; at.id = ''; at.adat = null; at.ki = {}; at.uzenet = ''; akt = 'adatlap'; fulUtolso = {}; fejUtolso = 'bevezetes'; Indul (); };
+window.ProjektValtozott = function () { tvAll.futas++; rjAll.futas++; tvAll.fut = rjAll.fut = false; tvNyers = null; rajzAdat = null; rjAll.uzenet = ''; geo = null; tvAll.uzenet = ''; tvAll.felul = ''; elozoDoc = null; torlesKerd = ''; tlKihagy = {}; at.id = ''; at.adat = null; at.ki = {}; at.uzenet = ''; akt = 'adatlap'; fulUtolso = {}; fejUtolso = 'bevezetes'; Indul (); };
 
 // Az összecsukott részek állapota újrarajzoláskor megmarad
 document.addEventListener ('toggle', function (ev) { if (ev.target.dataset && ev.target.dataset.rj) rjAll.nyit[ev.target.dataset.rj] = ev.target.open; }, true);
@@ -1464,6 +1465,7 @@ var MUVELET = {
   rjfazis: function (g) { doc.rajz = doc.rajz || {}; doc.rajz.fazis = g.dataset.k; Valtozas (true); },
   rjelfogad: function (g) { RjElfogad (g.dataset.k, true); },
   rjvissza: function (g) { RjElfogad (g.dataset.k, false); },
+  tvall: function () { tvAll.futas++; tvAll.fut = false; tvAll.uzenet = 'A vizsgálatot leállítottad.'; SzerkRajz (); },
   tvujra: function () { tvAll.uzenet = ''; ModellBetolt ().then (TvIndit); },
   tvszur: function (g) { tvAll.szur = g.dataset.k; SzerkRajz (); },
   tvnyit: function (g) { tvAll.nyit[g.dataset.k] = true; SzerkRajz (); },

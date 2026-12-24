@@ -1,6 +1,6 @@
 // PHN Asszisztens – tervellenőrzés a modellből. A szabályok a TervellLista.js-ben, az adatok a Terv.cpp-ből jönnek.
 // Eredmény: jo | hiba | tisztazando | nem_erinti. Hiányzó adatnál mindig tisztazando, sosem jo.
-var geo = null, tvAll = { fut: false, uzenet: '', szur: 'nyitott', nyit: {}, spec: false, ideje: '', felul: '' };
+var geo = null, tvNyers = null, tvTart = false, tvAll = { futas: 0, halad: '', fut: false, uzenet: '', szur: 'nyitott', nyit: {}, spec: false, ideje: '', felul: '' };
 
 // --- Mértan -----------------------------------------------------------------------------
 function Tav (a, b) { return Math.sqrt ((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1])); }
@@ -47,13 +47,29 @@ function Metszet (a, b) {
   return ki;
 }
 
+// --- Térbeli rács: egy ponthoz csak a közeli elemeket nézzük -------------------------------------
+var CELLA = 4;
+function Doboz (l, r) { var b = [Infinity, Infinity, -Infinity, -Infinity]; l.forEach (function (p) { b[0] = Math.min (b[0], p[0] - r); b[1] = Math.min (b[1], p[1] - r); b[2] = Math.max (b[2], p[0] + r); b[3] = Math.max (b[3], p[1] + r); }); return b; }
+function Racs (kulcs) {
+  geo.racs = geo.racs || {}; if (geo.racs[kulcs]) return geo.racs[kulcs];
+  var o = {}, r = kulcs === 'falak' || kulcs === 'korlatok' || kulcs === 'oszlopok' ? 0.6 : 0.01;
+  geo[kulcs].forEach (function (e) {
+    var l = e.iv || e.p || e.v || []; if (!Array.isArray (l) || !l.length) return;
+    var b = e.bb = Doboz (l, r + (e.iv ? e.v || 0 : 0));
+    for (var x = Math.floor (b[0] / CELLA); x <= Math.floor (b[2] / CELLA); x++) for (var y = Math.floor (b[1] / CELLA); y <= Math.floor (b[3] / CELLA); y++) (o[x + '|' + y] = o[x + '|' + y] || []).push (e);
+  });
+  return geo.racs[kulcs] = o;
+}
+function Kozel (kulcs, p) { return (Racs (kulcs)[Math.floor (p[0] / CELLA) + '|' + Math.floor (p[1] / CELLA)] || []).filter (function (e) { return p[0] >= e.bb[0] && p[0] <= e.bb[2] && p[1] >= e.bb[1] && p[1] <= e.bb[3]; }); }
+
 // --- Segédek --------------------------------------------------------------------------------
 function SzNev (i) { var s = (modell.szintek || []).filter (function (x) { return x.i === i; })[0]; return s && s.nev ? s.nev : i + '. szint'; }
 function Cmm (v) { return F (v) + ' m'; }
 function ZonaRend () {          // GUID → [csoport, zóna]
   return Memo ('tvzona', function () { var o = {}; ZonaCsoportok ().forEach (function (c) { c.zonak.forEach (function (z) { if (z.g) o[z.g] = { cs: c, z: z }; }); }); return o; });
 }
-function ZonaItt (p, z) { return geo.zonak.filter (function (x) { return Math.abs (x.z - z) < 0.6 && Benn (p, x); })[0]; }
+function ZonaItt (p, z) { return Kozel ('zonak', p).filter (function (x) { return Math.abs (x.z - z) < 0.6 && Benn (p, x); })[0]; }
+function ParkGeo (z) { return !!(z.p && z.p.length > 2) && /parkoló|gépkocsi.?beálló|várakozóhely/.test (Kn (z)) && !/kerékpár|motor|közleked/.test (Kn (z)) && SokTer (z.p) < 40; }
 function ZNev (z) { return [z.szam || z.id, z.nev].filter (Boolean).join (' ') || 'zóna'; }
 var TvNev = {
   parkolo: /parkol|parking|várakozóhely|gépkocsi.?beáll/i, akadaly: /akadály|mozgás|rokkant|disabled/i, kemeny: /kémény|schiedel|égéstermék|chimney/i,
@@ -64,19 +80,27 @@ var TvNev = {
 // A pont alatti legközelebbi járható sík vagy terep: { z, honnan }
 function AlattaZ (p, z, kihagy) {
   var jo = null;
-  geo.fodemek.forEach (function (f) { if (f !== kihagy && f.z1 <= z + 0.05 && (!jo || f.z1 > jo.z) && Benn (p, f)) jo = { z: f.z1, honnan: 'födém' }; });
+  Kozel ('fodemek', p).forEach (function (f) { if (f !== kihagy && f.z1 <= z + 0.05 && (!jo || f.z1 > jo.z) && Benn (p, f)) jo = { z: f.z1, honnan: 'födém' }; });
   geo.lepcsok.forEach (function (l) { var k = LepcsoKontur (l); if (k.length > 2 && BelulVan (p, k)) { var lz = LepcsoZ (l, p); if (lz <= z + 0.25 && (!jo || lz > jo.z)) jo = { z: lz, honnan: 'lépcső' }; } });
   var t = TerepZ (p); if (t != null && t <= z + 0.05 && (!jo || t > jo.z)) jo = { z: t, honnan: 'terep' };
   if (!jo && !geo.terep.length && z > 0) jo = { z: 0, honnan: 'nulla' };
   return jo;
 }
+// A terep magassága a legközelebbi terepi pontokból, távolsággal súlyozva
 function TerepZ (p) {
-  var s = 0, o = 0, kozel = null;
-  geo.terep.forEach (function (t) {
-    if (!Benn (p, t)) return;
-    t.pt.forEach (function (q) { var d = Math.max (0.05, Tav (p, q)), w = 1 / (d * d); s += w; o += w * q[2]; kozel = 1; });
+  var s = 0, o = 0;
+  Kozel ('terep', p).forEach (function (t) {
+    if (!Benn (p, t) || !t.pt.length) return;
+    if (!t.pr) { t.pr = {}; t.pt.forEach (function (q) { var k = Math.floor (q[0] / 5) + '|' + Math.floor (q[1] / 5); (t.pr[k] = t.pr[k] || []).push (q); }); }
+    var l = [], cx = Math.floor (p[0] / 5), cy = Math.floor (p[1] / 5), meg = 1;
+    if (t.pt.length < 60) l = t.pt;
+    else for (var r = 0; r < 60 && meg >= 0; r++) {
+      for (var x = -r; x <= r; x++) for (var y = -r; y <= r; y++) if (Math.max (Math.abs (x), Math.abs (y)) === r) l = l.concat (t.pr[(cx + x) + '|' + (cy + y)] || []);
+      if (l.length > 5) meg--;
+    }
+    l.forEach (function (q) { var d = Math.max (0.05, Tav (p, q)), w = 1 / (d * d); s += w; o += w * q[2]; });
   });
-  return kozel ? o / s : null;
+  return s ? o / s : null;
 }
 function LepcsoKontur (l) { return l.kont || (l.kont = (l.bal || []).concat ((l.jobb || []).slice ().reverse ())); }
 function VonalHossz (v) { var h = 0; for (var i = 1; i < v.length; i++) h += Tav (v[i - 1], v[i]); return h; }
@@ -97,7 +121,7 @@ function Vedelem (p, z, ir) {
   var jo = null;
   function Parh (a, b) { var h = Tav (a, b); return !ir || h < 1e-6 || Math.abs ((b[0] - a[0]) * ir[0] + (b[1] - a[1]) * ir[1]) / h > 0.7; }
   function V (mag, tipus, g, szeles) { if (mag > 0.2 && (!jo || mag > jo.mag)) jo = { mag: mag, tipus: tipus, g: g, szeles: szeles }; }
-  geo.korlatok.forEach (function (k) {
+  Kozel ('korlatok', p).forEach (function (k) {
     var v = k.v || [];
     for (var i = 1; i < v.length; i++) {
       if (SzakaszTav (p, v[i - 1], v[i]) > (Parh (v[i - 1], v[i]) ? 0.31 : 0.08)) continue;
@@ -107,7 +131,7 @@ function Vedelem (p, z, ir) {
     }
   });
   // az egymás fölötti falak egy védelemnek számítanak, a födémvastagságnyi hézag nem szakítja meg
-  var kozel = geo.falak.filter (function (f) {
+  var kozel = Kozel ('falak', p).filter (function (f) {
     if (!f.p || f.z1 < z - 0.5) return false;
     var d = f.iv ? Math.max (0, VonalTav (p, f.iv) - f.v) : SokszogTav (p, f.p), ho = null;
     f.p.forEach (function (a, i) { var b = f.p[(i + 1) % f.p.length]; if (!ho || Tav (a, b) > Tav (ho[0], ho[1])) ho = [a, b]; });
@@ -119,7 +143,7 @@ function Vedelem (p, z, ir) {
     if (fent >= z + 0.2) V (fent - z, 'fal', f.g, f.v);
   });
   geo.targyak.forEach (function (t) { if (TvNev.korlat.test (t.nev) && t.p && t.p.length > 1 && t.z0 < z + 0.6 && t.z1 > z && SokszogTav (p, t.p) <= 0.31) V (t.z1 - z, 'korláttárgy', t.g); });
-  geo.oszlopok.forEach (function (o) { if (o.p && o.p.length > 2 && o.z0 < z + 0.1 && SokszogTav (p, o.p) <= 0.05) V (o.z1 - z, 'oszlop', o.g); });
+  Kozel ('oszlopok', p).forEach (function (o) { if (o.p && o.p.length > 2 && o.z0 < z + 0.1 && SokszogTav (p, o.p) <= 0.05) V (o.z1 - z, 'oszlop', o.g); });
   return jo;
 }
 
@@ -156,7 +180,7 @@ function TvFuttat () {
       // összefüggő szakaszok
       var sz = [], akt = null;
       pontok.forEach (function (q) {
-        var tipus = '', v = null, al = AlattaZ (q.ki, f.z1, f), szomszed = geo.fodemek.some (function (g) { return g !== f && Math.abs (g.z1 - f.z1) < 0.8 && Benn (q.ki, g); }), felette = geo.fodemek.some (function (g) { return g !== f && g.z0 < f.z1 + 0.5 && g.z1 > f.z1 + 0.05 && Benn (q.be, g); });
+        var tipus = '', v = null, al = AlattaZ (q.ki, f.z1, f), szomszed = Kozel ('fodemek', q.ki).some (function (g) { return g !== f && Math.abs (g.z1 - f.z1) < 0.8 && Benn (q.ki, g); }), felette = Kozel ('fodemek', q.be).some (function (g) { return g !== f && g.z0 < f.z1 + 0.5 && g.z1 > f.z1 + 0.05 && Benn (q.be, g); });
         var mely = al ? f.z1 - al.z : null;
         if (!szomszed && !felette && (mely == null || mely > 0.805)) {
           v = Vedelem (q.p, f.z1, q.ir);
@@ -234,13 +258,14 @@ function TvFuttat () {
     pih.forEach (function (x) { if (x < 0.995) L ('I13', 'hiba', Cmm (x) + ' hosszú pihenő', 'legalább 1,00 m', 'Hosszabbítsd meg ' + F ((1 - x) * 100, 0) + ' cm-rel.'); else if (x < l.kar - 0.005) L ('I13', 'tisztazando', Cmm (x) + ' pihenő a járóvonalon, a kar ' + Cmm (l.kar), 'forduló pihenőnél legalább a kar szélessége', 'Nézd meg a pihenő kisebbik méretét.'); });
     // szabad magasság a járóvonalon
     var mag = Infinity, ki2 = belul ? 2 : 2.2, fg = null, s0 = 0;
-    for (var i2 = 1; i2 < v.length; i2++) { var h2 = Tav (v[i2 - 1], v[i2]), n2 = Math.max (1, Math.ceil (h2 / 0.2)); for (var j2 = 0; j2 <= n2; j2++) { var p = [v[i2 - 1][0] + (v[i2][0] - v[i2 - 1][0]) * j2 / n2, v[i2 - 1][1] + (v[i2][1] - v[i2 - 1][1]) * j2 / n2], zz = LepcsoZ (l, p); s0++; geo.fodemek.forEach (function (f) { if (f.z0 > zz + 1 && f.z0 - zz < mag && Benn (p, f)) { mag = f.z0 - zz; fg = f; } }); } }
+    for (var i2 = 1; i2 < v.length; i2++) { var h2 = Tav (v[i2 - 1], v[i2]), n2 = Math.max (1, Math.ceil (h2 / 0.2)); for (var j2 = 0; j2 <= n2; j2++) { var p = [v[i2 - 1][0] + (v[i2][0] - v[i2 - 1][0]) * j2 / n2, v[i2 - 1][1] + (v[i2][1] - v[i2 - 1][1]) * j2 / n2], zz = LepcsoZ (l, p); s0++; Kozel ('fodemek', p).forEach (function (f) { if (f.z0 > zz + 1 && f.z0 - zz < mag && Benn (p, f)) { mag = f.z0 - zz; fg = f; } }); } }
     if (mag < ki2 - 0.005) T ('I05', 'hiba', { hely: hely, szint: l.sz, elemek: [l.g, fg.g], mert: Cmm (mag), kell: Cmm (ki2) + (belul ? ' (lakáson belül)' : ''), javaslat: 'Nagyobbítsd meg a födémáttörést: a lépcső fölött ' + F ((ki2 - mag) * 100, 0) + ' cm hiányzik.' });
   });
   ['I03', 'I04', 'I05', 'I07', 'I08', 'I13'].forEach (function (k) { if (geo.lepcsok.length) Ossz (k, geo.lepcsok.length, 'lépcső'); else T (k, SzintAdat ().db > 1 ? 'tisztazando' : 'nem_erinti', SzintAdat ().db > 1 ? { mert: 'több szint van, de nincs Lépcső elem a modellben' } : {}); });
 
   // Ajtók, ablakok
-  function Zk (n) { return (n.zk || []).map (function (g) { return geo.zonak.filter (function (z) { return z.g === g; })[0]; }).filter (Boolean); }
+  var zg = {}; geo.zonak.forEach (function (z) { zg[z.g] = z; });
+  function Zk (n) { return (n.zk || []).map (function (g) { return zg[g]; }).filter (Boolean); }
   function NyHely (n) { var z = Zk (n); return SzNev (n.sz) + ', ' + (n.id || n.nev) + (z.length ? ' (' + z.map (ZNev).join (' / ') + ')' : ''); }
   geo.ajtok.forEach (function (a) {
     if (a.sze < 0.5995 || a.mag < 1.9995) T ('H20', 'hiba', { hely: NyHely (a), szint: a.sz, elemek: [a.g], mert: F (a.sze) + ' × ' + F (a.mag) + ' m névleges méret', kell: 'legalább 0,60 × 2,00 m szabad nyílás', javaslat: 'Válaszd a következő szabványos méretet.' });
@@ -253,7 +278,7 @@ function TvFuttat () {
     if (!a.k || a.z == null) return;
     var z = Zk (a), ajto = geo.ajtok.indexOf (a) >= 0; if (z.length > 1) return;           // két helyiség közti nyílás
     var n = [-a.ir[1], a.ir[0]], d = a.fv + 0.35, o1 = [a.k[0] + n[0] * d, a.k[1] + n[1] * d], o2 = [a.k[0] - n[0] * d, a.k[1] - n[1] * d];
-    var b1 = geo.zonak.filter (function (x) { return x.z < a.z + 0.3 && x.z + x.mag > a.z + 0.3 && Benn (o1, x); })[0], b2 = geo.zonak.filter (function (x) { return x.z < a.z + 0.3 && x.z + x.mag > a.z + 0.3 && Benn (o2, x); })[0];
+    var b1 = Kozel ('zonak', o1).filter (function (x) { return x.z < a.z + 0.3 && x.z + x.mag > a.z + 0.3 && Benn (o1, x); })[0], b2 = Kozel ('zonak', o2).filter (function (x) { return x.z < a.z + 0.3 && x.z + x.mag > a.z + 0.3 && Benn (o2, x); })[0];
     if (!!b1 === !!b2) return;
     var bz = b1 || b2, kint = b1 ? o2 : o1, par = a.z - bz.z; if (par >= 0.945) { ablDb++; return; }
     var al = AlattaZ (kint, bz.z + 0.05, null), mely = al ? bz.z - al.z : null; ablDb++;
@@ -270,7 +295,8 @@ function TvFuttat () {
   var kulsoA = {}; geo.ajtok.forEach (function (a) { if ((a.zk || []).length === 1) (kulsoA[a.zk[0]] = kulsoA[a.zk[0]] || []).push (a); });
   var hdb = 0, NemHelyiseg = /terasz|erkély|loggia|kert|tornác|közleked|folyosó|előtér|előszoba|lépcső|gardrób|tárol|kamra|akna|gépész|padlás|szélfogó|háztartás|mosó/;
   geo.zonak.forEach (function (z) {
-    var n = String (z.nev || '').toLowerCase (), zr = ZonaRend ()[z.g], t = SokTer (z.p || []) - (z.ly || []).reduce (function (s, l) { return s + SokTer (l); }, 0), tip = zr ? zr.cs.tipus : '';
+    if (ParkGeo (z)) return;
+    var n = Kn (z), zr = ZonaRend ()[z.g], t = SokTer (z.p || []) - (z.ly || []).reduce (function (s, l) { return s + SokTer (l); }, 0), tip = zr ? zr.cs.tipus : '';
     if (!zr || !z.p || t < 0.3) return;
     var m = Befoglalo (z.p), hely = SzNev (z.sz) + ', ' + ZNev (z), wc = /^wc|\bwc\b|illemhely|toalett|mosdó/.test (n) && !/fürdő|előtér/.test (n), hu = Huzamos (n) && !NemHelyiseg.test (n) && tip !== 'garazs' && tip !== 'kozos';
     function Z (kod, er, mert, kell, jav, el) { T (kod, er, { hely: hely, szint: z.sz, elemek: [z.g].concat (el || []), mert: mert, kell: kell, javaslat: jav }); }
@@ -296,7 +322,9 @@ function TvFuttat () {
   else ['K01', 'K03', 'K09', 'K10', 'K22'].forEach (function (k) { T (k, 'tisztazando', { mert: 'nincs zóna a modellben' }); });
 
   // Parkolóhelyek mérete, akadály
-  var ph = geo.targyak.filter (function (t) { return TvNev.parkolo.test (t.nev); }), kis = [];
+  // a férőhely tárgy vagy saját zóna
+  var ph = geo.targyak.filter (function (t) { return TvNev.parkolo.test (t.nev); }), kis = [], pz = geo.zonak.filter (ParkGeo);
+  if (!ph.length || pz.length > ph.length) ph = pz.map (function (z) { var m = Befoglalo (z.p); return { g: z.g, sz: z.sz, id: ZNev (z), nev: z.nev, a: m[0], b: m[1], z: z.z, p: z.p, zona: true }; });
   ph.forEach (function (t, i) {
     var r = [t.a, t.b].sort (function (x, y) { return x - y; }), hely = SzNev (t.sz) + ', ' + (t.id || (i + 1) + '. hely'), x = { hely: hely, szint: t.sz, elemek: [t.g], mert: F (r[0]) + ' × ' + F (r[1]) + ' m' };
     function P (kod, er, kell, jav) { T (kod, er, { hely: x.hely, szint: x.szint, elemek: x.elemek, mert: x.mert, kell: kell, javaslat: jav }); }
@@ -315,7 +343,7 @@ function TvFuttat () {
     if (kis.length > 0.2 * ph.length + 1e-9) T ('F07', 'hiba', { hely: 'összes parkolóhely', szint: kis[0].sz, elemek: kis.map (function (t) { return t.g; }), mert: kis.length + ' / ' + ph.length + ' kisméretű', kell: 'legfeljebb 20%, azaz ' + Math.floor (ph.length * 0.2), javaslat: 'Legalább ' + (kis.length - Math.floor (ph.length * 0.2)) + ' helyet hosszabbíts 4,80 m-re.' });
     Ossz ('F05', ph.length, 'parkolóhely'); Ossz ('F19', ph.length, 'parkolóhely'); if (!volt.F07) T ('F07', kis.length ? 'jo' : 'nem_erinti'); if (!volt.F06) T ('F06', ph.some (function (t) { return TvNev.akadaly.test (t.nev + t.id); }) ? 'jo' : 'nem_erinti');
     T ('F18', 'tisztazando', { mert: 'a program még nem méri', kell: 'a beállási szög szerinti sávszélesség a 2. melléklet 11–13. ábrája szerint' });
-  } else ['F05', 'F19', 'F18'].forEach (function (k) { T (k, 'tisztazando', { mert: 'nincs parkolóhely-tárgy a modellben' }); });
+  } else ['F05', 'F19', 'F18'].forEach (function (k) { T (k, 'tisztazando', { mert: 'nincs parkolóhely-tárgy vagy „parkoló” nevű zóna a modellben' }); });
 
   // Kémény
   var tuz = geo.targyak.filter (function (t) { return TvNev.tuzelo.test (t.nev) && !/hőszivatty|villany|elektromos/i.test (t.nev); }), kem = geo.targyak.concat (geo.oszlopok).filter (function (t) { return TvNev.kemeny.test ((t.nev || '') + ' ' + (t.id || '')) && t.p && t.p.length > 2; }), osz = [];
@@ -354,7 +382,7 @@ function TvFuttat () {
 function TvEredmeny () {
   if (!geo) return [];
   return Memo ('tveredmeny', function () {
-    var l = TvFuttat (), fb = doc.tervell || {}, van = {};
+    var l = (tvNyers = tvNyers || TvFuttat ()).map (function (t) { return Object.assign ({}, t); }), fb = doc.tervell || {}, van = {};
     l.forEach (function (t) { van[t.kod] = 1; });
     TERVELL.forEach (function (s) { if (s.mod === 'Emberi' && !van[s.kod] && (s.rang < 3 || tvAll.spec)) l.push ({ kod: s.kod, szabaly: s, eredmeny: 'tisztazando', kerdes: true, elemek: [], kulcs: s.kod + '||' }); });
     l.forEach (function (t) { var f = fb[t.kulcs]; if (f && t.eredmeny !== 'jo') { if ((f.mert || '') === (t.mert || '')) { t.eredeti = t.eredmeny; t.eredmeny = f.e; t.indok = f.i; t.kezi = true; } else t.lejart = f.i; } });
@@ -366,12 +394,37 @@ function TvJson () {
   return { projekt_kod: kod, ideje: tvAll.ideje, lista_verzio: TERVELL_VERZIO, osszes: l.length,
     talalatok: l.filter (function (t) { return !t.kerdes || t.kezi; }).map (function (t) { return { kod: t.kod, eredmeny: t.eredmeny, elem: t.elemek[0] || null, elemek: t.elemek, hely: t.hely || null, mert: t.mert || null, kell: t.kell || t.szabaly.elo, ref: t.szabaly.jog + ' ' + t.szabaly.ref, javaslat: t.javaslat || null, elteres: !!t.elteres, kezi: t.kezi ? t.indok : null }; }) };
 }
+function Szunet () { return new Promise (function (ok) { setTimeout (ok, 15); }); }
+var TV_LISTAK = [['zonak', 'zónák'], ['falak', 'falak'], ['oszlopok', 'oszlopok'], ['fodemek', 'födémek'], ['tetok', 'tetők'], ['hejak', 'héjak'], ['lepcsok', 'lépcsők'], ['korlatok', 'korlátok'], ['ajtok', 'ajtók'], ['ablakok', 'ablakok'], ['tetoablakok', 'tetőablakok'], ['targyak', 'tárgyak'], ['terep', 'terep'], ['fuggofalak', 'függönyfalak']];
+function TvHalad (s) { tvAll.halad = s; if ($ ('tvHalad')) $ ('tvHalad').textContent = s; }
+// Rövid adagokban olvas, közben az Archicad használható marad és a futás leállítható
 function TvIndit () {
-  if (!window.MLE.Geometria) return Promise.resolve ();
-  tvAll.fut = true; tvAll.uzenet = ''; if (akt === 'tervell') SzerkRajz ();
-  return window.MLE.Geometria ().then (function (j) {
-    geo = JSON.parse (j); tvAll.fut = false; tvAll.ideje = new Date ().toISOString (); MemoTorol ();
-  }).catch (function () { tvAll.fut = false; tvAll.uzenet = 'A modell mértani adatai nem olvashatók.'; }).then (function () { if (akt === 'tervell') SzerkRajz (); FulRajz (); });
+  if (!window.MLE.GeometriaResz) return Promise.resolve ();
+  var futas = ++tvAll.futas, uj = {}, i = 0;
+  tvAll.fut = true; tvAll.uzenet = ''; tvAll.halad = ''; if (akt === 'tervell') SzerkRajz ();
+  function Adag (kulcs, cim, tol, par) {
+    if (futas !== tvAll.futas) return Promise.resolve ();
+    return window.MLE.GeometriaResz (kulcs + '|' + tol + (par ? '|' + par : '')).then (function (j) {
+      j = JSON.parse (j); uj[kulcs] = (uj[kulcs] || []).concat (j.elemek);
+      if (j.kov < 0) return;
+      TvHalad (cim + ' ' + j.kov + ' / ' + j.ossz);
+      return Szunet ().then (function () { return Adag (kulcs, cim, j.kov); });
+    });
+  }
+  function Kov () {
+    if (futas !== tvAll.futas || i >= TV_LISTAK.length) return Promise.resolve ();
+    var x = TV_LISTAK[i++]; TvHalad (x[1]);
+    return Szunet ().then (function () { return Adag (x[0], x[1], 0); }).then (Kov);
+  }
+  return Kov ().then (function () {
+    if (futas !== tvAll.futas) return;
+    // 3D-méret csak azoknál a tárgyaknál kell, amelyeket a vizsgálat felismer
+    var kell = uj.targyak.filter (function (t) { var n = t.nev + ' ' + t.id; return TvNev.parkolo.test (n) || TvNev.kemeny.test (n) || TvNev.tuzelo.test (n) || TvNev.korlat.test (n); });
+    return (kell.length ? Adag ('testek', 'felismert tárgyak', 0, kell.map (function (t) { return t.g; }).join (',')) : Promise.resolve ()).then (function () {
+      var o = {}; (uj.testek || []).forEach (function (t) { o[t.g] = t; }); kell.forEach (function (t) { var x = o[t.g]; if (x) { t.p = x.p; t.z0 = x.z0; t.z1 = x.z1; } });
+      TvHalad ('számolás'); return Szunet ();
+    }).then (Szunet).then (function () { if (futas !== tvAll.futas) return; geo = uj; tvNyers = null; tvAll.ideje = new Date ().toISOString (); MemoTorol (); TvEredmeny (); });
+  }).catch (function () { if (futas !== tvAll.futas) return; geo = null; tvAll.uzenet = 'A modell mértani adatai nem olvashatók.'; }).then (function () { if (futas !== tvAll.futas) return; tvAll.fut = false; if (akt === 'tervell') SzerkRajz (); FulRajz (); });
 }
 
 // --- Felület -------------------------------------------------------------------------------------
@@ -398,7 +451,7 @@ function TvCsoport (l, elo) {
 function TvSzerk () { return '<div class="tvlap">' + TvTartalom () + '</div>'; }
 function TvTartalom () {
   var h = '<div class="lapfej"><h1>Tervek a modellből</h1><div class="jog">A modellből számol, a modellt nem módosítja. Segédlet, a tervező felelősségét nem váltja ki.</div></div>' + (tvAll.uzenet ? '<div class="uzi figy">' + Esc (tvAll.uzenet) + '</div>' : '');
-  if (tvAll.fut || !geo) return h + '<p class="halv">' + (tvAll.uzenet ? '' : 'A modell vizsgálata…') + '</p><div class="gsor"><button data-m="tvujra">Újrafuttatás</button></div>';
+  if (tvAll.fut || !geo) return h + (tvAll.fut ? '<p>A modell olvasása: <span id="tvHalad">' + Esc (tvAll.halad) + '</span></p><p class="halv">Közben dolgozhatsz az Archicadben.</p><div class="gsor"><button data-m="tvall">Leállítás</button></div>' : '<div class="gsor"><button data-m="tvujra">Újrafuttatás</button></div>');
   var l = TvEredmeny (), N = function (e, k) { return l.filter (function (t) { return t.eredmeny === e && !!t.kerdes === !!k; }); }, hiba = N ('hiba'), tiszt = N ('tisztazando'), jo = N ('jo').concat (N ('jo', true)), nem = N ('nem_erinti').concat (N ('nem_erinti', true)), ker = N ('tisztazando', true);
   var ful = [['nyitott', 'Hiba és tisztázandó', hiba.length + tiszt.length], ['kerdes', 'Kérdés a tervezőnek', ker.length], ['jo', 'Rendben', jo.length], ['nem', 'Nem érinti', nem.length]];
   h += '<div class="gsor"><button data-m="tvujra">Újrafuttatás</button><button data-m="tvment">Eredmény mentése (JSON)…</button><span class="halv">' + new Date (tvAll.ideje).toLocaleTimeString ('hu-HU', { hour: '2-digit', minute: '2-digit' }) + '-kor futott</span></div><div class="gsor">' + ful.map (function (f) { return '<button data-m="tvszur" data-k="' + f[0] + '"' + (tvAll.szur === f[0] ? ' class="fo"' : '') + '>' + f[1] + ' (' + f[2] + ')</button>'; }).join ('') + '</div>';
@@ -407,9 +460,9 @@ function TvTartalom () {
   else h += TvCsoport (tvAll.szur === 'jo' ? jo : nem, 'x');
   if (tvAll.szur === 'nyitott') {
     var van = {}; l.forEach (function (t) { van[t.kod] = 1; }); var meg = TERVELL.filter (function (s) { return !van[s.kod] && s.mod !== 'Emberi' && s.rang < 3; }), tg = geo.targyak, D2 = function (re) { return tg.filter (function (t) { return re.test (t.nev); }).length; };
-    h += '<h2>Mire figyelj</h2><div class="halv">Felismert tárgyak név alapján: ' + D2 (TvNev.parkolo) + ' parkolóhely, ' + D2 (TvNev.tuzelo) + ' tüzelőberendezés, ' + (D2 (TvNev.kemeny) + geo.oszlopok.filter (function (o) { return TvNev.kemeny.test (o.id); }).length) + ' kémény, ' + geo.korlatok.length + ' korlát, ' + geo.lepcsok.length + ' lépcső.' + (geo.terep.length ? '' : ' Nincs terep a modellben, a mélységet ±0,00-tól mérem.') + ' Csak a látható fóliák elemeit nézi.</div>' +
+    h += '<h2>Mire figyelj</h2><div class="halv">Felismert tárgyak név alapján: ' + (D2 (TvNev.parkolo) || geo.zonak.filter (ParkGeo).length) + ' parkolóhely, ' + D2 (TvNev.tuzelo) + ' tüzelőberendezés, ' + (D2 (TvNev.kemeny) + geo.oszlopok.filter (function (o) { return TvNev.kemeny.test (o.id); }).length) + ' kémény, ' + geo.korlatok.length + ' korlát, ' + geo.lepcsok.length + ' lépcső.' + (geo.terep.length ? '' : ' Nincs terep a modellben, a mélységet ±0,00-tól mérem.') + ' Csak a látható fóliák elemeit nézi.</div>' +
       '<details><summary>' + meg.length + ' tételt a program még nem vizsgál</summary><div class="halv">' + meg.map (function (s) { return Esc (s.kod + ' ' + s.mit); }).join (', ') + '</div></details>';
   }
   return h;
 }
-function TvDont (kulcs, e, indok) { doc.tervell = doc.tervell || {}; if (e) { var t = TvEredmeny ().filter (function (x) { return x.kulcs === kulcs; })[0]; doc.tervell[kulcs] = { e: e, i: indok, mert: (t && t.mert) || '' }; } else delete doc.tervell[kulcs]; tvAll.felul = ''; Valtozas (true); }
+function TvDont (kulcs, e, indok) { tvTart = true; doc.tervell = doc.tervell || {}; if (e) { var t = TvEredmeny ().filter (function (x) { return x.kulcs === kulcs; })[0]; doc.tervell[kulcs] = { e: e, i: indok, mert: (t && t.mert) || '' }; } else delete doc.tervell[kulcs]; tvAll.felul = ''; Valtozas (true); tvTart = false; }

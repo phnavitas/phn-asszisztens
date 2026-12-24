@@ -53,7 +53,10 @@ var HN = {
 };
 function LakoSzoba (n) { return /szoba|háló|nappali|lakótér|dolgozó/.test (n) && !/fürdő|előszoba|gardrób|zuhany|mosó/.test (n); }
 function Huzamos (n) { return !HN.furdo.test (n) && !HN.garazs.test (n) && !HN.kiszolg.test (n); }
-function Kn (z) { return String (z.nev || '').toLowerCase (); }
+// A helyiségnév kisbetűvel, a szokásos rövidítések feloldva („KÖZL.”, „TÁR.”, „HÁZT. H.”, „KONYHA-ÉTK.”)
+var ROVID = [[/(^|[\s\-\/+])közl?ek?\.?(?=$|[\s\-\/+.])|(^|[\s\-\/+])közl\.?(?=$|[\s\-\/+.])/g, '$1$2közlekedő'], [/(^|[\s\-\/+])tár\.(?=$|[\s\-\/+])/g, '$1tároló'], [/(^|[\s\-\/+])házt\.?(\s*h(ely)?\.?)?(?=$|[\s\-\/+])/g, '$1háztartási helyiség'], [/(^|[\s\-\/+])étk\.*(?=$|[\s\-\/+])/g, '$1étkező'], [/(^|[\s\-\/+])ko\.?(?=[\s\-\/+])/g, '$1konyha'], [/(^|[\s\-\/+])gard\.?(?=$|[\s\-\/+])/g, '$1gardrób'], [/(^|[\s\-\/+])gép\.?(\s*h\.?)?(?=$|[\s\-\/+])/g, '$1gépészet'], [/(^|[\s\-\/+])l(épcső)?h\.?(?=$|[\s\-\/+])/g, '$1lépcsőház'], [/(^|[\s\-\/+])elő?t\.(?=$|[\s\-\/+])/g, '$1előtér'], [/(^|[\s\-\/+])öl?t\.(?=$|[\s\-\/+])/g, '$1öltöző'], [/(^|[\s\-\/+])fürd\.?(?=$|[\s\-\/+])/g, '$1fürdő'], [/(^|[\s\-\/+])napp\.?(?=$|[\s\-\/+])/g, '$1nappali']];
+var knTar = {};
+function Kn (z) { var n = String (z.nev || ''); if (!(n in knTar)) knTar[n] = ROVID.reduce (function (s, x) { return s.replace (x[0], x[1]); }, n.toLowerCase ()).trim (); return knTar[n]; }
 
 // Egy zónacsoport rendeltetése: [típus, honnan]
 function RendFelismer (id, l) {
@@ -289,11 +292,14 @@ function ParkOssz () {
     if (st.kezi) { o = st.kezi.reduce (function (s, x) { return s + (Szam (x[2]) || 0); }, 0); jo = st.kezi.length > 0; }
     var auto = TervParkAuto (), t = Szam (st.tervezett); if (!isFinite (t)) t = auto.v == null ? NaN : auto.v;
     var fe = Szam (st.felszin);
-    return { sorok: l, jo: jo, kell: o, terv: t, kerJo: kj, ker: l.reduce (function (s, x) { return s + (x.ker || 0); }, 0), kerTerv: Szam (st.kerTerv), akad: kz ? (kz <= 200 ? Kezdett (kz, 20) : 10 + Kezdett (kz - 200, 25)) : 0, felszin: fe,
+    return { sorok: l, jo: jo, kell: o, terv: t, kerJo: kj, ker: l.reduce (function (s, x) { return s + (x.ker || 0); }, 0), kerTerv: isFinite (Szam (st.kerTerv)) || KerAuto ().v == null ? Szam (st.kerTerv) : KerAuto ().v, auto: !isFinite (Szam (st.tervezett)), akad: kz ? (kz <= 200 ? Kezdett (kz, 20) : 10 + Kezdett (kz - 200, 25)) : 0, felszin: fe,
       tolto: l.filter (function (x) { return x.k === 'elelmiszer'; }).reduce (function (s, x) { return s + 2 * Kezdett (x.db || 0, 100); }, 0) };
   });
 }
-function TervParkAuto () { var t = TargyDb (/parkol|parking|gépkocsi.?beáll|várakozóhely/); if (t) return D (t, 'parkolóhely-tárgyak a modellben'); var z = Zonak ().filter (function (x) { return /parkolóhely|gépkocsi.?beálló|várakozóhely/.test (Kn (x)); }).length; return z ? D (z, 'parkolóhely-zónák') : D (null); }
+// Egy férőhely saját zónával: „parkoló”, „gépkocsibeálló”; a nagy területű zóna az egész parkoló
+function ParkZona (x) { return /parkoló|gépkocsi.?beálló|várakozóhely/.test (Kn (x)) && !/kerékpár|motor|közleked/.test (Kn (x)) && ZTer (x) < 40; }
+function KerAuto () { var t = TargyDb (/kerékpár|bicikli|bicycle|bike/); return t ? D (t, 'kerékpár-tárgyak a modellben') : D (null); }
+function TervParkAuto () { var t = TargyDb (/parkol|parking|gépkocsi.?beáll|várakozóhely/); if (t) return D (t, 'parkolóhely-tárgyak a modellben'); var z = Zonak ().filter (ParkZona).length; return z ? D (z, 'parkolóhely-zónák') : D (null); }
 
 // --- Építményérték sorai a zónákból: 245/2006. 1. és 3. melléklet ------------------------------------------
 function ErtekAuto () {
@@ -401,9 +407,9 @@ function Vizsgalatok () {
 
   // parkolás
   var p = ParkOssz ();
-  if (p.jo) V (!isFinite (p.terv) ? 'figy' : p.terv >= p.kell ? 'ok' : 'hiany', 'Parkolóhelyek', 'Szükséges ' + p.kell + ', tervezett ' + (isFinite (p.terv) ? p.terv : 'nincs megadva') + '.', 'TÉKA 4. m.', 'kozlekedes');
+  if (p.jo) V (!isFinite (p.terv) ? 'figy' : p.terv >= p.kell ? 'ok' : p.auto ? 'figy' : 'hiany', 'Parkolóhelyek', 'Szükséges ' + p.kell + ', tervezett ' + (isFinite (p.terv) ? p.terv + (p.auto ? ' (' + TervParkAuto ().miert + '). Ha máshol, például a felszínen is van, írd be a Közlekedés fejezetbe' : '') : 'nincs megadva') + '.', 'TÉKA 4. m.', 'kozlekedes');
   else V ('figy', 'Parkolóhelyek', 'Hiányzik egy bemenő adat a számításhoz.', 'TÉKA 4. m.', 'kozlekedes');
-  if (p.kerJo && p.ker) V (!isFinite (p.kerTerv) ? 'figy' : p.kerTerv >= p.ker ? 'ok' : 'hiany', 'Kerékpár- és motorkerékpár-tároló', 'Szükséges ' + p.ker + ', tervezett ' + (isFinite (p.kerTerv) ? p.kerTerv : 'nincs megadva') + '.', 'TÉKA 5. m.', 'kozlekedes');
+  if (p.kerJo && p.ker) V (!isFinite (p.kerTerv) ? 'figy' : p.kerTerv >= p.ker ? 'ok' : isFinite (Szam (St ('kozlekedes').kerTerv)) ? 'hiany' : 'figy', 'Kerékpár- és motorkerékpár-tároló', 'Szükséges ' + p.ker + ', tervezett ' + (isFinite (p.kerTerv) ? p.kerTerv : 'nincs megadva') + '.', 'TÉKA 5. m.', 'kozlekedes');
 
   // fák
   var f = FaIgeny (); if (f.kell) V (f.ok ? 'ok' : 'figy', 'Fatelepítés', 'A teljes értékű zöldfelület ' + F (f.ter) + ' m², a megadott fák ' + F (f.van, 0) + ' m²-re elegendők.', 'TÉKA 50. §', 'zold');
@@ -427,12 +433,19 @@ function Vizsgalatok () {
     if (b.wc.length) V ('figy', 'Külön WC kettőnél több lakószobánál', 'Nem látszik: ' + Lista (b.wc) + '.', 'TÉKA 122. § (11)', 'helyisegek');
   }
   if (e.lakas >= 15) { var kt = Math.min (80, 20 + 2 * Math.floor ((e.lakas - 15) / 5)), vk = Zonak ().filter (function (z) { return /közösségi/.test (Kn (z)); }).reduce (function (x, z) { return x + ZTer (z); }, 0); V (vk >= kt ? 'ok' : 'hiany', 'Közösségi tér', e.lakas + ' lakáshoz legalább ' + kt + ' m² kell, a modellben ' + F (vk) + ' m² van.', 'TÉKA 121. §', 'helyisegek'); }
-  if (e.lakas >= 10) V ('figy', 'Lépcsőházi előtér', 'Tíz vagy több lakást kiszolgáló lépcsőháznál legalább 15 m² előtér kell.', 'TÉKA 120. § (7)', 'helyisegek');
+  if (e.lakas >= 10) {
+    var lhk = ZonaCsoportok ().filter (function (c) { return c.tipus !== 'lakas' && c.zonak.some (function (z) { return /lépcsőház/.test (Kn (z)); }) && c.zonak.some (function (z) { return /előtér|közleked|előcsarnok|bejárat/.test (Kn (z)); }); }).map (function (c) {
+      var also = Math.min.apply (null, c.zonak.filter (function (z) { return /előtér|közleked|előcsarnok|bejárat/.test (Kn (z)); }).map (function (z) { return z.szint; }));
+      return c.zonak.filter (function (z) { return z.szint === also && /előtér|közleked|előcsarnok|bejárat/.test (Kn (z)); }).sort (function (x, y) { return ZTer (y) - ZTer (x); })[0];
+    });
+    V (lhk.length && lhk.every (function (z) { return ZTer (z) >= 14.995; }) ? 'ok' : 'figy', 'Lépcsőházi előtér', 'Tíz vagy több lakást kiszolgáló lépcsőháznál legalább 15 m² előtér kell.' + (lhk.length ? ' A modellben: ' + lhk.map (function (z) { return (z.szam || z.id) + ' ' + z.nev + ' ' + F (ZTer (z)) + ' m²'; }).join (', ') + '.' : ''), 'TÉKA 120. § (7)', 'helyisegek');
+  }
   if (e.lakas >= 50) V ('figy', 'Akadálymentesen átalakítható lakás', 'Legalább ' + Kezdett (e.lakas, 50) + ' lakásnak ilyennek kell lennie.', 'TÉKA 126. § (10)', 'akadalymentes');
 
   // belmagasság
   if (e.lakas > 6 || !e.lakas) {
-    var a = []; ZonaCsoportok ().forEach (function (c) { if (c.tipus === 'garazs') return; c.zonak.forEach (function (z) { var n = Kn (z), min = !Huzamos (n) ? 2.4 : c.tipus === 'oktatas' || ZTer (z) > 200 ? 3 : c.tipus === 'iroda' ? 2.8 : c.tipus === 'lakas' && /háló/.test (n) ? 2.4 : 2.7; if (z.belmag > 0 && z.belmag < min - 0.005) a.push (c.id + ' ' + z.nev + ' ' + F (z.belmag) + ' m (' + F (min) + ' kell)'); }); });
+    var a = []; ZonaCsoportok ().forEach (function (c) { if (c.tipus === 'garazs') return; c.zonak.forEach (function (z) { var n = Kn (z), min = !Huzamos (n) ? 2.4 : c.tipus === 'oktatas' || ZTer (z) > 200 ? 3 : c.tipus === 'iroda' ? 2.8 : c.tipus === 'lakas' && /szoba|háló/.test (n) && !/nappali/.test (n) ? 2.4 : 2.7; if (z.belmag > 0 && z.belmag < min - 0.005) a.push ([z.nev.toUpperCase ().replace (/[\s.]+$/, '') + ' ' + F (z.belmag) + ' m (' + F (min) + ' kell)', c.id]); }); });
+    var ag = {}; a.forEach (function (x) { (ag[x[0]] = ag[x[0]] || []).push (x[1]); }); a = Object.keys (ag).sort (function (x, y) { return ag[y].length - ag[x].length; }).map (function (k) { return k + ': ' + (ag[k].length > 3 ? ag[k].length + ' helyen' : ag[k].join (', ')); });
     V (a.length ? 'figy' : 'ok', 'Belmagasság', a.length ? 'Átnézendő a zónamagasság: ' + Lista (a) + '.' : 'A zónamagasságok elérik a minimumot.', 'TÉKA 111. §', 'helyisegek');
   }
   return l;

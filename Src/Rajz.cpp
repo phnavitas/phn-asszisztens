@@ -141,6 +141,23 @@ static void LapSzovegei (const API_DatabaseInfo& lapDb, std::set<std::string>& s
 		targyak.insert (KonyvtariNev (e.object.libInd));
 		KirajzoltSzovegek (e.header, szovegek);
 	}
+
+	// feliratok: az északjel, a jelmagyarázat gyakran felirat-elem
+	lista.Clear ();
+	ACAPI_Element_GetElemList (API_LabelID, &lista);
+	for (const API_Guid& g : lista) {
+		API_Element e = {};
+		e.header.guid = g;
+		if (ACAPI_Element_Get (&e) != NoError)
+			continue;
+		const std::string s = e.label.labelClass == APILblClass_Text ? SzovegTartalom (g) : std::string ();
+		if (!s.empty ())
+			szovegek.insert (s);
+		if (e.label.labelClass == APILblClass_Symbol) {
+			targyak.insert (KonyvtariNev (e.label.u.symbol.libInd));
+			KirajzoltSzovegek (e.header, szovegek);
+		}
+	}
 }
 
 // --- Nézetek -----------------------------------------------------------------------------
@@ -254,10 +271,16 @@ static void NezetOlvasas (API_NavigatorItem& elem, Forras& f)
 					f.szovegek.insert (s);
 			} else if (t.tipus == API_LabelID && f.szovegek.size () < LegtobbSzoveg) {
 				const std::string s = e.label.labelClass == APILblClass_Text ? SzovegTartalom (g) : std::string ();
-				if (!s.empty ())
+				if (!s.empty ()) {
 					f.szovegek.insert (s);
-				else if (db1 <= 200)
-					KirajzoltSzovegek (e.header, f.szovegek);
+				} else {
+					if (e.label.labelClass == APILblClass_Symbol)
+						++f.targyak[KonyvtariNev (e.label.u.symbol.libInd)];
+					if (db1 <= 200)
+						KirajzoltSzovegek (e.header, f.szovegek);
+				}
+			} else if (t.tipus == API_DimensionID && e.dimension.dimAppear == APIApp_Elev) {
+				++f.db["magassag"];			// metszeten, homlokzaton a magassági kóta méretvonal-elem
 			} else if (t.tipus == API_ZoneID) {
 				const std::string nev = Utf8 (GS::UniString (e.zone.roomName));
 				if (nev.empty ())
@@ -285,38 +308,17 @@ static const char* HivatkozasNev (API_DrawingLinkTypeID t)
 	}
 }
 
-static void LapIr (Iro& w, const API_NavigatorItem& lap, const std::string& kulcs, std::map<std::string, Forras>& forrasok)
+// Az egy lapon (vagy mesterlapon) elhelyezett rajzok és a mögöttük lévő nézetek
+static void RajzokIr (Iro& w, const API_DatabaseInfo& lapDb, std::map<std::string, Forras>& forrasok)
 {
-	std::set<std::string> szovegek, kulcsok, targyak, mesterSz, mesterK, mesterT;
-	API_DatabaseInfo db = lap.db;
-	ACAPI_Window_GetDatabaseInfo (&db);
-	LapSzovegei (db, szovegek, kulcsok, targyak);
-	API_DatabaseInfo mester = {};
-	mester.typeID = APIWind_MasterLayoutID;
-	mester.databaseUnId = db.masterLayoutUnId;
-	if (db.masterLayoutUnId.elemSetId != APINULLGuid)
-		LapSzovegei (mester, mesterSz, mesterK, mesterT);
-
-	w.StartObject ();
-	Mezo (w, "kulcs", kulcs);
-	Lista (w, "szovegek", szovegek);
-	Lista (w, "kulcsok", kulcsok);
-	Lista (w, "targyak", targyak);
-	w.Key ("mester");
-	w.StartObject ();
-	Lista (w, "szovegek", mesterSz);
-	Lista (w, "kulcsok", mesterK);
-	Lista (w, "targyak", mesterT);
-	w.EndObject ();
-
 	w.Key ("rajzok");
 	w.StartArray ();
-	db = lap.db;
+	API_DatabaseInfo db = lapDb;
 	GS::Array<API_Guid> rajzok;
 	if (ACAPI_Database_ChangeCurrentDatabase (&db) == NoError)
 		ACAPI_Element_GetElemList (API_DrawingID, &rajzok);
 	for (const API_Guid& g : rajzok) {
-		db = lap.db;
+		db = lapDb;
 		if (ACAPI_Database_ChangeCurrentDatabase (&db) != NoError)
 			break;
 		API_Element e = {};
@@ -359,6 +361,35 @@ static void LapIr (Iro& w, const API_NavigatorItem& lap, const std::string& kulc
 		w.EndObject ();
 	}
 	w.EndArray ();
+}
+
+static void LapIr (Iro& w, const API_NavigatorItem& lap, const std::string& kulcs, std::map<std::string, Forras>& forrasok)
+{
+	std::set<std::string> szovegek, kulcsok, targyak, mesterSz, mesterK, mesterT;
+	API_DatabaseInfo db = lap.db;
+	ACAPI_Window_GetDatabaseInfo (&db);
+	LapSzovegei (db, szovegek, kulcsok, targyak);
+	API_DatabaseInfo mester = {};
+	mester.typeID = APIWind_MasterLayoutID;
+	mester.databaseUnId = db.masterLayoutUnId;
+	if (db.masterLayoutUnId.elemSetId != APINULLGuid)
+		LapSzovegei (mester, mesterSz, mesterK, mesterT);
+
+	w.StartObject ();
+	Mezo (w, "kulcs", kulcs);
+	Lista (w, "szovegek", szovegek);
+	Lista (w, "kulcsok", kulcsok);
+	Lista (w, "targyak", targyak);
+	w.Key ("mester");
+	w.StartObject ();
+	Lista (w, "szovegek", mesterSz);
+	Lista (w, "kulcsok", mesterK);
+	Lista (w, "targyak", mesterT);
+	if (db.masterLayoutUnId.elemSetId != APINULLGuid)
+		RajzokIr (w, mester, forrasok);
+	w.EndObject ();
+
+	RajzokIr (w, lap.db, forrasok);
 	w.EndObject ();
 }
 

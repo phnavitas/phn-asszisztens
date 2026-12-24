@@ -1,7 +1,7 @@
 // PHN Asszisztens – a tervlapok tartalmi ellenőrzése a MÉK „A tervdokumentációk tartalmi és formai követelményei I.”
 // szabályzata szerint (hatályos 2025. június 1-től): VI. fejezet engedélyezési, VII. fejezet kiviteli tervek.
 // Az adatok a Rajz.cpp-ből jönnek. Amit gép nem tud eldönteni, az „szemmel” tétel, sosem „rendben”.
-var rajzAdat = null, rjAll = { fut: false, uzenet: '', nyit: {}, ideje: '' };
+var rajzAdat = null, rjAll = { futas: 0, halad: '', fut: false, uzenet: '', nyit: {}, ideje: '' };
 
 function RjFazisAuto () { var m = TervMappa (); return /kivitel|ajánlat|tender/i.test ((m ? m.nev : '') + ' ' + A ('fazis')) ? 'k' : 'e'; }
 function RjFazis () { return (doc.rajz || {}).fazis || RjFazisAuto (); }
@@ -12,7 +12,8 @@ function Tomor (s) { return String (s || '').toLowerCase ().replace (/[\s.,;:\/\
 var RJ_TIPUS = { helyszin: 'Helyszínrajz', alap: 'Alaprajz', metszet: 'Metszet', homlokzat: 'Homlokzat', utca: 'Utcakép', latvany: 'Látványterv', terep: 'Tereprendezési terv', terkep: 'Alaptérkép', egyeb: 'Egyéb rajz' };
 function NevTipus (n) {
   n = n.toLowerCase ();
-  return /alaptérkép|térképmásolat/.test (n) ? 'terkep' : /tereprend/.test (n) ? 'terep' : /helyszínrajz|kitűzés/.test (n) ? 'helyszin' : /utcakép|utcai? nézet/.test (n) ? 'utca' : /látvány|távlat|axon|render/.test (n) ? 'latvany' :
+  if (/műleírás|műszaki leírás|jelmagyar|munkalap|tervpecsét|rétegrend|helyiséglista|kimutatás/.test (n)) return 'egyeb';
+  return /alaptérkép|térképmásolat/.test (n) ? 'terkep' : /tereprend/.test (n) ? 'terep' : /helyszínrajz|kitűzés/.test (n) ? 'helyszin' : /utcakép|utcai? nézet/.test (n) ? 'utca' : /látvány|távlat|axon|render|légifot/.test (n) ? 'latvany' :
     /tetőfelül|felülnézet|részlet|csomópont|konszig|rétegrend|álmennyezet|burkolat|fedélszék|alapozás|zsaluz/.test (n) ? 'egyeb' : /metszet/.test (n) ? 'metszet' : /homlokzat/.test (n) ? 'homlokzat' : /alaprajz/.test (n) ? 'alap' : '';
 }
 function RajzTipus (r, f, lapNev, egyedul) {
@@ -22,15 +23,18 @@ function RajzTipus (r, f, lapNev, egyedul) {
   if (r.tipus === 2) return l === 'homlokzat' ? l : 'metszet';
   if (r.tipus === 11) return 'homlokzat';
   if (r.tipus === 4 || r.tipus === 5 || r.tipus === 9 || r.tipus === 14) return 'latvany';
-  return egyedul && l ? l : l && r.tipus === 13 ? l : 'egyeb';
+  return l && (egyedul || r.tipus === 13 || l === 'latvany' || l === 'utca') ? l : 'egyeb';
 }
+
+// Segédlap: számítás, fotó, hirdetmény stb. Nem a szabályzat szerinti fő tervlap, a rajzi követelményeket nem nézzük rajta.
+var RJ_SEGED = /számítás|számol|vizsgálat|hirdet|anyaghasznál|fotó|légifot|kimutat|helyiséglista|átnézeti|áttekint|magasság|zöldfelület|leírás|plakát|válasz|konszig/i;
 
 // Lapok a rajzaikkal, fajtánként összegyűjtött tartalommal
 function RjKeszlet () {
   return Memo ('rjkeszlet', function () {
     var o = {}; (rajzAdat.lapok || []).forEach (function (l) { o[l.kulcs] = l; });
     return RjLapok ().map (function (t) {
-      var a = o[t.kulcs], l = { kulcs: t.kulcs, id: t.sor[0], nev: t.sor[1], a: a, felm: /felmérés|meglév|meglev|bontás/i.test (t.sor[1]), fajtak: {} };
+      var a = o[t.kulcs], l = { kulcs: t.kulcs, id: t.sor[0], nev: t.sor[1], a: a, felm: /felmérés|meglév|meglev|bontás/i.test (t.sor[1]), seged: RJ_SEGED.test (t.sor[1]), fajtak: {} };
       l.cim = [l.id, l.nev].filter (Boolean).join (' ');
       if (!a) return l;
       var legn = Math.max.apply (null, a.rajzok.map (function (r) { return r.t; }).concat (0));
@@ -39,7 +43,12 @@ function RjKeszlet () {
         r.f = r.forras && rajzAdat.forrasok[r.forras]; r.fajta = RajzTipus (r, r.f, l.nev, l.rajzok.length === 1);
         (l.fajtak[r.fajta] = l.fajtak[r.fajta] || []).push (r);
       });
-      l.lapsz = a.szovegek.concat (a.mester.szovegek); l.kulcsok = a.kulcsok.concat (a.mester.kulcsok).join (' '); l.targyak = a.targyak.concat (a.mester.targyak);
+      // a tervpecsét gyakran külön munkalap, rajzként a mesterlapon
+      var mf = (a.mester.rajzok || []).map (function (r) { return r.forras && rajzAdat.forrasok[r.forras]; }).filter (Boolean), tf = a.rajzok.map (function (r) { return r.forras && rajzAdat.forrasok[r.forras]; }).filter (function (f) { return f && /pecsét/i.test (f.nev); });
+      l.lapsz = a.szovegek.concat (a.mester.szovegek); mf.concat (tf).forEach (function (f) { l.lapsz = l.lapsz.concat (f.szovegek); });
+      l.kulcsok = a.kulcsok.concat (a.mester.kulcsok, l.lapsz.filter (function (s) { return /#/.test (s); })).join (' '); l.targyak = a.targyak.concat (a.mester.targyak);
+      // a lap többi rajza: jelmagyarázat, rétegrend, műleírás-részlet
+      l.mellek = []; a.rajzok.forEach (function (r) { var f = r.forras && rajzAdat.forrasok[r.forras]; if (f && l.mellek.indexOf (f) < 0) l.mellek.push (f); });
       return l;
     });
   });
@@ -51,6 +60,7 @@ function RjTart (l, rajzok) {
   rajzok.forEach (function (r) { if (r.f && fs.indexOf (r.f) < 0) fs.push (r.f); });
   c.fs = fs; c.ok = rajzok.length > 0 && rajzok.every (function (r) { return r.f && r.f.ok; });
   fs.forEach (function (f) { Object.keys (f.db).forEach (function (k) { c.db[k] = (c.db[k] || 0) + f.db[k]; }); c.sz = c.sz.concat (f.szovegek); c.targy = c.targy.concat (Object.keys (f.targyak)); c.jelek = c.jelek.concat (f.jelek); c.nevtelen += f.nevtelen; c.szintek.push (f.szint); });
+  l.mellek.forEach (function (f) { if (fs.indexOf (f) < 0 && f.tipus !== 1 && f.tipus !== 2 && f.tipus !== 11) { c.sz = c.sz.concat (f.szovegek); c.targy = c.targy.concat (Object.keys (f.targyak)); } });
   c.t = c.sz.join ('\n').toLowerCase ();
   c.van = function (re) { return re.test (c.t) || c.targy.some (function (n) { return re.test (String (n).toLowerCase ()); }); };
   c.n = function (k) { return c.db[k] || 0; };
@@ -59,24 +69,36 @@ function RjTart (l, rajzok) {
 function Nem (c, m) { return ['figy', c.ok ? m : 'A rajz forrása kívülről jön vagy nem olvasható, ezért nem látok bele. ' + m]; }
 function KellSzoveg (c, re, ok, nem) { return c.van (re) ? ['ok', ok] : Nem (c, nem); }
 
+// Földszint: a szint vagy a lap neve szerint; ha egyik szint sem földszint nevű, a 0. szint
+function RjFoldszint (c) {
+  var re = /földszint|^\s*fsz/i, van = (modell.szintek || []).filter (function (s) { return re.test (s.nev || ''); }).map (function (s) { return s.i; });
+  if (re.test (c.l.nev)) return true;
+  return c.szintek.some (function (i) { return van.length ? van.indexOf (i) >= 0 : i === 0; });
+}
+
 var RJ = {
   eszak: function (c) { return c.van (/észak|eszak|égtáj|tájol|\bnorth|compass/) || c.sz.some (function (s) { return /^\s*É\.?\s*$/.test (s); }) ? ['ok', 'Van északjel.'] : Nem (c, 'Nem találok északjelet (tárgynév: észak, égtáj, north; vagy „É” felirat).'); },
   meret: function (c) { var n = c.n ('meret') + c.n ('sugar') + c.n ('szog'); return n ? ['ok', n + ' méretvonal.'] : c.ok ? ['hiany', 'A nézetben nincs látható méretvonal.'] : Nem (c, 'Méretvonalat nem látok.'); },
-  szintkota: function (c) { var n = c.n ('szintkota'); return n || c.van (/szintkót|szintjel|magassági|level.?dim|elevation.?mark/) || c.sz.filter (function (s) { return /^\s*[+\-±–]\s*\d{1,2}[.,]\d{2}/.test (s); }).length > 1 ? ['ok', n ? n + ' szintkóta.' : 'Van szintmagasság felirat.'] : Nem (c, 'Nem találok szintkótát.'); },
-  nulla: function (c) { var m = c.t.match (/[±]\s*0[.,]0+\s*=?\s*(?:mbf\.?|m|b\.?f\.?)?\s*\+?\s*(\d{2,3}[.,]\d+)/) || c.t.match (/(\d{2,3}[.,]\d+)\s*m?\s*b\.?\s*f/); return m ? ['ok', '±0,00 = ' + m[1] + ' m.'] : Nem (c, 'Nem találom a ±0,00 szint abszolút magasságát (például „±0,00 = 152,30 mBf”).'); },
+  szintkota: function (c) { var n = c.n ('szintkota') + c.n ('magassag'); return n || /\d{2,3}([.,]\d+)?\s*mbf/.test (c.t) || c.van (/szintkót|szintjel|magassági|level.?dim|elevation.?mark/) || c.sz.filter (function (s) { return /^\s*[+\-±–]\s*\d{1,2}[.,]\d{2}/.test (s); }).length > 1 ? ['ok', n ? n + ' magassági kóta.' : 'Van szintmagasság felirat.'] : Nem (c, 'Nem találok szintkótát.'); },
+  nulla: function (c) {
+    var a = (A ('nullaszint').match (/\d{2,3}[.,]\d+/) || [''])[0].replace (',', '.');
+    if (a && c.t.replace (/,/g, '.').indexOf (a) >= 0) return ['ok', '±0,00 = ' + a.replace ('.', ',') + ' m, fel van írva.'];
+    var m = c.t.match (/[±]\s*0[.,]0+\s*=?\s*(?:mbf\.?|m|b\.?f\.?)?\s*\+?\s*(\d{2,3}[.,]\d+)/) || c.t.match (/(\d{2,3}[.,]\d+)\s*m?\s*b\.?\s*f[^\n]*\n?[^\n]*[±+]\s*0[.,]0/);
+    return m ? ['ok', '±0,00 = ' + m[1] + ' m.'] : Nem (c, 'Nem találom a ±0,00 szint abszolút magasságát (például „±0,00 = 152,30 mBf”).');
+  },
   zona: function (c) {
     var n = c.n ('zona'); if (!n) return Nem (c, 'Nincs látható helyiségzóna. Ha szöveggel vannak a nevek, jelöld rendben.');
     return c.nevtelen ? ['hiany', c.nevtelen + ' zónának nincs neve a ' + n + ' közül.'] : ['ok', n + ' helyiségzóna, mindnek van neve.'];
   },
   metszetjel: function (c) { var n = c.n ('metszet'); return n > 1 ? ['ok', n + ' metszetjel.'] : Nem (c, n ? 'Csak egy metszetjel látszik.' : 'Nem látszik metszetjel.'); },
-  retegrend: function (c) { return c.van (/rétegrend|(^|\n)\s*[pftl]-?\d{1,2}[a-z]?\s*($|\n)/) || c.sz.some (function (s) { return (s.match (/\d+[.,]?\d*\s*(cm|mm|rtg)/g) || []).length > 2; }) ? ['ok', 'Van rétegrend vagy rétegrendi jel.'] : Nem (c, 'Nem találok rétegrendet vagy rétegrendi jelet.'); },
-  terepvonal: function (c) { return KellSzoveg (c, /terep|járda|rendezett/, 'Van terepre utaló felirat vagy elem.', 'Nem találok terepre, járdára utaló feliratot.'); },
-  anyag: function (c) { return KellSzoveg (c, /vakolat|burkolat|cserép|lemezfed|tégla|\bfa\b|beton|\bral\b|üveg|terméskő|kőburk/, 'Van anyagfelirat.', 'Nem találok homlokzati anyagfeliratot vagy jelmagyarázatot.'); },
+  retegrend: function (c) { return c.van (/rétegrend|(^|\n)\s*[pftl]-?\d{1,2}[a-z]?\*{0,3}\s*($|\n|\t)/) || c.sz.some (function (s) { return (s.match (/\d+[.,]?\d*\s*(cm|mm|rtg)/g) || []).length > 2; }) ? ['ok', 'Van rétegrend vagy rétegrendi jel.'] : Nem (c, 'Nem találok rétegrendet vagy rétegrendi jelet.'); },
+  terepvonal: function (c) { return KellSzoveg (c, /terep|járda|rendezett|térkő|kavics|gyep|zöldfelület|telekhatár|támfal|burkolt|mbf/, 'Van terepre vagy környezetre utaló felirat.', 'Nem találok terepre, járdára utaló feliratot.'); },
+  anyag: function (c) { return KellSzoveg (c, /vakolat|burkolat|travertin|függönyfal|zsalu|cserép|lemezfed|tégla|\bfa\b|beton|\bral\b|üveg|terméskő|kőburk/, 'Van anyagfelirat.', 'Nem találok homlokzati anyagfeliratot vagy jelmagyarázatot.'); },
   mutatok: function (c) { var h = [['telekterület', /telek.{0,20}ter/], ['beépítettség', /beépít/], ['beépítési magasság', /magasság/], ['zöldfelület', /zöldfel/]].filter (function (x) { return !x[1].test (c.t); }).map (function (x) { return x[0]; }); return h.length ? Nem (c, 'Nem találom a feliratok közt: ' + h.join (', ') + '.') : ['ok', 'A mutatók fel vannak írva.']; },
   szomszed: function (c) { var o = {}; c.sz.forEach (function (s) { var m = s.trim ().match (/^\(?(\d{1,5}(\/\d{1,3})?)\)?\s*(hrsz\.?)?$/i); if (m && (m[2] || m[3])) o[m[1]] = 1; (s.match (/hrsz\.?:?\s*\d{1,5}(\/\d{1,3})?/gi) || []).forEach (function (x) { o[x.replace (/^\D+/, '')] = 1; }); }); var n = Object.keys (o).length; return n > 1 ? ['ok', n + ' helyrajzi szám van felírva.'] : Nem (c, 'Nem találom a szomszédos telkek helyrajzi számát.'); },
-  parkolo: function (c) { return KellSzoveg (c, /parkol|gépkocsi|gépjármű|várakozó/, 'A parkoló jelölve van.', 'Nem találok parkolóhelyet.'); },
+  parkolo: function (c) { return KellSzoveg (c, /parkol|gépkocsi|gépjármű|várakozó|autó/, 'A parkoló jelölve van.', 'Nem találok parkolóhelyet.'); },
   csapadek: function (c) { return KellSzoveg (c, /csapad|esővíz|szikkaszt|ciszterna|tározó/, 'Van felirat a csapadékvízről.', 'Nem találok feliratot a csapadékvíz kezeléséről.'); },
-  terepmag: function (c) { var n = c.n ('szintkota') + c.sz.filter (function (s) { return /^\s*\+?\d{2,3}[.,]\d{1,2}\s*$/.test (s); }).length; return n > 2 ? ['ok', n + ' magassági adat.'] : Nem (c, 'Nem találok legalább három terepmagasságot.'); }
+  terepmag: function (c) { var n = c.n ('szintkota') + c.sz.filter (function (s) { return /^\s*\+?\d{2,3}([.,]\d{1,2})?\s*(m?\s*b\.?f\.?)\s*$/i.test (s) || /^\s*\+?\d{2,3}[.,]\d{1,2}\s*$/.test (s); }).length; return n > 2 ? ['ok', n + ' magassági adat.'] : Nem (c, 'Nem találok legalább három terepmagasságot.'); }
 };
 // Megengedett léptékek: [fázis e, fázis k] – „kell”: előírás, „jav”: javaslat
 function RjLeptek (fajta, k) {
@@ -94,7 +116,7 @@ var RJ_SZABALY = [
   ['h-foldalatt', 'helyszin', 'Föld alatti építmények, elbontandó vezetékek', '5.4 c), e)', '5.1 j)', null],
   ['h-fak', 'helyszin', 'Megtartandó és kivágandó, legalább 20 cm törzsátmérőjű fák', '5.4 f)', '5.1 m)', null],
   ['h-mutatok', 'helyszin', 'Telekterület, beépítettség, beépítési magasság, zöldfelület aránya', '5.4 g)', '5.1 b)', RJ.mutatok],
-  ['h-kert', 'helyszin', 'Építési hely, elő-, oldal- és hátsókert', '5.4 g)', '5.1 b), c)', function (c) { return KellSzoveg (c, /építési hely|előkert|oldalkert|hátsókert/, 'Az építési hely vagy a kertek jelölve vannak.', 'Nem találok feliratot az építési helyről, elő-, oldal- és hátsókertről.'); }],
+  ['h-kert', 'helyszin', 'Építési hely, elő-, oldal- és hátsókert', '5.4 g)', '5.1 b), c)', function (c) { return KellSzoveg (c, /építési hely|előkert|oldalkert|hátsókert|oldalkerti|építési vonal|(^|\n)\s*(ek|ok|hk)\s*[:=]?\s*\d/, 'Az építési hely vagy a kertek jelölve vannak.', 'Nem találok feliratot az építési helyről, elő-, oldal- és hátsókertről.'); }],
   ['h-behajto', 'helyszin', 'Csatlakozás a közúthoz, be- és kijárat, az út és a járda burkolata, szélessége, szintje', '5.4 h)', '5.1 k), p)', null],
   ['h-parkolo', 'helyszin', 'Parkolóhelyek, több hely esetén darabszámmal', '5.4 h), i)', '5.1 q)', RJ.parkolo],
   ['h-nulla', 'helyszin', 'A ±0,00 szint abszolút magassága', '5.4 j), 1.4 d)', '5.1 e)', RJ.nulla],
@@ -109,8 +131,8 @@ var RJ_SZABALY = [
   ['a-zona', 'alap', 'Helyiségek neve és alapterülete', '5.5 e)', '5.7 i)', RJ.zona],
   ['a-burkolat', 'alap', 'Padlóburkolat minden helyiségben', '5.5 e)', '5.7 i)', null],
   ['a-metszet', 'alap', 'A metszetek helye, törése, nézetiránya', '5.5 e)', '5.7 j)', RJ.metszetjel],
-  ['a-terep', 'alap', 'Földszinten a végleges terep, járda, előlépcső', '5.5 e)', '5.7 b)', RJ.terepvonal, function (c) { return c.szintek.indexOf (0) >= 0; }],
-  ['a-nulla', 'alap', 'Földszinten a ±0,00 helye és abszolút magassága', '1.4 d)', '5.7 b)', RJ.nulla, function (c) { return c.szintek.indexOf (0) >= 0; }],
+  ['a-terep', 'alap', 'Földszinten a végleges terep, járda, előlépcső', '5.5 e)', '5.7 b)', RJ.terepvonal, RjFoldszint],
+  ['a-nulla', 'alap', 'Földszinten a ±0,00 helye és abszolút magassága', '1.4 d)', '5.7 b)', RJ.nulla, RjFoldszint],
   ['a-kemeny', 'alap', 'Égéstermék-elvezetők sorszámmal', '5.5 e)', '5.7 a)', function (c) { return KellSzoveg (c, /kémény|égéstermék/, 'Van kéményre utaló felirat vagy elem.', 'Nem találok feliratot az égéstermék-elvezetőről.'); }, function () { return Kapcs ('egesztermek') === true; }],
   ['a-tuz', 'alap', 'Tűzszakaszhatár, tűzgátlási érték, menekülési útvonal (ha nincs külön tűzvédelmi fejezet)', '5.5 b)', '5.7 g)', null],
   ['a-dilat', 'alap', 'Dilatáció, szerkezeti raszter, nem teljes magasságú szerkezetek, beépített berendezések', '5.5 e)', '5.7 a), e), f)', null],
@@ -140,8 +162,8 @@ function RjVizsgal () {
     var ki = [], K = RjKeszlet (), k = RjFazis () === 'k', fej = k ? 'MÉK VII. ' : 'MÉK VI. ', el = (doc.rajz || {}).ok || {};
     function U (cs, az, pont, cim, megj, jog, lapok) { if (cs === 'kor' && pont === 'hiany' && !teljes) pont = 'figy'; var kulcs = cs + '|' + az; ki.push ({ cs: cs, kulcs: kulcs, pont: pont, cim: cim, megj: megj || '', jog: jog, lapok: lapok || null }); }
     var olvasott = K.filter (function (l) { return l.a; }), teljes = olvasott.length === K.length;   // hiányos olvasásból nem lehet hiányt megállapítani
-    function Van (fajta, felm) { return olvasott.filter (function (l) { return !!l.felm === !!felm && (l.fajtak[fajta] || (NevTipus (l.nev) === fajta && !l.rajzok.length)); }); }
-    function Rajzok (fajta) { var o = []; olvasott.forEach (function (l) { if (!l.felm) (l.fajtak[fajta] || []).forEach (function (r) { if (!o.some (function (x) { return r.forras && x.forras === r.forras; })) o.push (r); }); }); return o; }
+    function Van (fajta, felm) { return olvasott.filter (function (l) { return (!l.seged || fajta === 'latvany' || fajta === 'terkep') && !!l.felm === !!felm && (l.fajtak[fajta] || (NevTipus (l.nev) === fajta && !l.rajzok.length)); }); }
+    function Rajzok (fajta) { var o = []; olvasott.forEach (function (l) { if (!l.felm && !l.seged) (l.fajtak[fajta] || []).forEach (function (r) { if (!o.some (function (x) { return r.forras && x.forras === r.forras; })) o.push (r); }); }); return o; }
 
     // 1. A tervlapok köre
     function Lap (az, cim, fajta, jog, kell) { var n = Van (fajta).length; if (n || kell) U ('kor', az, n ? 'ok' : kell === 'figy' ? 'figy' : 'hiany', cim, n ? n + ' lapon.' : 'Nincs ilyen a vizsgált lapok közt.', jog); }
@@ -153,7 +175,7 @@ function RjVizsgal () {
     var ms = Rajzok ('metszet'), jel = [];
     U ('kor', 'metszet', ms.length > 1 ? 'ok' : 'hiany', 'Legalább két metszet', ms.length + ' különböző metszet van a lapokon.', k ? 'MÉK VII. 5.8 a)' : 'MÉK VI. 5.6 a), 281/2024. 1. m. 3.2.3');
     if (ms.length > 1) {
-      Rajzok ('alap').concat (Rajzok ('helyszin')).forEach (function (r) { if (r.f) r.f.jelek.forEach (function (j) { if ((j.dx || j.dy) && ms.some (function (m) { return m.f && ((j.jel && m.f.nev.indexOf (j.jel) >= 0) || (j.nev && m.f.nev.indexOf (j.nev) >= 0)); }) && !jel.some (function (x) { return x.jel === j.jel && x.nev === j.nev; })) jel.push (j); }); });
+      Rajzok ('alap').concat (Rajzok ('helyszin')).forEach (function (r) { if (r.f) r.f.jelek.forEach (function (j) { if ((j.dx || j.dy) && ms.some (function (m) { return m.f && j.jel && (m.f.nev === j.jel || m.f.nev.split (/[^\wÁÉÍÓÖŐÚÜŰáéíóöőúüű]+/).indexOf (j.jel) >= 0 || m.f.nev.indexOf (j.jel + ' ') === 0); }) && !jel.some (function (x) { return x.jel === j.jel && x.nev === j.nev; })) jel.push (j); }); });
       var szog = jel.map (function (j) { return (Math.atan2 (j.dy, j.dx) * 180 / Math.PI + 360) % 180; }), kul = 0;
       szog.forEach (function (a) { szog.forEach (function (b) { var d = Math.abs (a - b); kul = Math.max (kul, Math.min (d, 180 - d)); }); });
       U ('kor', 'metszetszog', jel.length < 2 ? 'figy' : kul > 10 ? 'ok' : 'hiany', 'A két metszet egymással szöget zár be', jel.length < 2 ? 'A metszetvonalak irányát nem tudtam a lapokhoz kötni, nézd meg.' : kul > 10 ? 'A legnagyobb bezárt szög ' + F (kul, 0) + '°.' : 'Minden metszetvonal párhuzamos.', k ? 'MÉK VII. 5.8 a)' : 'MÉK VI. 5.6 a)');
@@ -172,15 +194,15 @@ function RjVizsgal () {
 
     // 2. Tervpecsét: az azonos hiányok egy sorban
     var pj = k ? 'MÉK VII. 2.3' : 'MÉK VI. 1.3 c)', cs = {}, ures = [];
-    var mezok = [['az építés helye', [A ('cim')]], ['a helyrajzi szám', [A ('hrsz')]], ['az épület vagy a terv neve', [A ('epulet'), A ('targy')]], ['az építési tevékenység', [A ('tevekenyseg'), A ('targy')]], ['az építtető neve', [A ('epitteto')]], ['a tervező cég neve', [A ('ceg')]], ['a cég kamarai száma', [A ('ceg_kamara')]], ['a felelős tervező neve', [A ('t_felelos').split (',')[0]]], ['a felelős tervező jogosultsági száma', [A ('t_felelos').split (',').slice (1).join (',')]]];
-    mezok.forEach (function (m) { m[1] = m[1].map (Tomor).filter (Boolean); if (!m[1].length) ures.push (m[0]); });
+    var mezok = [['az építés helye', [A ('cim')]], ['a helyrajzi szám', [A ('hrsz')]], ['az épület vagy a terv neve', [A ('epulet'), A ('targy')]], ['az építési tevékenység', [A ('tevekenyseg'), A ('targy')]], ['az építtető neve', [A ('epitteto')]], ['a tervező cég neve', [A ('ceg')]], ['a cég kamarai száma', [A ('ceg_kamara')]], ['a felelős tervező neve', [(Tervezo ('t_felelos') || {}).nev]], ['a felelős tervező jogosultsági száma', [(Tervezo ('t_felelos') || {}).jog]]];
+    mezok.forEach (function (m) { m[1] = m[1].map (function (v) { return Tomor (v).replace (/^(hrsz|x+|\?+)$/, ''); }).filter (Boolean); if (!m[1].length) ures.push (m[0]); });
     if (ures.length) U ('pecset', 'ures', 'figy', 'Kitöltetlen adat', 'A projekt adatlapján nincs megadva: ' + ures.join (', ') + '.', pj);
     olvasott.forEach (function (l) {
       var t = Tomor (l.lapsz.join (' ')), nyers = l.lapsz.join ('\n'), h = mezok.filter (function (m) { return m[1].length && !m[1].some (function (v) { return t.indexOf (v) >= 0; }); }).map (function (m) { return m[0]; });
-      if (t.indexOf (Tomor (l.nev)) < 0 && !/LAYOUT.?NAME|LAYOUTTITLE/i.test (l.kulcsok)) h.push ('a tervlap megnevezése');
-      if (l.id && t.indexOf (Tomor (l.id)) < 0 && !/LAYOUT.?(ID|NUMBER)/i.test (l.kulcsok)) h.push ('a tervlap száma');
-      if (!/20\d\d\s*[.\-\/]\s*(\d|jan|feb|már|ápr|máj|jún|júl|aug|sze|okt|nov|dec)/i.test (nyers)) h.push ('a kibocsátás dátuma');
-      if (l.rajzok.length && !/1\s*:\s*\d+/.test (nyers) && !/SCALE/i.test (l.kulcsok)) h.push ('a méretarány');
+      if (t.indexOf (Tomor (l.nev)) < 0 && !/LAYOUT.?NAME|LAYOUTTITLE|#\s*tervlap\s*nev/i.test (l.kulcsok)) h.push ('a tervlap megnevezése');
+      if (l.id && t.indexOf (Tomor (l.id)) < 0 && !/LAYOUT.?(ID|NUMBER)|#\s*tlapid|#\s*tervlap\s*(sorsz|szám|azon)|#\s*tlap/i.test (l.kulcsok)) h.push ('a tervlap száma');
+      if (!/20\d\d\s*[.\-\/]\s*(\d|jan|feb|már|ápr|máj|jún|júl|aug|sze|okt|nov|dec)|#\s*(dátum|kelt)/i.test (nyers)) h.push ('a kibocsátás dátuma');
+      if (l.rajzok.length && !/1\s*:\s*\d+/.test (nyers) && !/SCALE|1\s*:\s*#|#\s*(lépték|méretarány)/i.test (l.kulcsok)) h.push ('a méretarány');
       if (h.length) (cs[h.join (', ')] = cs[h.join (', ')] || []).push (l);
     });
     Object.keys (cs).forEach (function (h) { U ('pecset', h, 'figy', cs[h].length === olvasott.length ? 'Minden lapon' : cs[h].length === 1 ? cs[h][0].cim : cs[h].length + ' lapon', 'Nem találom a pecsétben: ' + h + '.', pj, cs[h].length === olvasott.length || cs[h].length === 1 ? null : cs[h].map (function (l) { return l.cim; })); });
@@ -190,6 +212,7 @@ function RjVizsgal () {
     // 3. Laponként
     olvasott.forEach (function (l) {
       if (l.felm) return;
+      if (l.seged) { l.rajzok.forEach (function (r, i) { if (r.torolt || r.hiv === 'megszakadt') U ('l:' + l.kulcs, 'link' + i, 'hiany', 'Megszakadt hivatkozás', '„' + (r.nev || (i + 1) + '. rajz') + '” forrásnézete már nincs meg, a rajz nem frissül.', ''); }); return; }
       var cs = 'l:' + l.kulcs, vanSz = {};
       (l.lapsz.join ('\n').match (/1\s*:\s*\d+/g) || []).forEach (function (x) { vanSz[+x.split (':')[1]] = 1; });
       if (!l.rajzok.length) { U (cs, 'ures', 'figy', 'Nincs rajz a lapon', 'A lapon nem találtam elhelyezett rajzot.', ''); return; }
@@ -200,13 +223,13 @@ function RjVizsgal () {
       });
       Object.keys (l.fajtak).forEach (function (fj) {
         var rl = l.fajtak[fj], c = RjTart (l, rl), lp = RjLeptek (fj, k), m = {};
-        rl.forEach (function (r) { if (r.m > 0) m[Math.round (r.m)] = 1; }); m = Object.keys (m).map (Number);
+        var lt = Math.max.apply (null, rl.map (function (r) { return r.t; })); rl.forEach (function (r) { if (r.m > 0 && r.t >= lt * 0.4) m[Math.round (r.m)] = 1; }); m = Object.keys (m).map (Number);
         if (lp && m.length) {
           var rossz = m.filter (function (x) { return lp.max ? x > lp.max : lp.jo.indexOf (x) < 0; });
           U (cs, fj + '-leptek', rossz.length ? (lp.kell ? 'hiany' : 'figy') : 'ok', RJ_TIPUS[fj] + ' méretaránya', (rossz.length ? 'Most ' : '') + (rossz.length ? rossz : m).map (function (x) { return '1:' + x; }).join (', ') + (rossz.length ? ', ' + (lp.kell ? 'kell' : 'javasolt') + ': ' + lp.sz : '') + '.', fej + (k ? { alap: '5.7 a)', metszet: '5.8 a)', homlokzat: '5.9 a)' } : { helyszin: '5.4', alap: '5.5 a)', metszet: '5.6 b)', homlokzat: '5.8 a)', terep: '5.7' })[fj]);
         }
         var elt = m.filter (function (x) { return !vanSz[x]; });
-        if (fj !== 'latvany' && elt.length && Object.keys (vanSz).length && !/SCALE/i.test (l.kulcsok)) U (cs, fj + '-felirt', 'hiany', 'A felírt méretarány nem egyezik', 'A rajz 1:' + elt.join (', 1:') + ', a lapon 1:' + Object.keys (vanSz).join (', 1:') + ' áll.', k ? 'MÉK VII. 2.3' : 'MÉK VI. 1.3 c)');
+        if (fj !== 'latvany' && elt.length && Object.keys (vanSz).length && !/SCALE|1\s*:\s*#|#\s*(lépték|méretarány)/i.test (l.kulcsok)) U (cs, fj + '-felirt', 'hiany', 'A felírt méretarány nem egyezik', 'A rajz 1:' + elt.join (', 1:') + ', a lapon 1:' + Object.keys (vanSz).join (', 1:') + ' áll.', k ? 'MÉK VII. 2.3' : 'MÉK VI. 1.3 c)');
         RJ_SZABALY.forEach (function (s) {
           if (s[1] !== fj || (k && s[4] === '–') || (s[6] && !s[6] (c))) return;
           var e = s[5] ? s[5] (c) : ['szem', '']; U (cs, s[0], e[0], s[2], e[1], fej + (k ? s[4] : s[3]));
@@ -224,12 +247,22 @@ function RjVizsgal () {
 }
 function RjDb () { return RjVizsgal ().filter (function (x) { return x.pont === 'hiany' || x.pont === 'figy'; }).length; }
 
+// Laponként olvas, közben az Archicad használható marad. A már beolvasott nézeteket nem kéri újra.
 function RjIndit () {
   if (!window.MLE.Rajzlapok) return Promise.resolve ();
-  rjAll.fut = true; rjAll.uzenet = ''; if (akt === 'rajz') SzerkRajz ();
-  return window.MLE.Rajzlapok (RjLapok ().map (function (t) { return t.kulcs; }).join ('\n')).then (function (j) {
-    rajzAdat = JSON.parse (j); rjAll.ideje = new Date ().toISOString (); MemoTorol ();
-  }).catch (function () { rjAll.uzenet = 'A tervlapok tartalma nem olvasható.'; }).then (function () { rjAll.fut = false; if (akt === 'rajz') SzerkRajz (); FulRajz (); });
+  var futas = ++rjAll.futas, l = RjLapok (), i = 0, uj = { lapok: [], forrasok: {} };
+  rjAll.fut = true; rjAll.uzenet = ''; rjAll.halad = ''; if (akt === 'rajz') SzerkRajz ();
+  function Kov () {
+    if (futas !== rjAll.futas || i >= l.length) return Promise.resolve ();
+    rjAll.halad = (i + 1) + ' / ' + l.length + ' lap: ' + l[i].sor[1]; if ($ ('rjHalad')) $ ('rjHalad').textContent = rjAll.halad;
+    return Szunet ().then (function () { return window.MLE.Rajzlapok ([l[i].kulcs].concat (Object.keys (uj.forrasok).map (function (x) { return '!' + x; })).join ('\n')); }).then (function (j) {
+      j = JSON.parse (j); uj.lapok = uj.lapok.concat (j.lapok); Object.keys (j.forrasok).forEach (function (k) { if (!uj.forrasok[k]) uj.forrasok[k] = j.forrasok[k]; }); i++;
+      return Kov ();
+    });
+  }
+  return Kov ().then (function () { if (futas !== rjAll.futas) return; rajzAdat = uj; rjAll.ideje = new Date ().toISOString (); MemoTorol (); })
+    .catch (function () { if (futas === rjAll.futas) rjAll.uzenet = 'A tervlapok tartalma nem olvasható.'; })
+    .then (function () { if (futas !== rjAll.futas) return; rjAll.fut = false; if (akt === 'rajz') SzerkRajz (); FulRajz (); });
 }
 
 // --- Felület -------------------------------------------------------------------------------
@@ -249,7 +282,7 @@ function RjSzerk () {
     '<div class="gsor"><span class="vag"><button data-m="rjfazis" data-k="e" class="' + (f === 'e' ? 'akt' : '') + '">Engedélyezési terv</button><button data-m="rjfazis" data-k="k" class="' + (f === 'k' ? 'akt' : '') + '">Kiviteli terv</button></span><button data-m="rjujra">Újrafuttatás</button><span class="halv">' + (m ? 'Vizsgált mappa: ' + Esc (m.nev) + ', ' + RjLapok ().length + ' lap. ' : '') + '</span><button class="link" data-m="lap" data-l="tervjegyzek">Másik mappa, lapok kihagyása</button></div>' + (rjAll.uzenet ? '<div class="uzi figy">' + Esc (rjAll.uzenet) + '</div>' : '');
   if (!RjLapok ().length) return h + '<div class="uzi">Nincs vizsgálható tervlap. A Műleírás „Tervlapok jegyzéke” fejezetében válaszd ki a tervlapok mappáját.</div>';
   if (!window.MLE.Rajzlapok) return h;
-  if (rjAll.fut || !rajzAdat) return h + (rjAll.uzenet ? '' : '<p class="halv">A tervlapok olvasása… Sok lapnál eltarthat egy ideig.</p>');
+  if (rjAll.fut || !rajzAdat) return h + (rjAll.uzenet ? '' : '<p>A tervlapok olvasása: <span id="rjHalad">' + Esc (rjAll.halad) + '</span></p>');
   var l = RjVizsgal (), C = function (cs) { return l.filter (function (x) { return x.cs === cs; }); };
   h += RjCsoport ('Megvan-e minden rajz', C ('kor'), 'kor') + RjCsoport ('Tervpecsét', C ('pecset'), 'pecset');
   RjKeszlet ().forEach (function (x) { var r = C ('l:' + x.kulcs); if (r.length) h += RjCsoport (x.cim, r, x.kulcs); });
@@ -259,5 +292,5 @@ function RjElfogad (kulcs, be) {
   var x = RjVizsgal ().filter (function (y) { return y.kulcs === kulcs; })[0]; if (!x) return;
   doc.rajz = doc.rajz || {}; doc.rajz.ok = doc.rajz.ok || {};
   if (be) doc.rajz.ok[kulcs] = x.megj || '-'; else delete doc.rajz.ok[kulcs];
-  var s = $ ('szerk'), y = s.scrollTop; Valtozas (true); s.scrollTop = y;
+  tvTart = true; var s = $ ('szerk'), y = s.scrollTop; Valtozas (true); s.scrollTop = y; tvTart = false;
 }
