@@ -371,7 +371,7 @@ function TvIndit () {
   tvAll.fut = true; tvAll.uzenet = ''; if (akt === 'tervell') SzerkRajz ();
   return window.MLE.Geometria ().then (function (j) {
     geo = JSON.parse (j); tvAll.fut = false; tvAll.ideje = new Date ().toISOString (); MemoTorol ();
-  }).catch (function () { tvAll.fut = false; tvAll.uzenet = 'A modell mértani adatai nem olvashatók.'; }).then (function () { if (akt === 'tervell') SzerkRajz (); });
+  }).catch (function () { tvAll.fut = false; tvAll.uzenet = 'A modell mértani adatai nem olvashatók.'; }).then (function () { if (akt === 'tervell') SzerkRajz (); FulRajz (); });
 }
 
 // --- Felület -------------------------------------------------------------------------------------
@@ -397,7 +397,7 @@ function TvCsoport (l, elo) {
 }
 function TvSzerk () { return '<div class="tvlap">' + TvTartalom () + '</div>'; }
 function TvTartalom () {
-  var h = '<div class="lapfej"><h1>Tervellenőrzés</h1><div class="jog">A modellből számol, a modellt nem módosítja. Segédlet, a tervező felelősségét nem váltja ki.</div></div>' + (tvAll.uzenet ? '<div class="uzi figy">' + Esc (tvAll.uzenet) + '</div>' : '');
+  var h = '<div class="lapfej"><h1>Tervek a modellből</h1><div class="jog">A modellből számol, a modellt nem módosítja. Segédlet, a tervező felelősségét nem váltja ki.</div></div>' + (tvAll.uzenet ? '<div class="uzi figy">' + Esc (tvAll.uzenet) + '</div>' : '');
   if (tvAll.fut || !geo) return h + '<p class="halv">' + (tvAll.uzenet ? '' : 'A modell vizsgálata…') + '</p><div class="gsor"><button data-m="tvujra">Újrafuttatás</button></div>';
   var l = TvEredmeny (), N = function (e, k) { return l.filter (function (t) { return t.eredmeny === e && !!t.kerdes === !!k; }); }, hiba = N ('hiba'), tiszt = N ('tisztazando'), jo = N ('jo').concat (N ('jo', true)), nem = N ('nem_erinti').concat (N ('nem_erinti', true)), ker = N ('tisztazando', true);
   var ful = [['nyitott', 'Hiba és tisztázandó', hiba.length + tiszt.length], ['kerdes', 'Kérdés a tervezőnek', ker.length], ['jo', 'Rendben', jo.length], ['nem', 'Nem érinti', nem.length]];

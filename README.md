@@ -44,3 +44,5 @@ Alap: Graphisoft `archicad-addon-cmake` sablon és az AC27 DevKit `Browser_Contr
 - `RFIX/Images/TervellLista.js`: a 301 tételes szabálylista. Az `all` mező a szöveg állapota: „Kivonatból” és „Pótolandó” szabálynál az eltérés csak tisztázandó.
 - `RFIX/Images/MuleirasTervell.js`: a vizsgálat és a felület. Első kör: F05–F07, F19, H20, I03–I05, I07, I08, I13, I15, I24, I25, J17, K01, K03, K09, K10, K22, K32, valamint a meglévő `Vizsgalatok ()`.
 - A kézi döntések a dokumentumban (`doc.tervell`), a mért értékhez kötve.
+
+Az ablak fülei: Projekt (adatlap, döntések, tervezők, Architools), Műleírás (fejezetek, stílus), Ellenőrzés (műleírás és jogszabály, tervek a modellből). A felosztás a `FULEK` a Muleiras.js-ben.
