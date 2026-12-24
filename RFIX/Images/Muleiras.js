@@ -570,6 +570,8 @@ function ErtekSorok () {
 // --- Blokkok: ebből készül az előnézet, a Word és a PDF ----------------------------------
 function Menny (n, me) { return F (n, n % 1 ? 2 : 0) + ' ' + me; }
 function P (s) { return { t: 'p', s: s }; }
+// A sor kiemelt jelzése (sor.kiemelt = true) halványszürke hátteret ad az előnézetben, a PDF-ben és a Wordben
+var KIEMELT = '#eeeeee';
 function T (fej, sorok, szel, ig, ossz) { return { t: 'tabla', fej: fej, sorok: sorok, szel: szel, ig: ig || [], ossz: !!ossz }; }
 function SzovegBlokk (szoveg) {
   var b = [], ul = null;
@@ -667,7 +669,7 @@ function Blokkok (id) {
       })), [32, 20, 30, 18], []));
       return b.concat (sz);
     case 'szakkerdes': {
-      b.push (T (['Feltétel', 'Fennáll', 'Szakkérdés'], SZAKKERDESEK.map (function (s) { var v = SzakValasz (s[0]); return [s[1], v === true ? { s: 'Igen', vastag: 1 } : v === false ? 'Nem' : Hanyzik ('?'), s[2]]; }), [58, 13, 29], []));
+      b.push (T (['Feltétel', 'Fennáll', 'Szakkérdés'], SZAKKERDESEK.map (function (s) { var v = SzakValasz (s[0]), r = [s[1], v === true ? { s: 'Igen', vastag: 1 } : v === false ? 'Nem' : Hanyzik ('?'), s[2]]; r.kiemelt = v === true; return r; }), [58, 13, 29], []));
       return b.concat (sz);
     }
     case 'asvany': {
@@ -1126,7 +1128,7 @@ function BlokkHtml (b) {
     case 'alairas': return '<div class="alair">' + Inline (b.s) + '</div>';
     case 'oldal': return '<hr>';
     case 'tabla': return '<table' + (b.suru ? ' class="suru"' : '') + '><colgroup>' + b.szel.map (function (w) { return '<col style="width:' + w + '%">'; }).join ('') + '</colgroup>' + (b.fej ? '<tr>' + b.fej.map (function (x, i) { return '<th' + (b.ig[i] === 'j' ? ' class="j"' : '') + '>' + Esc (x) + '</th>'; }).join ('') + '</tr>' : '') +
-      b.sorok.map (function (r, ri) { return '<tr' + (b.ossz && ri === b.sorok.length - 1 ? ' class="ossz"' : '') + '>' + b.szel.map (function (w, i) { var c = r[i], o = c && typeof c === 'object' ? c : { s: c == null ? '' : c }, k = (b.ig[i] === 'j' ? 'j ' : '') + (o.rossz ? 'rossz' : ''), t = Inline (String (o.s)); return '<td class="' + k + '">' + (b.ig[i] === 'f' || o.vastag ? '<b>' + t + '</b>' : t) + '</td>'; }).join ('') + '</tr>'; }).join ('') + '</table>';
+      b.sorok.map (function (r, ri) { return '<tr' + (b.ossz && ri === b.sorok.length - 1 ? ' class="ossz"' : r.kiemelt ? ' class="kiemelt"' : '') + '>' + b.szel.map (function (w, i) { var c = r[i], o = c && typeof c === 'object' ? c : { s: c == null ? '' : c }, k = (b.ig[i] === 'j' ? 'j ' : '') + (o.rossz ? 'rossz' : ''), t = Inline (String (o.s)); return '<td class="' + k + '">' + (b.ig[i] === 'f' || o.vastag ? '<b>' + t + '</b>' : t) + '</td>'; }).join ('') + '</tr>'; }).join ('') + '</table>';
   }
   return '';
 }
@@ -1276,7 +1278,7 @@ function PdfTabla (b, szeles) {
   szeles = szeles || LAPSZEL;
   var hatar = function (i, node) { return b.fej && i === 1 ? 1 : i === 0 || i === node.table.body.length ? 0 : 0.5; };
   return { margin: b.suru ? [0, 0, 0, 5] : [0, 3, 0, 10], lineHeight: b.suru ? 1 : undefined, table: { headerRows: b.fej ? 1 : 0, keepWithHeaderRows: b.fej ? 1 : 0, dontBreakRows: true, widths: b.szel.map (function (w) { return w / 100 * szeles - 8; }), body: (b.fej ? [b.fej.map (function (x, i) { return { text: x, bold: true, alignment: b.ig[i] === 'j' ? 'right' : 'left' }; })] : []).concat (b.sorok.map (function (r, ri) {
-    return b.szel.map (function (w, i) { var c = Cella (r[i]); return { text: Darabok (c.s).map (function (d) { return { text: d.s, bold: d.b || undefined }; }), bold: !!(c.vastag || c.rossz || b.ig[i] === 'f' || (b.ossz && ri === b.sorok.length - 1)), color: c.rossz ? '#a32020' : undefined, alignment: b.ig[i] === 'j' ? 'right' : 'left', noWrap: (b.suru && i === 0) || undefined }; });
+    return b.szel.map (function (w, i) { var c = Cella (r[i]); return { text: Darabok (c.s).map (function (d) { return { text: d.s, bold: d.b || undefined }; }), bold: !!(c.vastag || c.rossz || b.ig[i] === 'f' || (b.ossz && ri === b.sorok.length - 1)), color: c.rossz ? '#a32020' : undefined, alignment: b.ig[i] === 'j' ? 'right' : 'left', fillColor: r.kiemelt ? KIEMELT : undefined, noWrap: (b.suru && i === 0) || undefined }; });
   })) }, layout: { hLineWidth: b.suru ? function () { return 0; } : hatar, vLineWidth: function () { return 0; }, hLineColor: function (i) { return b.fej && i === 1 ? '#666666' : '#d0d0d0'; }, paddingLeft: function () { return 4; }, paddingRight: function () { return 4; }, paddingTop: function () { return b.suru ? 0.4 : 3; }, paddingBottom: function () { return b.suru ? 0.4 : 3; } }, fontSize: doc.stilus.meret - (szeles < LAPSZEL ? 1.5 : 1) };
 }
 function PdfBlokk (b, szeles) {
@@ -1357,7 +1359,7 @@ function WordKeszit () {
       function Sor (r, fej, ossz, egyben) {
         return new D.TableRow ({ tableHeader: fej, cantSplit: true, children: w.map (function (x, i) {
           var o = Cella (r[i]);
-          return new D.TableCell ({ width: { size: x, type: D.WidthType.DXA }, margins: { top: b.suru ? 0 : 50, bottom: b.suru ? 0 : 50, left: 80, right: 80 }, borders: { top: nincs, left: nincs, right: nincs, bottom: ossz || b.suru ? nincs : { style: D.BorderStyle.SINGLE, size: fej ? 8 : 4, color: fej ? '666666' : 'D0D0D0' } },
+          return new D.TableCell ({ width: { size: x, type: D.WidthType.DXA }, shading: r.kiemelt ? { type: D.ShadingType.CLEAR, color: 'auto', fill: KIEMELT.replace ('#', '') } : undefined, margins: { top: b.suru ? 0 : 50, bottom: b.suru ? 0 : 50, left: 80, right: 80 }, borders: { top: nincs, left: nincs, right: nincs, bottom: ossz || b.suru ? nincs : { style: D.BorderStyle.SINGLE, size: fej ? 8 : 4, color: fej ? '666666' : 'D0D0D0' } },
             children: [Bek (o.s, { style: b.suru ? 'Reteg' : 'Tablazat', keepNext: !!egyben, alignment: b.ig[i] === 'j' ? D.AlignmentType.RIGHT : D.AlignmentType.LEFT }, { bold: !!(fej || ossz || o.vastag || o.rossz || b.ig[i] === 'f'), color: o.rossz ? 'A32020' : undefined })] });
         }) });
       }
