@@ -1,0 +1,587 @@
+#include "Terv.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "document.h"
+#include "writer.h"
+#include "stringbuffer.h"
+
+namespace Terv {
+
+typedef rapidjson::Writer<rapidjson::StringBuffer> Iro;
+
+struct Pont { double x; double y; };
+
+struct Test {
+	std::vector<Pont>	burok;		// az alaprajzi vetület domború burka
+	double				z0 = 0.0;
+	double				z1 = 0.0;
+	bool				van = false;
+};
+
+static std::string Utf8 (const GS::UniString& u)
+{
+	return std::string (u.ToCStr (CC_UTF8).Get ());
+}
+
+static double Kerek (double v)
+{
+	return std::isfinite (v) ? std::round (v * 10000.0) / 10000.0 : 0.0;
+}
+
+static void Szam (Iro& w, const char* nev, double v)
+{
+	w.Key (nev);
+	w.Double (Kerek (v));
+}
+
+static void Egesz (Iro& w, const char* nev, int v)
+{
+	w.Key (nev);
+	w.Int (v);
+}
+
+static void Mezo (Iro& w, const char* nev, const std::string& v)
+{
+	w.Key (nev);
+	w.String (v.c_str (), (rapidjson::SizeType) v.size ());
+}
+
+static void Azonosito (Iro& w, const char* nev, const API_Guid& g)
+{
+	Mezo (w, nev, Utf8 (APIGuidToString (g)));
+}
+
+static void PontIr (Iro& w, double x, double y)
+{
+	w.StartArray ();
+	w.Double (Kerek (x));
+	w.Double (Kerek (y));
+	w.EndArray ();
+}
+
+static void PontokIr (Iro& w, const char* nev, const std::vector<Pont>& l)
+{
+	w.Key (nev);
+	w.StartArray ();
+	for (const Pont& p : l)
+		PontIr (w, p.x, p.y);
+	w.EndArray ();
+}
+
+// --- Mértan ----------------------------------------------------------------------------
+
+static std::vector<Pont> Burok (std::vector<Pont> p)
+{
+	std::sort (p.begin (), p.end (), [] (const Pont& a, const Pont& b) { return a.x < b.x || (a.x == b.x && a.y < b.y); });
+	p.erase (std::unique (p.begin (), p.end (), [] (const Pont& a, const Pont& b) { return a.x == b.x && a.y == b.y; }), p.end ());
+	if (p.size () < 3)
+		return p;
+	auto kereszt = [] (const Pont& o, const Pont& a, const Pont& b) { return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x); };
+	std::vector<Pont> h (2 * p.size ());
+	size_t k = 0;
+	for (size_t i = 0; i < p.size (); ++i) {
+		while (k >= 2 && kereszt (h[k - 2], h[k - 1], p[i]) <= 1e-9)
+			--k;
+		h[k++] = p[i];
+	}
+	for (size_t i = p.size () - 1, t = k + 1; i > 0; --i) {
+		while (k >= t && kereszt (h[k - 2], h[k - 1], p[i - 1]) <= 1e-9)
+			--k;
+		h[k++] = p[i - 1];
+	}
+	h.resize (k - 1);
+	return h;
+}
+
+// Az elem 3D-testeinek alaprajzi burka és magassági határai
+static Test ElemTest (const API_Elem_Head& fej)
+{
+	Test t;
+	API_ElemInfo3D info = {};
+	if (ACAPI_ModelAccess_Get3DInfo (fej, &info) != NoError)
+		return t;
+	std::vector<Pont> pontok;
+	for (Int32 b = info.fbody; b > 0 && b <= info.lbody; ++b) {
+		API_Component3D k = {};
+		k.header.typeID = API_BodyID;
+		k.header.index = b;
+		if (ACAPI_ModelAccess_GetComponent (&k) != NoError || k.body.nPgon == 0)
+			continue;
+		const API_BodyType test = k.body;
+		const double* m = test.tranmat.tmx;
+		for (Int32 v = 1; v <= test.nVert; ++v) {
+			API_Component3D c = {};
+			c.header.typeID = API_VertID;
+			c.header.index = v;
+			if (ACAPI_ModelAccess_GetComponent (&c) != NoError)
+				continue;
+			const double x = m[0] * c.vert.x + m[1] * c.vert.y + m[2] * c.vert.z + m[3];
+			const double y = m[4] * c.vert.x + m[5] * c.vert.y + m[6] * c.vert.z + m[7];
+			const double z = m[8] * c.vert.x + m[9] * c.vert.y + m[10] * c.vert.z + m[11];
+			if (!t.van) {
+				t.z0 = t.z1 = z;
+				t.van = true;
+			}
+			t.z0 = std::min (t.z0, z);
+			t.z1 = std::max (t.z1, z);
+			Pont p = { Kerek (x), Kerek (y) };
+			pontok.push_back (p);
+		}
+		if (pontok.size () > 4000)
+			pontok = Burok (pontok);
+	}
+	t.burok = Burok (pontok);
+	return t;
+}
+
+static void TestIr (Iro& w, const Test& t)
+{
+	if (!t.van)
+		return;
+	PontokIr (w, "p", t.burok);
+	Szam (w, "z0", t.z0);
+	Szam (w, "z1", t.z1);
+}
+
+// Két pont közti ív közbenső pontjai
+static void IvPontok (const API_Coord& a, const API_Coord& b, double szog, std::vector<Pont>& ki)
+{
+	const double dx = b.x - a.x;
+	const double dy = b.y - a.y;
+	const double h = std::sqrt (dx * dx + dy * dy);
+	if (h < 1e-6 || std::fabs (szog) < 1e-4)
+		return;
+	const double t = h / 2.0 / std::tan (szog / 2.0);
+	const double kx = (a.x + b.x) / 2.0 - dy / h * t;
+	const double ky = (a.y + b.y) / 2.0 + dx / h * t;
+	const int n = std::max (2, (int) std::ceil (std::fabs (szog) / 0.2));
+	for (int i = 1; i < n; ++i) {
+		const double f = szog * i / n;
+		Pont p = { kx + (a.x - kx) * std::cos (f) - (a.y - ky) * std::sin (f), ky + (a.x - kx) * std::sin (f) + (a.y - ky) * std::cos (f) };
+		ki.push_back (p);
+	}
+}
+
+// Sokszög a memóból: az első a külső kontúr, a többi lyuk. A csúcsok 1-től számozódnak, a kontúr zárva van.
+static std::vector<std::vector<Pont>> Konturok (const API_ElementMemo& memo)
+{
+	std::vector<std::vector<Pont>> ki;
+	if (memo.coords == nullptr || memo.pends == nullptr)
+		return ki;
+	const Int32 nPont = (Int32) (BMGetHandleSize (reinterpret_cast<GSHandle> (memo.coords)) / sizeof (API_Coord));
+	const Int32 nVeg = (Int32) (BMGetHandleSize (reinterpret_cast<GSHandle> (memo.pends)) / sizeof (Int32));
+	const Int32 nIv = memo.parcs == nullptr ? 0 : (Int32) (BMGetHandleSize (reinterpret_cast<GSHandle> (memo.parcs)) / sizeof (API_PolyArc));
+	for (Int32 k = 1; k < nVeg; ++k) {
+		const Int32 elso = (*memo.pends)[k - 1] + 1;
+		const Int32 utolso = (*memo.pends)[k];
+		std::vector<Pont> l;
+		for (Int32 i = elso; i < utolso && i + 1 < nPont; ++i) {
+			const API_Coord& a = (*memo.coords)[i];
+			Pont p = { a.x, a.y };
+			l.push_back (p);
+			for (Int32 j = 0; j < nIv; ++j) {
+				if ((*memo.parcs)[j].begIndex == i)
+					IvPontok (a, (*memo.coords)[i + 1], (*memo.parcs)[j].arcAngle, l);
+			}
+		}
+		if (l.size () >= 3)
+			ki.push_back (l);
+	}
+	return ki;
+}
+
+static void KonturokIr (Iro& w, const API_Guid& g)
+{
+	API_ElementMemo memo = {};
+	std::vector<std::vector<Pont>> k;
+	if (ACAPI_Element_GetMemo (g, &memo, APIMemoMask_Polygon) == NoError)
+		k = Konturok (memo);
+	ACAPI_DisposeElemMemoHdls (&memo);
+	if (!k.empty ())
+		PontokIr (w, "p", k[0]);
+	w.Key ("ly");
+	w.StartArray ();
+	for (size_t i = 1; i < k.size (); ++i) {
+		w.StartArray ();
+		for (const Pont& p : k[i])
+			PontIr (w, p.x, p.y);
+		w.EndArray ();
+	}
+	w.EndArray ();
+}
+
+// --- Elemek ------------------------------------------------------------------------------
+
+typedef std::map<int, double> SzintMagassag;
+
+static SzintMagassag Szintek ()
+{
+	SzintMagassag m;
+	API_StoryInfo sz = {};
+	if (ACAPI_ProjectSetting_GetStorySettings (&sz) == NoError && sz.data != nullptr) {
+		for (short i = 0; i <= sz.lastStory - sz.firstStory; ++i)
+			m[(*sz.data)[i].index] = (*sz.data)[i].level;
+		BMKillHandle (reinterpret_cast<GSHandle*> (&sz.data));
+	}
+	return m;
+}
+
+static double SzintZ (const SzintMagassag& m, int i)
+{
+	auto it = m.find (i);
+	return it == m.end () ? 0.0 : it->second;
+}
+
+static std::string ElemNev (const API_Guid& g)
+{
+	GS::UniString id;
+	ACAPI_Element_GetElementInfoString (&g, &id);
+	return Utf8 (id);
+}
+
+static std::string AttrNev (API_AttrTypeID tipus, const API_AttributeIndex& index)
+{
+	GS::UniString nev;
+	API_Attribute a = {};
+	a.header.typeID = tipus;
+	a.header.index = index;
+	a.header.uniStringNamePtr = &nev;
+	if (ACAPI_Attribute_Get (&a) != NoError)
+		return std::string ();
+	return Utf8 (nev);
+}
+
+static std::string KonyvtariNev (Int32 index)
+{
+	static std::map<Int32, std::string> nevek;
+	API_LibPart lp = {};
+	lp.index = index;
+	std::string nev;
+	if (ACAPI_LibraryPart_Get (&lp) == NoError)
+		nev = Utf8 (GS::UniString (lp.docu_UName));
+	delete lp.location;
+	return nev;
+}
+
+// Egy elemtípus minden látható eleme a megadott kulcs alatt
+static void Lista (Iro& w, const char* kulcs, API_ElemTypeID tipus, const std::function<void (const API_Element&)>& ir)
+{
+	w.Key (kulcs);
+	w.StartArray ();
+	GS::Array<API_Guid> lista;
+	ACAPI_Element_GetElemList (tipus, &lista);
+	for (const API_Guid& g : lista) {
+		if (!ACAPI_Element_Filter (g, APIFilt_OnVisLayer))
+			continue;
+		API_Element e = {};
+		e.header.guid = g;
+		if (ACAPI_Element_Get (&e) != NoError)
+			continue;
+		w.StartObject ();
+		Azonosito (w, "g", g);
+		Egesz (w, "sz", e.header.floorInd);
+		ir (e);
+		w.EndObject ();
+	}
+	w.EndArray ();
+}
+
+static API_Coord LepcsoPont (const API_Plane3D& s, const API_Coord& c)
+{
+	API_Coord p;
+	p.x = s.basePoint.x + s.axisX.x * c.x + s.axisY.x * c.y;
+	p.y = s.basePoint.y + s.axisX.y * c.x + s.axisY.y * c.y;
+	return p;
+}
+
+static Int32 VonalVege (API_Coord** coords, Int32** pends)
+{
+	if (coords == nullptr)
+		return 0;
+	const Int32 n = (Int32) (BMGetHandleSize (reinterpret_cast<GSHandle> (coords)) / sizeof (API_Coord));
+	if (pends != nullptr && BMGetHandleSize (reinterpret_cast<GSHandle> (pends)) / sizeof (Int32) > 1 && (*pends)[1] < n)
+		return (*pends)[1];
+	return n - 1;
+}
+
+static void Lepcso (Iro& w, const API_Element& e)
+{
+	Mezo (w, "id", ElemNev (e.header.guid));
+	Egesz (w, "fok", (int) e.stair.stepNum);
+	Egesz (w, "jarolap", (int) e.stair.treadNum);
+	Szam (w, "m", e.stair.riserHeight);
+	Szam (w, "kar", e.stair.flightWidth);
+	Szam (w, "h", e.stair.totalHeight);
+	Szam (w, "z", e.stair.basePlane.basePoint.z);
+
+	API_ElementMemo memo = {};
+	if (ACAPI_Element_GetMemo (e.header.guid, &memo, APIMemoMask_All) == NoError) {
+		// járóvonal: pontok és a szakaszok fajtája (0 lépcsőfok, 1 pihenő)
+		const API_StairPolylineData& v = memo.stairWalkingLine;
+		const Int32 vege = VonalVege (v.coords, v.pends);
+		w.Key ("jv");
+		w.StartArray ();
+		for (Int32 i = 1; i <= vege; ++i) {
+			const API_Coord p = LepcsoPont (e.stair.basePlane, (*v.coords)[i]);
+			PontIr (w, p.x, p.y);
+		}
+		w.EndArray ();
+		w.Key ("jvt");
+		w.StartArray ();
+		const Int32 nEl = v.edgeData == nullptr ? 0 : (Int32) (BMGetPtrSize (reinterpret_cast<GSPtr> (v.edgeData)) / sizeof (API_StairPolylineEdgeData));
+		for (Int32 i = 1; i < vege; ++i)
+			w.Int (i < nEl && v.edgeData[i].segmentType != APIST_StepsSegment ? 1 : 0);
+		w.EndArray ();
+		for (int o = 0; o < 2; ++o) {
+			const API_StairBoundaryData& b = memo.stairBoundary[o];
+			const Int32 bv = VonalVege (b.coords, b.pends);
+			w.Key (o == 0 ? "bal" : "jobb");
+			w.StartArray ();
+			for (Int32 i = 1; i <= bv; ++i) {
+				const API_Coord p = LepcsoPont (e.stair.basePlane, (*b.coords)[i]);
+				PontIr (w, p.x, p.y);
+			}
+			w.EndArray ();
+		}
+	}
+	ACAPI_DisposeElemMemoHdls (&memo);
+}
+
+static void Korlat (Iro& w, const API_Element& e, double szintZ)
+{
+	Szam (w, "z", szintZ + e.railing.bottomOffset);
+	Szam (w, "mag", e.railing.defSegment.height);
+	API_ElementMemo memo = {};
+	if (ACAPI_Element_GetMemo (e.header.guid, &memo, APIMemoMask_Polygon | APIMemoMask_RailingSegment | APIMemoMask_RailingNode) == NoError) {
+		w.Key ("v");
+		w.StartArray ();
+		if (memo.coords != nullptr) {
+			const Int32 n = std::min ((Int32) (BMGetHandleSize (reinterpret_cast<GSHandle> (memo.coords)) / sizeof (API_Coord)) - 1, (Int32) e.railing.nVertices);
+			for (Int32 i = 1; i <= n; ++i)
+				PontIr (w, (*memo.coords)[i].x, (*memo.coords)[i].y);
+		}
+		w.EndArray ();
+		w.Key ("mk");			// szakaszonkénti magasság
+		w.StartArray ();
+		if (memo.railingSegments != nullptr) {
+			const UInt32 n = std::min ((UInt32) (BMGetPtrSize (reinterpret_cast<GSPtr> (memo.railingSegments)) / sizeof (API_RailingSegmentType)), e.railing.nSegments);
+			for (UInt32 i = 0; i < n; ++i)
+				w.Double (memo.railingSegments[i].visible ? Kerek (memo.railingSegments[i].height) : 0.0);
+		}
+		w.EndArray ();
+		w.Key ("cs");			// csomópontok emelése
+		w.StartArray ();
+		if (memo.railingNodes != nullptr) {
+			const UInt32 n = std::min ((UInt32) (BMGetPtrSize (reinterpret_cast<GSPtr> (memo.railingNodes)) / sizeof (API_RailingNodeType)), e.railing.nNodes);
+			for (UInt32 i = 0; i < n; ++i)
+				w.Double (Kerek (memo.railingNodes[i].elevation));
+		}
+		w.EndArray ();
+	}
+	ACAPI_DisposeElemMemoHdls (&memo);
+}
+
+static void Kapcsolat (Iro& w, const API_Guid& g)
+{
+	API_CWPanelRelation r = {};
+	w.Key ("zk");
+	w.StartArray ();
+	if (ACAPI_Element_GetRelations (g, API_ElemType (API_ZoneID), &r) == NoError) {
+		for (const API_Guid& z : { r.fromRoom, r.toRoom }) {
+			if (z != APINULLGuid)
+				w.String (Utf8 (APIGuidToString (z)).c_str ());
+		}
+	}
+	w.EndArray ();
+}
+
+// Ablak vagy ajtó (azonos szerkezet)
+static void Nyilas (Iro& w, const API_Element& e, const SzintMagassag& szintek)
+{
+	const API_WindowType& n = e.header.type.typeID == API_DoorID ? reinterpret_cast<const API_WindowType&> (e.door) : e.window;
+	Mezo (w, "id", ElemNev (e.header.guid));
+	Mezo (w, "nev", KonyvtariNev (n.openingBase.libInd));
+	Szam (w, "sze", n.openingBase.width);
+	Szam (w, "mag", n.openingBase.height);
+	Szam (w, "par", n.lower);
+	API_Element fal = {};
+	fal.header.guid = n.owner;
+	if (ACAPI_Element_Get (&fal) == NoError && fal.header.type.typeID == API_WallID) {
+		Azonosito (w, "fal", n.owner);
+		const double hx = fal.wall.endC.x - fal.wall.begC.x;
+		const double hy = fal.wall.endC.y - fal.wall.begC.y;
+		const double h = std::sqrt (hx * hx + hy * hy);
+		if (h > 1e-6 && std::fabs (fal.wall.angle) < 1e-6) {
+			w.Key ("k");
+			PontIr (w, fal.wall.begC.x + hx / h * n.objLoc, fal.wall.begC.y + hy / h * n.objLoc);
+			w.Key ("ir");
+			PontIr (w, hx / h, hy / h);
+		}
+		Szam (w, "fv", fal.wall.thickness);
+		Szam (w, "z", SzintZ (szintek, fal.header.floorInd) + fal.wall.bottomOffset + n.lower);
+	}
+	const Test t = ElemTest (e.header);
+	if (t.van) {
+		Szam (w, "bz0", t.z0);
+		Szam (w, "bz1", t.z1);
+	}
+	Kapcsolat (w, e.header.guid);
+}
+
+static void Terep (Iro& w, const API_Element& e, double szintZ)
+{
+	const double alap = szintZ + e.mesh.level;
+	API_ElementMemo memo = {};
+	w.Key ("pt");
+	w.StartArray ();
+	if (ACAPI_Element_GetMemo (e.header.guid, &memo, APIMemoMask_Polygon | APIMemoMask_MeshPolyZ | APIMemoMask_MeshLevel) == NoError) {
+		auto ir = [&] (double x, double y, double z) {
+			w.StartArray ();
+			w.Double (Kerek (x));
+			w.Double (Kerek (y));
+			w.Double (Kerek (z));
+			w.EndArray ();
+		};
+		if (memo.coords != nullptr && memo.meshPolyZ != nullptr) {
+			const Int32 n = std::min ((Int32) (BMGetHandleSize (reinterpret_cast<GSHandle> (memo.coords)) / sizeof (API_Coord)), (Int32) (BMGetHandleSize (reinterpret_cast<GSHandle> (memo.meshPolyZ)) / sizeof (double)));
+			for (Int32 i = 1; i < n; ++i)
+				ir ((*memo.coords)[i].x, (*memo.coords)[i].y, alap + (*memo.meshPolyZ)[i]);
+		}
+		if (memo.meshLevelCoords != nullptr) {
+			const Int32 n = (Int32) (BMGetHandleSize (reinterpret_cast<GSHandle> (memo.meshLevelCoords)) / sizeof (API_MeshLevelCoord));
+			for (Int32 i = 0; i < n; ++i)
+				ir ((*memo.meshLevelCoords)[i].c.x, (*memo.meshLevelCoords)[i].c.y, alap + (*memo.meshLevelCoords)[i].c.z);
+		}
+	}
+	w.EndArray ();
+	ACAPI_DisposeElemMemoHdls (&memo);
+	KonturokIr (w, e.header.guid);
+}
+
+GS::UniString Geometria ()
+{
+	rapidjson::StringBuffer sb;
+	Iro w (sb);
+	const SzintMagassag szintek = Szintek ();
+
+	API_DatabaseInfo eredeti = {};
+	API_DatabaseInfo alaprajz = {};
+	alaprajz.typeID = APIWind_FloorPlanID;
+	const bool valtott = ACAPI_Database_GetCurrentDatabase (&eredeti) == NoError && ACAPI_Database_ChangeCurrentDatabase (&alaprajz) == NoError;
+
+	w.StartObject ();
+	Lista (w, "zonak", API_ZoneID, [&] (const API_Element& e) {
+		Mezo (w, "id", ElemNev (e.header.guid));
+		Mezo (w, "nev", Utf8 (GS::UniString (e.zone.roomName)));
+		Mezo (w, "szam", Utf8 (GS::UniString (e.zone.roomNoStr)));
+		Szam (w, "z", SzintZ (szintek, e.header.floorInd) + e.zone.roomBaseLev);
+		Szam (w, "mag", e.zone.roomHeight);
+		KonturokIr (w, e.header.guid);
+	});
+	Lista (w, "falak", API_WallID, [&] (const API_Element& e) {
+		Szam (w, "v", e.wall.thickness);
+		Test t = ElemTest (e.header);
+		if (!t.van) {			// nincs a 3D-modellben: a referenciavonal
+			t.burok = { { e.wall.begC.x, e.wall.begC.y }, { e.wall.endC.x, e.wall.endC.y } };
+			t.z0 = SzintZ (szintek, e.header.floorInd) + e.wall.bottomOffset;
+			t.z1 = t.z0 + e.wall.height;
+			t.van = true;
+		}
+		TestIr (w, t);
+		if (std::fabs (e.wall.angle) > 1e-6) {
+			std::vector<Pont> iv = { { e.wall.begC.x, e.wall.begC.y } };
+			IvPontok (e.wall.begC, e.wall.endC, e.wall.angle, iv);
+			iv.push_back ({ e.wall.endC.x, e.wall.endC.y });
+			PontokIr (w, "iv", iv);
+		}
+	});
+	Lista (w, "oszlopok", API_ColumnID, [&] (const API_Element& e) {
+		Mezo (w, "id", ElemNev (e.header.guid));
+		TestIr (w, ElemTest (e.header));
+	});
+	Lista (w, "fodemek", API_SlabID, [&] (const API_Element& e) {
+		Mezo (w, "id", ElemNev (e.header.guid));
+		Mezo (w, "nev", e.slab.modelElemStructureType == API_CompositeStructure ? AttrNev (API_CompWallID, e.slab.composite) : AttrNev (API_BuildingMaterialID, e.slab.buildingMaterial));
+		const double fent = SzintZ (szintek, e.header.floorInd) + e.slab.level + e.slab.offsetFromTop;
+		Szam (w, "z1", fent);
+		Szam (w, "z0", fent - e.slab.thickness);
+		KonturokIr (w, e.header.guid);
+	});
+	Lista (w, "tetok", API_RoofID, [&] (const API_Element& e) { TestIr (w, ElemTest (e.header)); });
+	Lista (w, "hejak", API_ShellID, [&] (const API_Element& e) { TestIr (w, ElemTest (e.header)); });
+	Lista (w, "lepcsok", API_StairID, [&] (const API_Element& e) { Lepcso (w, e); });
+	Lista (w, "korlatok", API_RailingID, [&] (const API_Element& e) { Korlat (w, e, SzintZ (szintek, e.header.floorInd)); });
+	Lista (w, "ajtok", API_DoorID, [&] (const API_Element& e) { Nyilas (w, e, szintek); });
+	Lista (w, "ablakok", API_WindowID, [&] (const API_Element& e) { Nyilas (w, e, szintek); });
+	Lista (w, "tetoablakok", API_SkylightID, [&] (const API_Element& e) {
+		Szam (w, "sze", e.skylight.openingBase.width);
+		Szam (w, "mag", e.skylight.openingBase.height);
+		Kapcsolat (w, e.header.guid);
+	});
+	Lista (w, "targyak", API_ObjectID, [&] (const API_Element& e) {
+		Mezo (w, "id", ElemNev (e.header.guid));
+		Mezo (w, "nev", KonyvtariNev (e.object.libInd));
+		w.Key ("k");
+		PontIr (w, e.object.pos.x, e.object.pos.y);
+		Szam (w, "a", e.object.xRatio);
+		Szam (w, "b", e.object.yRatio);
+		Szam (w, "z", SzintZ (szintek, e.header.floorInd) + e.object.level);
+		TestIr (w, ElemTest (e.header));
+	});
+	Lista (w, "terep", API_MeshID, [&] (const API_Element& e) { Terep (w, e, SzintZ (szintek, e.header.floorInd)); });
+	Lista (w, "fuggofalak", API_CurtainWallID, [&] (const API_Element&) {});
+	w.EndObject ();
+
+	if (valtott)
+		ACAPI_Database_ChangeCurrentDatabase (&eredeti);
+	return GS::UniString (sb.GetString (), CC_UTF8);
+}
+
+GS::UniString Mutat (const GS::UniString& param)
+{
+	const std::string p = Utf8 (param);
+	const size_t jel = p.find ('|');
+	if (jel == std::string::npos)
+		return GS::UniString ("#nincs");
+	const int szint = std::atoi (p.substr (0, jel).c_str ());
+
+	GS::Array<API_Neig> kijeloles;
+	GS::Array<API_Guid> elemek;
+	size_t tol = jel + 1;
+	while (tol < p.size ()) {
+		size_t ig = p.find (',', tol);
+		if (ig == std::string::npos)
+			ig = p.size ();
+		const API_Guid g = APIGuidFromString (p.substr (tol, ig - tol).c_str ());
+		API_Elem_Head fej = {};
+		fej.guid = g;
+		if (g != APINULLGuid && ACAPI_Element_GetHeader (&fej) == NoError) {
+			kijeloles.Push (API_Neig (g));
+			elemek.Push (g);
+		}
+		tol = ig + 1;
+	}
+	if (elemek.IsEmpty ())
+		return GS::UniString ("#nincs");
+
+	API_WindowInfo ablak = {};
+	ablak.typeID = APIWind_FloorPlanID;
+	ACAPI_Window_ChangeWindow (&ablak);
+	API_StoryCmdType sz = {};
+	sz.action = APIStory_GoTo;
+	sz.index = (short) szint;
+	ACAPI_ProjectSetting_ChangeStorySettings (&sz);
+
+	ACAPI_Selection_DeselectAll ();
+	const GSErrCode err = ACAPI_Selection_Select (kijeloles, true);
+	ACAPI_View_ZoomToElements (&elemek);
+	return err == NoError ? GS::UniString () : GS::UniString ("#nincs");
+}
+
+}

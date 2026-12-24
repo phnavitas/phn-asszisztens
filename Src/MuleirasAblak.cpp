@@ -2,6 +2,7 @@
 
 #include "MuleirasAblak.hpp"
 #include "Muleiras.hpp"
+#include "Terv.hpp"
 #include "Tervlog.hpp"
 #include "ProjektKod.hpp"
 
@@ -98,6 +99,8 @@ void MuleirasAblak::JSObjektumRegisztralasa ()
 	mle->AddItem (new JS::Function ("Betoltes", [] (GS::Ref<JS::Base>) { return JSErtek (Muleiras::Betoltes ()); }));
 	mle->AddItem (new JS::Function ("Mentes", [] (GS::Ref<JS::Base> p) { return JSErtek (Muleiras::Mentes (JSSzoveg (p))); }));
 	mle->AddItem (new JS::Function ("Adatok", [] (GS::Ref<JS::Base>) { return JSErtek (Muleiras::Adatok ()); }));
+	mle->AddItem (new JS::Function ("Geometria", [] (GS::Ref<JS::Base>) { return JSErtek (Terv::Geometria ()); }));
+	mle->AddItem (new JS::Function ("Mutat", [] (GS::Ref<JS::Base> p) { return JSErtek (Terv::Mutat (JSSzoveg (p))); }));
 	mle->AddItem (new JS::Function ("InfoMentes", [] (GS::Ref<JS::Base> p) { return JSErtek (Muleiras::InfoMentes (JSSzoveg (p))); }));
 	mle->AddItem (new JS::Function ("AblakKep", [] (GS::Ref<JS::Base>) { return JSErtek (Muleiras::AblakKep ()); }));
 	mle->AddItem (new JS::Function ("FajlMentes", [] (GS::Ref<JS::Base> p) { return JSErtek (Muleiras::FajlMentes (JSSzoveg (p))); }));

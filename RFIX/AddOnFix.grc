@@ -40,3 +40,11 @@
 'DATA' ID_MULEIRAS_SZABALY "Muleiras szabalyok" {
 	"MuleirasSzabaly.js"
 }
+
+'DATA' ID_TERVELL_LISTA "Tervellenorzes lista" {
+	"TervellLista.js"
+}
+
+'DATA' ID_TERVELL_JS "Tervellenorzes" {
+	"MuleirasTervell.js"
+}
