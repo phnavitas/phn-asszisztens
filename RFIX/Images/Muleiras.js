@@ -1,7 +1,7 @@
 // PHN Műleírás – szerkesztő. Az adatot és a tárolást az MLE objektum (C++) adja.
 'use strict';
 
-var modell = { info: [], tervlapok: [], retegrendek: [], egyszeruek: [], rszovegek: [], zonak: [], szintek: [], szamitas: {}, targyak: [] };
+var modell = { info: [], tervlapok: [], retegrendek: [], egyszeruek: [], rszovegek: [], helyszin: [], zonak: [], szintek: [], szamitas: {}, targyak: [] };
 var doc = null, projekt = 0, akt = 'adatlap', sablon = { szovegek: {}, logo: '' };
 var mentesIdo = null, tiltva = false, valtozott = false;
 
@@ -998,7 +998,7 @@ function TipusSzerk (f, st) {
           }).join ('') + '<div class="gsor"><select data-m="parkplusz" style="width:auto" aria-label="Rendeltetés hozzáadása"><option value="">+ Rendeltetés…</option>' + marad.map (function (k) { return '<option value="' + k + '">' + Esc (REND[k].nev) + '</option>'; }).join ('') + '</select></div>';
       }
       return ph + '<div class="uzi"><b>Szükséges: ' + po.kell + ' db</b>' + (po.jo ? '' : ' (hiányos adatból)') + [po.akad ? ', ebből akadálymentes ' + po.akad : '', po.tolto ? ', töltőponttal ' + po.tolto : '', !st.kezi && po.ker ? '; kerékpár, motorkerékpár ' + po.ker : ''].join ('') + '</div>' +
-        Urlap ([['Tervezett férőhely', Be (e ('tervezett'), TervParkAuto ().v ? TervParkAuto ().v + ' (' + TervParkAuto ().miert + ')' : 'add meg')], ['Ebből felszíni', Be (e ('felszin'), '10 felett fásítani kell')], ['Tervezett kerékpárhely', Be (e ('kerTerv'), 'add meg')]]) +
+        Urlap ([['Tervezett férőhely', Be (e ('tervezett'), TervParkAuto ().v ? TervParkAuto ().v + ' (' + TervParkAuto ().miert + ')' : 'add meg')], ['Ebből felszíni', Be (e ('felszin'), FelsziniPark ().db ? FelsziniPark ().db + ' (helyszínrajzról)' : '10 felett fásítani kell')], ['Tervezett kerékpárhely', Be (e ('kerTerv'), 'add meg')]]) +
         '<p class="halv">TÉKA 4. és 5. melléklet, 59–60. §. Előkészületben van olyan módosítás, amely a parkolószabályokat újraírja: beadás előtt nézd meg a hatályos szöveget.</p>' + SzovegSzerk (id);
     }
     case 'beepites': {

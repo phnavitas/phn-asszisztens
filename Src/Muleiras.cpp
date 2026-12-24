@@ -388,11 +388,63 @@ static void LapokBejarasa (API_NavigatorItem& szulo, int szint, std::map<std::st
 	}
 }
 
+// Parkolóhelyre utaló feliratok és tárgyak a helyszínrajz munkalapján. Minden példány számít, ezért nincs szűrés azonos szövegre.
+static void HelyszinParkolo (Iro& w, const SzovegForras& f)
+{
+	auto parkolos = [] (const std::string& s) {
+		return s.find ("ark") != std::string::npos || s.find ("ARK") != std::string::npos || s.find ("r\xC5\x91hely") != std::string::npos || s.find ("R\xC5\x90HELY") != std::string::npos ||
+			s.find ("be\xC3\xA1ll") != std::string::npos;
+	};
+	w.StartObject ();
+	Mezo (w, "nev", f.nev);
+	w.Key ("lapok");
+	w.StartArray ();
+	for (const std::string& l : f.lapok)
+		w.String (l.c_str ());
+	w.EndArray ();
+	w.Key ("szovegek");
+	w.StartArray ();
+	for (API_ElemTypeID tipus : { API_TextID, API_LabelID }) {
+		GS::Array<API_Guid> lista;
+		ACAPI_Element_GetElemList (tipus, &lista);
+		for (const API_Guid& g : lista) {
+			const std::string t = SzovegTartalom (g);
+			if (t.size () < 300 && parkolos (t))
+				w.String (t.c_str ());
+		}
+	}
+	w.EndArray ();
+	w.Key ("targyak");
+	w.StartArray ();
+	GS::Array<API_Guid> targyak;
+	ACAPI_Element_GetElemList (API_ObjectID, &targyak);
+	std::map<Int32, std::string> nevek;
+	for (const API_Guid& g : targyak) {
+		API_Element e = {};
+		e.header.guid = g;
+		if (ACAPI_Element_Get (&e) != NoError)
+			continue;
+		if (nevek.count (e.object.libInd) == 0) {
+			API_LibPart lp = {};
+			lp.index = e.object.libInd;
+			if (ACAPI_LibraryPart_Get (&lp) == NoError)
+				nevek[lp.index] = Utf8 (GS::UniString (lp.docu_UName));
+			delete lp.location;
+		}
+		const std::string& n = nevek[e.object.libInd];
+		if (parkolos (n))
+			w.String (n.c_str ());
+	}
+	w.EndArray ();
+	w.EndObject ();
+}
+
 // Csak az számít, ami tervlapra van téve. A szövegek értelmezése az oldalon történik (MuleirasSzabaly.js).
 static void SzovegesRetegrendek (Iro& w)
 {
 	w.Key ("rszovegek");
 	w.StartArray ();
+	std::vector<SzovegForras> helyszinek;
 	API_DatabaseInfo eredeti = {};
 	API_NavigatorSet keszlet = {};
 	keszlet.mapId = API_LayoutMap;
@@ -407,6 +459,11 @@ static void SzovegesRetegrendek (Iro& w)
 			SzovegForras& f = par.second;
 			if (ACAPI_Database_ChangeCurrentDatabase (&f.db) != NoError)
 				continue;
+			bool helyszin = f.nev.find ("elysz\xC3\xADn") != std::string::npos;
+			for (const std::string& l : f.lapok)
+				helyszin = helyszin || l.find ("elysz\xC3\xADn") != std::string::npos;
+			if (helyszin && f.db.typeID != APIWind_FloorPlanID)		// az alaprajzon a zónák és tárgyak számítanak
+				helyszinek.push_back (f);
 			struct Sor { double x; double y; std::string s; };
 			std::vector<Sor> sorok;
 			bool van = false;
@@ -445,8 +502,15 @@ static void SzovegesRetegrendek (Iro& w)
 			w.EndObject ();
 		}
 	}
-	ACAPI_Database_ChangeCurrentDatabase (&eredeti);
 	w.EndArray ();
+	w.Key ("helyszin");
+	w.StartArray ();
+	for (SzovegForras& h : helyszinek) {
+		if (ACAPI_Database_ChangeCurrentDatabase (&h.db) == NoError)
+			HelyszinParkolo (w, h);
+	}
+	w.EndArray ();
+	ACAPI_Database_ChangeCurrentDatabase (&eredeti);
 }
 
 // --- Attribútumnevek ---------------------------------------------------------------

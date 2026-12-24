@@ -291,7 +291,7 @@ function ParkOssz () {
     var o = l.reduce (function (s, x) { return s + (x.db || 0); }, 0), kz = l.filter (function (x) { return REND[x.k].koz; }).reduce (function (s, x) { return s + (x.db || 0); }, 0);
     if (st.kezi) { o = st.kezi.reduce (function (s, x) { return s + (Szam (x[2]) || 0); }, 0); jo = st.kezi.length > 0; }
     var auto = TervParkAuto (), t = Szam (st.tervezett); if (!isFinite (t)) t = auto.v == null ? NaN : auto.v;
-    var fe = Szam (st.felszin);
+    var fe = Szam (st.felszin); if (!isFinite (fe) && FelsziniPark ().db) fe = FelsziniPark ().db;
     return { sorok: l, jo: jo, kell: o, terv: t, kerJo: kj, ker: l.reduce (function (s, x) { return s + (x.ker || 0); }, 0), kerTerv: isFinite (Szam (st.kerTerv)) || KerAuto ().v == null ? Szam (st.kerTerv) : KerAuto ().v, auto: !isFinite (Szam (st.tervezett)), akad: kz ? (kz <= 200 ? Kezdett (kz, 20) : 10 + Kezdett (kz - 200, 25)) : 0, felszin: fe,
       tolto: l.filter (function (x) { return x.k === 'elelmiszer'; }).reduce (function (s, x) { return s + 2 * Kezdett (x.db || 0, 100); }, 0) };
   });
@@ -299,7 +299,32 @@ function ParkOssz () {
 // Egy férőhely saját zónával: „parkoló”, „gépkocsibeálló”; a nagy területű zóna az egész parkoló
 function ParkZona (x) { return /parkoló|gépkocsi.?beálló|várakozóhely/.test (Kn (x)) && !/kerékpár|motor|közleked/.test (Kn (x)) && ZTer (x) < 40; }
 function KerAuto () { var t = TargyDb (/kerékpár|bicikli|bicycle|bike/); return t ? D (t, 'kerékpár-tárgyak a modellben') : D (null); }
-function TervParkAuto () { var t = TargyDb (/parkol|parking|gépkocsi.?beáll|várakozóhely/); if (t) return D (t, 'parkolóhely-tárgyak a modellben'); var z = Zonak ().filter (ParkZona).length; return z ? D (z, 'parkolóhely-zónák') : D (null); }
+// Felszíni parkolók: mindig a helyszínrajz munkalapján vannak, darabszámos felirattal („4db parkoló”) vagy tárggyal.
+// { db, lehet: ebből „lehetőség” feliratú, nev: a munkalap }
+function FelsziniPark () {
+  return Memo ('felszpark', function () {
+    var lapok = {}; TervAuto ().forEach (function (t) { lapok[t.kulcs.replace ('|', ' ')] = t.sor[1]; });
+    var l = (modell.helyszin || []).map (function (f) {
+      var r = { db: 0, lehet: 0, nev: f.nev, itt: f.lapok.some (function (x) { return x in lapok && /helyszínrajz/i.test (x) && !RJ_SEGED.test (lapok[x]) && !/meglév|felmér|bontás/i.test (x); }) };
+      f.szovegek.forEach (function (s) {
+        var t = s.toLowerCase ().replace (/\s+/g, ' '); if (/kerékpár|motor|össz|szükséges|előír|meglév|garázs|pince|törl|megsz[űu]n/.test (t)) return;
+        var n = 0, m, re = /(\d+)\s*(?:db|darab)?\.?\s*(?:(?:új|tervezett|felszíni|személy\S*|gépkocsi\S*|akadálymentes|vendég)\s*)*(?:parkol|férőhely|gépkocsi.?beáll)/g;
+        while ((m = re.exec (t))) n += +m[1];
+        if (!n && (m = t.match (/(?:parkol\S*|férőhely|gépkocsi.?beáll\S*)\s*[:–\-(]?\s*(\d+)\s*(?:db|darab|férő|hely)/))) n = +m[1];
+        r.db += n; if (/lehetőség|lehetséges/.test (t)) r.lehet += n;
+      });
+      if (!r.db) r.db = f.targyak.filter (function (n) { return /parkol|parking|gépkocsi.?beáll/i.test (n) && !/kerékpár|motor/i.test (n); }).length;
+      return r;
+    }).filter (function (r) { return r.db; });
+    if (l.some (function (r) { return r.itt; })) l = l.filter (function (r) { return r.itt; });
+    return l.sort (function (a, b) { return b.db - a.db; })[0] || { db: 0, lehet: 0, nev: '' };      // több munkalapon ugyanazok a helyek szerepelnek, nem adjuk össze
+  });
+}
+function TervParkAuto () {
+  var t = TargyDb (/parkol|parking|gépkocsi.?beáll|várakozóhely/), z = t ? 0 : Zonak ().filter (ParkZona).length, f = FelsziniPark ().db, m = [];
+  if (t) m.push (t + ' tárgy a modellben'); if (z) m.push (z + ' parkolózóna a modellben'); if (f) m.push (f + ' felszíni a helyszínrajzon');
+  return m.length ? D (t + z + f, m.join (' + ')) : D (null);
+}
 
 // --- Építményérték sorai a zónákból: 245/2006. 1. és 3. melléklet ------------------------------------------
 function ErtekAuto () {
@@ -407,7 +432,11 @@ function Vizsgalatok () {
 
   // parkolás
   var p = ParkOssz ();
-  if (p.jo) V (!isFinite (p.terv) ? 'figy' : p.terv >= p.kell ? 'ok' : p.auto ? 'figy' : 'hiany', 'Parkolóhelyek', 'Szükséges ' + p.kell + ', tervezett ' + (isFinite (p.terv) ? p.terv + (p.auto ? ' (' + TervParkAuto ().miert + '). Ha máshol, például a felszínen is van, írd be a Közlekedés fejezetbe' : '') : 'nincs megadva') + '.', 'TÉKA 4. m.', 'kozlekedes');
+  if (p.jo) {
+    var lehet = p.auto ? FelsziniPark ().lehet : 0, csakLehet = p.terv >= p.kell && p.terv - lehet < p.kell;
+    V (!isFinite (p.terv) ? 'figy' : csakLehet ? 'figy' : p.terv >= p.kell ? 'ok' : p.auto ? 'figy' : 'hiany', 'Parkolóhelyek', 'Szükséges ' + p.kell + ', tervezett ' + (isFinite (p.terv) ? p.terv + (p.auto ? ' (' + TervParkAuto ().miert + ')' : '') : 'nincs megadva') + '.' +
+      (csakLehet ? ' Csak azzal van meg, hogy a helyszínrajzon ' + lehet + ' hely „lehetőség” felirattal szerepel. Ha ezek megépülnek, írd át a feliratot, vagy add meg a darabszámot a Közlekedés fejezetben.' : p.auto && isFinite (p.terv) && p.terv < p.kell ? ' Ha van még, a helyszínrajzon darabszámmal írd fel, például „4 db parkoló”.' : ''), 'TÉKA 4. m.', 'kozlekedes');
+  }
   else V ('figy', 'Parkolóhelyek', 'Hiányzik egy bemenő adat a számításhoz.', 'TÉKA 4. m.', 'kozlekedes');
   if (p.kerJo && p.ker) V (!isFinite (p.kerTerv) ? 'figy' : p.kerTerv >= p.ker ? 'ok' : isFinite (Szam (St ('kozlekedes').kerTerv)) ? 'hiany' : 'figy', 'Kerékpár- és motorkerékpár-tároló', 'Szükséges ' + p.ker + ', tervezett ' + (isFinite (p.kerTerv) ? p.kerTerv : 'nincs megadva') + '.', 'TÉKA 5. m.', 'kozlekedes');
 

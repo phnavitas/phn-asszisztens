@@ -61,3 +61,4 @@ Az ablak fülei: Projekt (adatlap, döntések, tervezők, Architools), Műleír�
 - A tervlap többi rajza (jelmagyarázat, rétegrend, műleírás-részlet) is beleszámít a keresésbe. Az északjel lehet felirat-elem.
 - Metszeten és homlokzaton a magassági kóta méretvonal (`APIApp_Elev`).
 - Segédlapokon (`RJ_SEGED`: számítás, fotó, hirdetményi, átnézeti stb.) csak a megszakadt hivatkozást nézi.
+- Felszíni parkoló: a tervlapra tett helyszínrajz-munkalap darabszámos feliratai („4db parkoló”) vagy parkolótárgyai (`modell.helyszin`, `FelsziniPark ()`). A modellbeli helyekhez adódik. A „lehetőség” feliratú helyek jelzést kapnak, ha csak velük jön ki a szükséges szám.
