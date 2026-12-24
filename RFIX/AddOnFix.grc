@@ -48,3 +48,7 @@
 'DATA' ID_TERVELL_JS "Tervellenorzes" {
 	"MuleirasTervell.js"
 }
+
+'DATA' ID_RAJZ_JS "Rajzi kovetelmenyek" {
+	"MuleirasRajz.js"
+}
