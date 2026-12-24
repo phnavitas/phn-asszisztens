@@ -46,3 +46,9 @@ Alap: Graphisoft `archicad-addon-cmake` sablon és az AC27 DevKit `Browser_Contr
 - A kézi döntések a dokumentumban (`doc.tervell`), a mért értékhez kötve.
 
 Az ablak fülei: Projekt (adatlap, döntések, tervezők, Architools), Műleírás (fejezetek, stílus), Ellenőrzés (műleírás és jogszabály, tervek a modellből). A felosztás a `FULEK` a Muleiras.js-ben.
+
+## Tervlapok ellenőrzése (0.15.0)
+
+- Forrás: MÉK, A tervdokumentációk tartalmi és formai követelményei I., hatályos 2025. június 1-től (https://mek.hu/id-48415). VI. fejezet engedélyezési, VII. fejezet kiviteli tervek.
+- `Src/Rajz.cpp`: a kiválasztott mappa lapjai, a mesterlap szövegei, a rajzok és a mögöttük álló nézetek tartalma (`MLE.Rajzlapok`), a nézet fóliakombinációja szerint szűrve. Csak olvas.
+- `RFIX/Images/MuleirasRajz.js`: a követelmények (`RJ_SZABALY`, `RjLeptek`) és a felület. Vizsgálat nélküli tétel = „Szemmel nézd meg”. Az elfogadások a dokumentumban (`doc.rajz.ok`), a megállapítás szövegéhez kötve.
