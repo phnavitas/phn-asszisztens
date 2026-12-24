@@ -1182,6 +1182,8 @@ function ModellBetolt () {
   return window.MLE.Adatok ().then (function (j) {
     MemoTorol ();
     try { modell = JSON.parse (j); } catch (e) { Allapot ('A modell adatai nem olvashatók.', true); return; }
+    // a beírt fölösleges szóköz ne csináljon külön egységet („L.01 ” = „L.01”)
+    (modell.zonak || []).forEach (function (z) { ['id', 'nev', 'szam'].forEach (function (k) { z[k] = String (z[k] || '').replace (/\s+/g, ' ').trim (); }); });
     if (doc) Object.keys (doc.pi).forEach (function (az) { if (doc.pi[az] === InfoTarolt (az)) delete doc.pi[az]; });
     Allapot (tiltva ? $ ('allapot').textContent : (RetegForras () === 'szoveg' ? SzovegRetegrendek ().length : modell.retegrendek.length) + ' rétegrend, ' + modell.zonak.length + ' zóna, ' + modell.tervlapok.filter (function (t) { return t.lap; }).length + ' tervlap beolvasva.');
   });
