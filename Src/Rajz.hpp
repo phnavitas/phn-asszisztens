@@ -8,7 +8,8 @@
 
 namespace Rajz {
 
-// param: soronként egy tervlap „azonosító|név” kulcsa (ugyanaz, mint az Adatok tervlapok listájában)
+// param: soronként egy tervlap „azonosító|név” kulcsa (ugyanaz, mint az Adatok tervlapok listájában);
+// a „!GUID” sorok már ismert nézetek, ezeket nem olvassa újra
 GS::UniString Lapok (const GS::UniString& param);
 
 }

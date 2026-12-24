@@ -164,6 +164,8 @@ static void RejtettFoliak (const GS::HashTable<API_AttributeIndex, API_LayerStat
 
 struct Metszojel { std::string jel; std::string nev; double dx; double dy; };
 
+static std::set<std::string> ismert;		// az oldal által már megkapott nézetek
+
 struct Forras {
 	std::string						nev;
 	std::string						foliak;
@@ -228,9 +230,8 @@ static void NezetOlvasas (API_NavigatorItem& elem, Forras& f)
 
 	static const struct { const char* nev; API_ElemTypeID tipus; } tipusok[] = {
 		{ "meret", API_DimensionID }, { "szintkota", API_LevelDimensionID }, { "sugar", API_RadialDimensionID }, { "szog", API_AngleDimensionID },
-		{ "szoveg", API_TextID }, { "felirat", API_LabelID }, { "zona", API_ZoneID }, { "targy", API_ObjectID }, { "fal", API_WallID }, { "ajto", API_DoorID }, { "ablak", API_WindowID },
-		{ "lepcso", API_StairID }, { "terep", API_MeshID }, { "sraffozas", API_HatchID }, { "vonal", API_LineID }, { "vonallanc", API_PolyLineID }, { "metszet", API_CutPlaneID }, { "homlokzat", API_ElevationID },
-		{ "rajz", API_DrawingID }, { "kep", API_PictureID }
+		{ "szoveg", API_TextID }, { "felirat", API_LabelID }, { "zona", API_ZoneID }, { "targy", API_ObjectID }, { "ajto", API_DoorID }, { "ablak", API_WindowID },
+		{ "lepcso", API_StairID }, { "metszet", API_CutPlaneID }
 	};
 	for (const auto& t : tipusok) {
 		GS::Array<API_Guid> lista;
@@ -241,7 +242,7 @@ static void NezetOlvasas (API_NavigatorItem& elem, Forras& f)
 			e.header.guid = g;
 			if (ACAPI_Element_Get (&e) != NoError || rejtett.count (e.header.layer.ToInt32_Deprecated ()) != 0)
 				continue;
-			const bool jel = t.tipus == API_CutPlaneID || t.tipus == API_ElevationID;
+			const bool jel = t.tipus == API_CutPlaneID;
 			if (alaprajz && !jel && e.header.floorInd != elem.floorNum)
 				continue;
 			if (alaprajz && t.tipus == API_CutPlaneID && e.cutPlane.cutPlShow == APICutPl_ShowOnOneStory && e.cutPlane.storyToShowOn != elem.floorNum)
@@ -343,7 +344,7 @@ static void LapIr (Iro& w, const API_NavigatorItem& lap, const std::string& kulc
 		w.Bool (err == NoError && link.viewDeleted);
 		if (err == NoError && nezet != APINULLGuid && link.linkTypeID == API_DrawingLink_InternalViewID) {
 			const std::string az = Utf8 (APIGuidToString (nezet));
-			if (forrasok.count (az) == 0) {
+			if (forrasok.count (az) == 0 && ismert.count (az) == 0) {
 				Forras& f = forrasok[az];
 				f.tipus = (int) link.viewType;
 				API_NavigatorItem elem = {};
@@ -383,12 +384,15 @@ static void Bejaras (Iro& w, API_NavigatorItem& szulo, int szint, const std::set
 GS::UniString Lapok (const GS::UniString& param)
 {
 	std::set<std::string> kell;
+	ismert.clear ();
 	const std::string p = Utf8 (param);
 	for (size_t tol = 0; tol < p.size (); ) {
 		size_t ig = p.find ('\n', tol);
 		if (ig == std::string::npos)
 			ig = p.size ();
-		if (ig > tol)
+		if (ig > tol + 1 && p[tol] == '!')
+			ismert.insert (p.substr (tol + 1, ig - tol - 1));
+		else if (ig > tol)
 			kell.insert (p.substr (tol, ig - tol));
 		tol = ig + 1;
 	}

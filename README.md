@@ -40,7 +40,7 @@ Alap: Graphisoft `archicad-addon-cmake` sablon és az AC27 DevKit `Browser_Contr
 
 ## Tervellenőrzés (0.14.0)
 
-- `Src/Terv.cpp`: a modell mértani adatai JSON-ban (`MLE.Geometria`), és a talált elemek kijelölése (`MLE.Mutat`). A modellt nem módosítja.
+- `Src/Terv.cpp`: a modell mértani adatai JSON-ban (`MLE.GeometriaResz`, 120 ms-os adagokban, 3D-átalakítás csak a felismert tárgyaknál), és a talált elemek kijelölése (`MLE.Mutat`). A modellt nem módosítja.
 - `RFIX/Images/TervellLista.js`: a 301 tételes szabálylista. Az `all` mező a szöveg állapota: „Kivonatból” és „Pótolandó” szabálynál az eltérés csak tisztázandó.
 - `RFIX/Images/MuleirasTervell.js`: a vizsgálat és a felület. Első kör: F05–F07, F19, H20, I03–I05, I07, I08, I13, I15, I24, I25, J17, K01, K03, K09, K10, K22, K32, valamint a meglévő `Vizsgalatok ()`.
 - A kézi döntések a dokumentumban (`doc.tervell`), a mért értékhez kötve.
