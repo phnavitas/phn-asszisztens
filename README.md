@@ -52,3 +52,12 @@ Az ablak fülei: Projekt (adatlap, döntések, tervezők, Architools), Műleír�
 - Forrás: MÉK, A tervdokumentációk tartalmi és formai követelményei I., hatályos 2025. június 1-től (https://mek.hu/id-48415). VI. fejezet engedélyezési, VII. fejezet kiviteli tervek.
 - `Src/Rajz.cpp`: a kiválasztott mappa lapjai, a mesterlap szövegei, a rajzok és a mögöttük álló nézetek tartalma (`MLE.Rajzlapok`), a nézet fóliakombinációja szerint szűrve. Csak olvas.
 - `RFIX/Images/MuleirasRajz.js`: a követelmények (`RJ_SZABALY`, `RjLeptek`) és a felület. Vizsgálat nélküli tétel = „Szemmel nézd meg”. Az elfogadások a dokumentumban (`doc.rajz.ok`), a megállapítás szövegéhez kötve.
+
+## Felismerés (0.15.3)
+
+- Helyiségnév: `Kn ()` feloldja a rövidítéseket (`ROVID`: KÖZL., TÁR., HÁZT. H., ÉTK.). Minden névvizsgálat ezt használja, ne a nyers nevet.
+- Férőhely: tárgy vagy 40 m² alatti „parkoló” zóna. Kerékpár: kerékpár-tárgyak darabszáma.
+- Tervpecsét: a mesterlapra rajzként tett munkalap szövegei is számítanak (`mester.rajzok`). A „#…” és az „1:###” kitöltetlen automatikus szöveg, a lapon megjelenik.
+- A tervlap többi rajza (jelmagyarázat, rétegrend, műleírás-részlet) is beleszámít a keresésbe. Az északjel lehet felirat-elem.
+- Metszeten és homlokzaton a magassági kóta méretvonal (`APIApp_Elev`).
+- Segédlapokon (`RJ_SEGED`: számítás, fotó, hirdetményi, átnézeti stb.) csak a megszakadt hivatkozást nézi.
