@@ -105,7 +105,7 @@ function ValaszTorles (mindent) {
       if (Array.isArray (r.mezok)) n.mezok = r.mezok.map (function (m) { return [m[0], '']; });
       fej[id] = n;
     });
-    doc.fej = fej; doc.adat = {}; doc.kapcs = {}; doc.pi = {}; delete doc.architools;
+    doc.fej = fej; doc.adat = {}; doc.kapcs = {}; doc.pi = {}; delete doc.architools; delete doc.tervell;
     Kiegeszit (doc);
   }
   at.id = ''; at.adat = null; at.ki = {};
@@ -836,8 +836,8 @@ function ListaRajz () {
   document.querySelectorAll ('#sav [data-lap]').forEach (function (g) { g.style.borderColor = g.dataset.lap === akt ? 'var(--kiemelt)' : ''; });
   var hi = Ellenorzes ().filter (function (x) { return x.pont !== 'ok'; }).length;
   PiSav ();
-  $ ('fo').classList.toggle ('adatlap', /adatlap|tervezok|architools/.test (akt));
-  ['nezetGomb', 'wordGomb', 'pdfGomb'].forEach (function (x) { $ (x).hidden = /adatlap|tervezok|architools/.test (akt); });
+  $ ('fo').classList.toggle ('adatlap', /adatlap|tervezok|architools|tervell/.test (akt));
+  ['nezetGomb', 'wordGomb', 'pdfGomb'].forEach (function (x) { $ (x).hidden = /adatlap|tervezok|architools|tervell/.test (akt); });
   $ ('ellGomb').textContent = 'Ellenőrzés' + (hi ? ' (' + hi + ')' : '');
 }
 function Athelyez (id, ele) {
@@ -932,6 +932,7 @@ function SzerkRajz () {
   else if (akt === 'dontesek') h = DontesekSzerk ();
   else if (akt === 'stilus') h = StilusSzerk ();
   else if (akt === 'ellenorzes') h = EllSzerk ();
+  else if (akt === 'tervell') { h = TvSzerk (); if (!geo && !tvAll.fut && !tvAll.uzenet) setTimeout (TvIndit, 0); }
   else {
     var f = FDef (akt), st = St (akt), sorr = doc.sorrend.filter (function (x) { return FDef (x).hely === f.hely; }), i = sorr.indexOf (akt);
     h = '<div class="fejsor"><h1>' + Esc (Cim (akt)) + '</h1><button data-m="fel" ' + (i ? '' : 'disabled') + ' aria-label="Feljebb">↑</button><button data-m="le" ' + (i < sorr.length - 1 ? '' : 'disabled') + ' aria-label="Lejjebb">↓</button>' + (f.sajat ? '<button data-m="fejtorol">Törlés</button>' : '') + '</div>' +
@@ -1197,11 +1198,11 @@ function Indul () {
     if (b.ujabb) { tiltva = true; baj = 'Ezt a műleírást újabb bővítménnyel mentették. Frissítsd a bővítményt; addig itt nem mentek.'; }
     else if (b.doc) { try { doc = JSON.parse (b.doc); Kiegeszit (doc); } catch (e) { doc = null; tiltva = true; baj = 'A projektben tárolt műleírás sérült. Nem írom felül; mentés kikapcsolva.'; } }
     if (!doc) doc = UjDoc ();
-    return TervezokBetolt ().then (function () { TervezokFriss ().then (function (ok) { if (ok && /adatlap|tervezok/.test (akt)) SzerkFrissit (); }); }).then (ModellBetolt).then (function () { if (baj) Allapot (baj, true); Nyit (FDef (akt) && (doc.fej[akt] || /adatlap|tervezok|dontesek|stilus|ellenorzes/.test (akt)) ? akt : 'adatlap'); });
+    return TervezokBetolt ().then (function () { TervezokFriss ().then (function (ok) { if (ok && /adatlap|tervezok/.test (akt)) SzerkFrissit (); }); }).then (ModellBetolt).then (function () { if (baj) Allapot (baj, true); Nyit (FDef (akt) && (doc.fej[akt] || /adatlap|tervezok|dontesek|stilus|ellenorzes|tervell/.test (akt)) ? akt : 'adatlap'); });
   });
 }
 // C++ hívja projektnyitáskor, -záráskor: a másik projekt műleírását tölti be
-window.ProjektValtozott = function () { elozoDoc = null; torlesKerd = ''; tlKihagy = {}; at.id = ''; at.adat = null; at.ki = {}; at.uzenet = ''; akt = 'adatlap'; Indul (); };
+window.ProjektValtozott = function () { geo = null; tvAll.uzenet = ''; tvAll.felul = ''; elozoDoc = null; torlesKerd = ''; tlKihagy = {}; at.id = ''; at.adat = null; at.ki = {}; at.uzenet = ''; akt = 'adatlap'; Indul (); };
 
 // --- Képek ----------------------------------------------------------------------------------
 function KepKicsinyit (src, max, png) {
@@ -1446,6 +1447,15 @@ var MUVELET = {
     l.forEach (function (x) { InfoBeir (x.az, x.uj); });
     Valtozas (true); InfoMent ();
   },
+  tvujra: function () { tvAll.uzenet = ''; ModellBetolt ().then (TvIndit); },
+  tvszur: function (g) { tvAll.szur = g.dataset.k; SzerkRajz (); },
+  tvnyit: function (g) { tvAll.nyit[g.dataset.k] = true; SzerkRajz (); },
+  tvfelul: function (g) { tvAll.felul = g.dataset.k; SzerkRajz (); if ($ ('tvIndok')) $ ('tvIndok').focus (); },
+  tvmegse: function () { tvAll.felul = ''; SzerkRajz (); },
+  tvdont: function (g) { var i = $ ('tvIndok').value.trim (); if (!i) { Allapot ('Írj rövid indoklást.', true); $ ('tvIndok').focus (); return; } TvDont (g.dataset.k, g.dataset.e, i); },
+  tvvissza: function (g) { TvDont (g.dataset.k, ''); },
+  tvmutat: function (g) { var t = TvEredmeny ().filter (function (x) { return x.kulcs === g.dataset.k; })[0]; if (t) window.MLE.Mutat ((t.szint || 0) + '|' + t.elemek.slice (0, 200).join (',')).then (function (h) { Allapot (h ? 'Az elem nem található a modellben. Futtasd újra az ellenőrzést.' : 'Kijelölve az alaprajzon.', !!h); }); },
+  tvment: function () { Futtat ('Mentés…', function () { return window.MLE.FajlMentes (FajlNev ('Tervellenorzes', 'json') + '\n' + btoa (unescape (encodeURIComponent (JSON.stringify (TvJson (), null, 1))))); }); },
   torles: function (g) { torlesKerd = g.dataset.k; SzerkRajz (); },
   torlesnem: function () { torlesKerd = ''; SzerkRajz (); },
   torlesigen: function () { ValaszTorles (torlesKerd === 'mind'); torlesKerd = ''; Valtozas (true); Allapot ('Törölve. A Visszavonás az ablak bezárásáig él.'); },
@@ -1523,6 +1533,7 @@ document.addEventListener ('input', function (ev) {
   if (e.dataset.u && e.type !== 'checkbox' && e.tagName !== 'SELECT') { Utvonal (e.dataset.u, e.value === '' && !/\u0001\d+\u0001|szoveg$/.test (e.dataset.u) ? null : e.value); Valtozas (); }
   else if (e.dataset.m === 'tervmezo') { HelyiTerv ()[+e.dataset.i2][e.dataset.f] = e.value; clearTimeout (tervIdo); tervIdo = setTimeout (SablonMent, 600); }
   else if (e.dataset.m === 'rmezo') { RFel (e.dataset.k)[e.dataset.f] = e.value; Valtozas (); }
+  else if (e.dataset.m === 'tvspec') { tvAll.spec = e.checked; MemoTorol (); SzerkRajz (); }
   else if (e.dataset.m === 'atbe') at.ki[e.dataset.k] = !e.checked;
   else if (e.dataset.m === 'atproj') { var ai = e.value; AtFuttat (function () { return AtValaszt (ai); }); }
   else if (e.dataset.m === 'tlbe') tlKihagy[e.dataset.k] = !e.checked;

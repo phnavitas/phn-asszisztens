@@ -107,6 +107,15 @@
   .ell { display: flex; gap: 9px; padding: 7px 0; border-bottom: 1px solid var(--vonal); align-items: baseline; }
   .ell .pont { position: relative; top: -1px; }
   .ell .b { flex: 1; }
+  .tvlap { max-width: 1180px; margin: 0 auto; }
+  .tvkod { margin: 14px 0; }
+  .tvkod h3 { margin: 0 0 2px; font-size: 14px; }
+  .tvkod h3 .halv { font-weight: 400; font-size: 12px; margin-left: 6px; }
+  .tvsor { display: flex; gap: 9px; padding: 7px 0; border-bottom: 1px solid var(--vonal); align-items: baseline; }
+  .tvsor .pont { flex: none; }
+  .tvsor .b { flex: 1; min-width: 0; line-height: 1.45; }
+  .tvsor .tvjav { color: var(--kiemelt); }
+  .tvgomb { display: flex; gap: 6px; flex: none; }
 
   /* Előnézet: a lap mindig fehér, mert nyomtatott oldalt mutat */
   .lap { background: #fff; color: #1a1a1a; max-width: 620px; margin: 0 auto 14px; padding: 44px 42px 44px 52px; box-shadow: 0 1px 5px rgba(0,0,0,.22); color-scheme: light; overflow-wrap: break-word; }
@@ -140,6 +149,7 @@
     <button data-lap="dontesek">Döntések</button>
     <button data-lap="stilus">Stílus</button>
     <button data-lap="ellenorzes" id="ellGomb">Ellenőrzés</button>
+    <button data-lap="tervell">Tervellenőrzés</button>
     <span id="allapot" role="status">Betöltés…</span>
     <span id="piSav"></span>
     <button id="frissGomb" title="Projektinfó, tervlapok, zónák, szerkezetek újraolvasása">Frissítés a modellből</button>
