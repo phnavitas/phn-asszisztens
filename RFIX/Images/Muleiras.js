@@ -816,7 +816,6 @@ function Ellenorzes () {
 }
 
 // --- Bal oldali lista ---------------------------------------------------------------------
-var huzott = null;
 // Három főfül, alattuk a nézetek. A Műleírás „fejezetek” nézete a bal oldali listából nyíló bármelyik fejezet.
 var FULEK = { projekt: [['adatlap', 'Adatlap'], ['dontesek', 'Döntések'], ['tervezok', 'Tervezők'], ['architools', 'Architools']], muleiras: [['fejezetek', 'Fejezetek'], ['stilus', 'Stílus']], ellenorzes: [['ellenorzes', 'Műleírás és jogszabály'], ['tervell', 'Tervek a modellből'], ['rajz', 'Tervlapok']] };
 var fulUtolso = {}, fejUtolso = 'bevezetes';
@@ -835,7 +834,7 @@ function ListaRajz () {
     var f = FDef (id), be = Benne (id);
     if (f.hely !== hely) { hely = f.hely; h += '<div class="csop">' + cimek[hely] + '</div>'; }
     var sz = f.hely === 'leiras' && be && Bekerul (id) ? ++n + '.' : '';
-    h += '<div class="tetel' + (id === akt ? ' akt' : '') + (be ? '' : ' ki') + '" data-id="' + id + '" tabindex="0" draggable="true"><span class="fogo" aria-hidden="true">⋮⋮</span>' +
+    h += '<div class="tetel' + (id === akt ? ' akt' : '') + (be ? '' : ' ki') + '" data-id="' + id + '" tabindex="0"><span class="fogo" aria-hidden="true">⋮⋮</span>' +
       '<input type="checkbox" ' + (be ? 'checked' : '') + ' aria-label="Benne van: ' + Esc (Cim (id)) + '"' + '>' +
       '<span class="c"><span class="sz">' + sz + '</span>' + Esc (Cim (id)) + '</span><span class="pont ' + Pont (id) + '"></span></div>';
   });
@@ -844,16 +843,17 @@ function ListaRajz () {
   PiSav ();
   FulRajz ();
 }
-function Athelyez (id, ele) {
-  if (id === ele || FDef (id).hely !== FDef (ele).hely) return;
-  var l = doc.sorrend, i = l.indexOf (id), j = l.indexOf (ele);
-  l.splice (i, 1);
-  l.splice (l.indexOf (ele) + (i < j ? 1 : 0), 0, id);
-  Valtozas (true);
+// A fejezet a megadott másik elé vagy mögé kerül, ugyanabban a csoportban
+function Athelyez (id, ide, utan) {
+  if (id === ide || FDef (id).hely !== FDef (ide).hely) return;
+  var l = doc.sorrend, regi = l.join ();
+  l.splice (l.indexOf (id), 1);
+  l.splice (l.indexOf (ide) + (utan ? 1 : 0), 0, id);
+  if (l.join () !== regi) Valtozas (true);
 }
 function Mozgat (id, d) {
   var l = doc.sorrend.filter (function (x) { return FDef (x).hely === FDef (id).hely; }), i = l.indexOf (id);
-  if (l[i + d]) Athelyez (id, l[i + d]);
+  if (l[i + d]) Athelyez (id, l[i + d], d > 0);
 }
 
 // --- Szerkesztő ----------------------------------------------------------------------------
@@ -1572,11 +1572,44 @@ document.addEventListener ('change', function (ev) {
   else if (d.m === 'hasznos') { Utvonal (U ('fej', 'helyisegek', 'nemhasznos', d.k), !e.checked); Valtozas (); }
   else if (d.m === 'rbe') { RFel (d.k).be = e.checked; Valtozas (true); }
 });
-// Húzás a listában
-document.addEventListener ('dragstart', function (e) { var t = e.target.closest && e.target.closest ('.tetel'); if (t) { huzott = t.dataset.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData ('text/plain', huzott); } });
-document.addEventListener ('dragover', function (e) { var t = e.target.closest && e.target.closest ('.tetel'); if (!huzott || !t || FDef (t.dataset.id).hely !== FDef (huzott).hely) return; e.preventDefault (); document.querySelectorAll ('.tetel.cel').forEach (function (x) { x.classList.remove ('cel'); }); t.classList.add ('cel'); });
-document.addEventListener ('drop', function (e) { var t = e.target.closest && e.target.closest ('.tetel'); if (huzott && t) { e.preventDefault (); var h = huzott; huzott = null; Athelyez (h, t.dataset.id); } });
-document.addEventListener ('dragend', function () { huzott = null; document.querySelectorAll ('.tetel.cel').forEach (function (x) { x.classList.remove ('cel'); }); });
+// Húzás a listában. Egérkövetéssel, mert az Archicad beágyazott böngészője a HTML fogd-és-vidd eseményeket nem adja át megbízhatóan.
+var huz = null, huzVolt = false;
+function HuzJel () { document.querySelectorAll ('.tetel.cel, .tetel.cel2').forEach (function (x) { x.classList.remove ('cel', 'cel2'); }); }
+function HuzVege (letesz) {
+  var h = huz; huz = null; if (!h) return;
+  clearInterval (h.gorg); HuzJel (); document.body.classList.remove ('huz'); h.e.classList.remove ('viszi');
+  if (!h.megy) return;
+  huzVolt = true; setTimeout (function () { huzVolt = false; }, 0);
+  if (letesz && h.cel) Athelyez (h.id, h.cel, h.utan);
+}
+function HuzHely () {
+  // a csoport (dokumentum eleje, műszaki leírás, melléklet) sorai közül az, amelyiknél a mutató jár; a csoporton kívül a széle
+  var hely = FDef (huz.id).hely, l = Array.prototype.filter.call (document.querySelectorAll ('#lista .tetel'), function (x) { return FDef (x.dataset.id).hely === hely; }), c = null, utan = false;
+  for (var i = 0; i < l.length; i++) { var r = l[i].getBoundingClientRect (); c = l[i]; utan = huz.y > r.top + r.height / 2; if (!utan || huz.y < r.bottom) break; }
+  HuzJel (); huz.cel = c.dataset.id; huz.utan = utan;
+  if (huz.cel !== huz.id) c.classList.add (utan ? 'cel2' : 'cel');
+}
+document.addEventListener ('mousedown', function (e) {
+  var t = e.button === 0 && e.target.closest && e.target.closest ('#lista .tetel');
+  if (!t || !doc || e.target.type === 'checkbox') return;
+  huz = { id: t.dataset.id, e: t, y0: e.clientY, y: e.clientY, megy: false };
+});
+document.addEventListener ('mousemove', function (e) {
+  if (!huz) return;
+  if (!(e.buttons & 1)) { HuzVege (false); return; }
+  huz.y = e.clientY;
+  if (!huz.megy) {
+    if (Math.abs (huz.y - huz.y0) < 5) return;
+    huz.megy = true; document.body.classList.add ('huz'); huz.e.classList.add ('viszi');
+    // a lista szélénél magától gördül
+    huz.gorg = setInterval (function () { var g = $ ('lista'), r; while (g && g.scrollHeight <= g.clientHeight + 1) g = g.parentElement; if (!g || !huz) return; r = g.getBoundingClientRect (); var d = huz.y < Math.max (r.top, 0) + 36 ? -10 : huz.y > Math.min (r.bottom, innerHeight) - 36 ? 10 : 0; if (d) { g.scrollTop += d; HuzHely (); } }, 30);
+  }
+  e.preventDefault (); HuzHely ();
+});
+document.addEventListener ('mouseup', function () { HuzVege (true); });
+window.addEventListener ('blur', function () { HuzVege (false); });
+document.addEventListener ('keydown', function (e) { if (e.key === 'Escape') HuzVege (false); });
+document.addEventListener ('click', function (e) { if (huzVolt) { huzVolt = false; e.stopPropagation (); e.preventDefault (); } }, true);
 
 $ ('frissGomb').onclick = function () { ModellBetolt ().then (function () { ListaRajz (); SzerkRajz (); NezetRajz (); }); };
 $ ('nezetGomb').onclick = function () { var k = $ ('fo').classList.toggle ('keskeny'); this.textContent = k ? 'Előnézet' : 'Előnézet elrejtése'; };
