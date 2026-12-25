@@ -1105,7 +1105,7 @@ function StilusSzerk () {
   return '<h1>Stílus</h1><div class="gsor">' + Object.keys (STILUSOK).map (function (k) { return '<button data-m="stilus" data-k="' + k + '">' + k + '</button>'; }).join ('') + '</div>' +
     Urlap ([['Betűtípus', sel ('betu', ['Calibri', 'Arial', 'Segoe UI', 'Times New Roman', 'Georgia', 'Roboto'])], ['Betűméret (pt)', sel ('meret', [10, 10.5, 11, 11.5, 12])], ['Sorköz', sel ('sorkoz', [1, 1.15, 1.2, 1.3, 1.5])], ['Kiemelő szín', '<input type="color" data-u="' + Esc (U ('stilus', 'szin')) + '" value="' + s.szin + '">'],
       ['Címlap', '<select data-u="' + Esc (U ('stilus', 'cimlap')) + '"><option value="kepes"' + (s.cimlap === 'kepes' ? ' selected' : '') + '>Nagy látványképpel</option><option value="szoveges"' + (s.cimlap === 'szoveges' ? ' selected' : '') + '>Csak szöveg</option></select>']]) +
-    '<div style="margin-top:12px;display:grid;gap:8px">' + Pipa (U ('stilus', 'sorkizart'), 'Sorkizárt szöveg') + Pipa (U ('stilus', 'fejlec'), 'Élőfej és élőláb oldalszámmal') + Pipa (U ('stilus', 'jog'), 'Jogszabályi hivatkozás a fejezetcímek alatt') + Pipa (U ('stilus', 'ujoldal'), 'Minden fejezet új oldalon') + '</div>';
+    '<div style="margin-top:12px;display:grid;gap:8px">' + Pipa (U ('stilus', 'sorkizart'), 'Sorkizárt szöveg') + Pipa (U ('stilus', 'fejlec'), 'Élőfej és élőláb oldalszámmal') + Pipa (U ('stilus', 'jog'), 'Jogszabályi hivatkozás a fejezetcímek alatt') + Pipa (U ('stilus', 'ujoldal'), 'Minden fejezet új oldalon') + (s.ujoldal ? '' : Pipa (U ('stilus', 'egyben'), 'Fejezeten belül ne legyen oldaltörés') + (s.egyben ? '<div class="halv" style="margin-left:24px">Ami már nem fér ki a lapon, új oldalon kezdődik. Az egy oldalnál hosszabb fejezet továbbra is több lapra kerül.</div>' : '')) + '</div>';
 }
 function EllSzerk () {
   var l = Ellenorzes (), nev = { tart: 'Tartalmi eltérések', jog: 'Jogszabályi vizsgálatok a modellből', fej: 'Kötelező részek' };
@@ -1305,18 +1305,22 @@ function PdfBlokkok (l) {
   }
   return ki;
 }
-function PdfAlap (betu, cim, tartalom) {
+function PdfAlap (betu, cim, tartalom, tores) {
   var s = doc.stilus, bal = A ('epulet') || A ('targy');
   return { version: '1.7', subset: 'PDF/A-2b', pageSize: 'A4', pageMargins: [71, 62, 57, 57], info: { title: cim, author: A ('ceg') || (Tervezo ('t_felelos') || {}).nev || '', subject: A ('tevekenyseg') || A ('targy'), creator: 'PHN Asszisztens' }, language: 'hu-HU', displayTitle: true,
     defaultStyle: { font: betu, fontSize: s.meret, lineHeight: s.sorkoz, color: '#1a1a1a' }, content: tartalom,
     // cím ne maradjon egyedül a lap alján
-    pageBreakBefore: function (n) { return !!n.headlineLevel && n.startPosition.top > (n.headlineLevel === 1 ? 670 : 715); },
+    pageBreakBefore: function (n) { return !!(tores && tores (n)) || !!n.headlineLevel && n.startPosition.top > (n.headlineLevel === 1 ? 670 : 715); },
     header: function (o) { return s.fejlec && o > 1 ? { margin: [71, 30, 57, 0], columns: [{ text: bal, fontSize: 8.5, color: '#666666' }, { text: [A ('munkaszam'), A ('fazis')].filter (Boolean).join (' – '), alignment: 'right', fontSize: 8.5, color: '#666666' }] } : ''; },
     footer: function (o, db) { return s.fejlec && o > 1 ? { margin: [71, 18, 57, 0], columns: [{ text: A ('ceg'), fontSize: 8.5, color: '#666666' }, { text: o + ' / ' + db, alignment: 'right', fontSize: 8.5, color: '#666666' }] } : ''; } };
 }
-function PdfKeszit () {
+var PDFFELSO = 62, PDFMAG = 842 - 62 - 57;      // a szövegtükör teteje és magassága, a PdfAlap margói szerint
+// csakMeret: a fejezetek hosszát adja vissza ({ azonosító: { lap, hossz } }), a Word ebből tudja, mi fér el egy oldalon
+function PdfKeszit (csakMeret) {
   var s = doc.stilus, c = CimlapAdat (), k = St ('cimlap').kep, sz = Osszeallit ();
   return Konyvtar ('pdfmake.js').then (function () { return Konyvtar ('vfs_fonts.js'); }).then (PdfBetu).then (function (betu) {
+    var egyben = (s.egyben && !s.ujoldal) || csakMeret, cim = c.tipus + ' – ' + c.fo;
+    function Tartalom (kulon) {
     var t = [], elozo = '';
     sz.forEach (function (x, i) {
       var kezd = [];
@@ -1326,15 +1330,32 @@ function PdfKeszit () {
         if (s.cimlap === 'kepes' && k) kezd.push ({ image: k.src, fit: [LAPSZEL, c.sorok.length > 11 ? 215 : 265], alignment: 'center', margin: [0, 0, 0, 14] });
         kezd.push ({ text: c.tipus, fontSize: 16, bold: true, margin: [0, 4, 0, 0] }, { text: c.fazis, fontSize: 12, margin: [0, 2, 0, 10] }, PdfTabla (T (null, c.sorok, [34, 66], ['f'])));
       } else {
-        kezd.push ({ text: (x.szam ? x.szam + '. ' : '') + x.cim, fontSize: 15, bold: true, color: s.szin, margin: [0, x.hely === elozo && x.hely === 'leiras' && !s.ujoldal ? 14 : 0, 0, s.jog && x.jog.length ? 1 : 7], lineHeight: 1.1, tocItem: x.tipus !== 'tartalom', tocMargin: [0, 2, 0, 2], headlineLevel: 1 });
+        kezd.push ({ text: (x.szam ? x.szam + '. ' : '') + x.cim, fontSize: 15, bold: true, color: s.szin, margin: [0, x.hely === elozo && x.hely === 'leiras' && !s.ujoldal ? 14 : 0, 0, s.jog && x.jog.length ? 1 : 7], lineHeight: 1.1, tocItem: x.tipus !== 'tartalom', tocMargin: [0, 2, 0, 2], headlineLevel: 1, id: 'fej-' + x.id });
         if (s.jog && x.jog.length) kezd.push ({ text: x.jog.join (', '), fontSize: 8.5, color: '#777777', margin: [0, 0, 0, 7] });
         if (x.tipus === 'tartalom') kezd.push ({ toc: {} }); else kezd = kezd.concat (PdfBlokkok (x.blokkok));
+        if (egyben) kezd.push ({ text: '\u00a0', fontSize: 0.1, lineHeight: 0.1, id: 'veg-' + x.id });      // a fejezet végének helye a méréshez
       }
       // a dokumentum eleji részek külön lapon, a leírás fejezetei folyamatosan
-      if (i && (x.hely !== 'leiras' || elozo !== 'leiras' || s.ujoldal)) kezd[0].pageBreak = 'before';
+      if (i && (x.hely !== 'leiras' || elozo !== 'leiras' || s.ujoldal || kulon)) kezd[0].pageBreak = 'before';
       elozo = x.hely; t = t.concat (kezd);
     });
-    return pdfMake.createPdf (PdfAlap (betu, c.tipus + ' – ' + c.fo, t)).getBase64 ();
+    return t;
+    }
+    if (!egyben && !csakMeret) return pdfMake.createPdf (PdfAlap (betu, cim, Tartalom ())).getBase64 ();
+    // Első menet: minden fejezet új lapon, így kiderül, melyik mekkora. Második menet: ha egy fejezet a folyó
+    // szövegben több lapra kerülne, mint új oldalon kezdve, akkor új oldalon kezdődik.
+    var meret = {}, elozoLap = 0;
+    return pdfMake.createPdf (PdfAlap (betu, cim, Tartalom (true), function (n) {
+      var m = /^veg-(.*)$/.exec (n.id || ''); if (!m) return false;
+      var lap = n.pageNumbers[0] - elozoLap; elozoLap = n.pageNumbers[0];
+      meret[m[1]] = { lap: lap, hossz: (lap - 1) * PDFMAG + n.startPosition.top - PDFFELSO }; return false;
+    })).getBase64 ().then (function () {
+      if (csakMeret) return meret;
+      return pdfMake.createPdf (PdfAlap (betu, cim, Tartalom (), function (n) {
+        var m = /^fej-(.*)$/.exec (n.id || ''), f = m && meret[m[1]], y = n.startPosition.top - PDFFELSO;
+        return !!f && y > 20 && Math.ceil ((y + f.hossz) / PDFMAG) > f.lap;
+      })).getBase64 ();
+    });
   });
 }
 function AlairoPdf (kulcs) {
@@ -1348,12 +1369,13 @@ function AlairoPdf (kulcs) {
 
 function WordKeszit () {
   var s = doc.stilus, c = CimlapAdat (), k = St ('cimlap').kep, sz = Osszeallit ();
-  return Konyvtar ('docx.js').then (function () {
+  return (s.egyben && !s.ujoldal ? PdfKeszit (true) : Promise.resolve ({})).then (function (meret) { return Konyvtar ('docx.js').then (function () { return meret; }); }).then (function (meret) {
     var D = window.docx, TW = 9355, szin = s.szin.replace ('#', ''), fel = Math.round (s.meret * 2);
     function Bajt (src) { var b = atob (src.split (',')[1]), u = new Uint8Array (b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt (i); return u; }
     function Kep (src, w, h, mw, mh) { var a = Math.min (mw / w, mh / h); return new D.ImageRun ({ type: /^data:image\/png/.test (src) ? 'png' : 'jpg', data: Bajt (src), transformation: { width: Math.round (w * a), height: Math.round (h * a) } }); }
     function Futam (t, o) { var l = []; String (t).split ('\n').forEach (function (sor, i) { Darabok (sor).forEach (function (d, j) { l.push (new D.TextRun (Object.assign ({}, o, { text: d.s, bold: d.b || (o && o.bold), break: i && !j ? 1 : undefined }))); }); }); return l; }
-    function Bek (t, o, r) { return new D.Paragraph (Object.assign ({ children: Futam (t, r) }, o)); }
+    var egy = false;         // a fejezet egyben marad: minden bekezdése a következővel együtt
+    function Bek (t, o, r) { return new D.Paragraph (Object.assign ({ children: Futam (t, r), keepNext: egy || undefined }, o)); }
     var nincs = { style: D.BorderStyle.NONE, size: 0, color: 'auto' };
     function Tabla (b) {
       var w = b.szel.map (function (x) { return Math.round (TW * x / 100); });
@@ -1361,7 +1383,7 @@ function WordKeszit () {
         return new D.TableRow ({ tableHeader: fej, cantSplit: true, children: w.map (function (x, i) {
           var o = Cella (r[i]);
           return new D.TableCell ({ width: { size: x, type: D.WidthType.DXA }, shading: r.kiemelt ? { type: D.ShadingType.CLEAR, color: 'auto', fill: KIEMELT.replace ('#', '') } : undefined, margins: { top: b.suru ? 0 : 50, bottom: b.suru ? 0 : 50, left: 80, right: 80 }, borders: { top: nincs, left: nincs, right: nincs, bottom: ossz || b.suru ? nincs : { style: D.BorderStyle.SINGLE, size: fej ? 8 : 4, color: fej ? '666666' : 'D0D0D0' } },
-            children: [Bek (o.s, { style: b.suru ? 'Reteg' : 'Tablazat', keepNext: !!egyben, alignment: b.ig[i] === 'j' ? D.AlignmentType.RIGHT : D.AlignmentType.LEFT }, { bold: !!(fej || ossz || o.vastag || o.rossz || b.ig[i] === 'f'), color: o.rossz ? 'A32020' : undefined })] });
+            children: [Bek (o.s, { style: b.suru ? 'Reteg' : 'Tablazat', keepNext: !!egyben || egy, alignment: b.ig[i] === 'j' ? D.AlignmentType.RIGHT : D.AlignmentType.LEFT }, { bold: !!(fej || ossz || o.vastag || o.rossz || b.ig[i] === 'f'), color: o.rossz ? 'A32020' : undefined })] });
         }) });
       }
       return new D.Table ({ width: { size: TW, type: D.WidthType.DXA }, columnWidths: w, layout: D.TableLayoutType.FIXED, borders: { top: nincs, bottom: nincs, left: nincs, right: nincs, insideHorizontal: nincs, insideVertical: nincs },
@@ -1369,7 +1391,7 @@ function WordKeszit () {
     }
     // Két rétegrend egymás mellett: egysoros táblázat, így a lapváltás nem vágja ketté, és a két oldal sorai
     // nem húzzák szét egymást. A vastagság jobbra zárt tabulátoron áll, a hosszú rétegnév a név alatt folytatódik.
-    function Ketto (b) {
+    function Ketto (b, utolso) {
       var koz = 240, f = Math.floor ((TW - koz) / 2), v = Math.round (f * 0.17), nev = v + 130;
       function Oldal (l) {
         var k = [];
@@ -1377,26 +1399,26 @@ function WordKeszit () {
           if (x.t === 'h') k.push (Bek (x.s, { style: 'Reteg', spacing: { after: 20 } }, { bold: true, size: fel }));
           else if (x.t === 'tabla') x.sorok.forEach (function (y) {
             var n = Cella (y[1]);
-            k.push (new D.Paragraph ({ style: 'Reteg', indent: { left: nev, hanging: nev }, tabStops: [{ type: D.TabStopType.RIGHT, position: v }, { type: D.TabStopType.LEFT, position: nev }], children: [new D.TextRun ({ text: '\t' + Cella (y[0]).s + '\t', size: fel - 3 })].concat (Futam (n.s, { bold: !!n.vastag, size: fel - 3 })) }));
+            k.push (new D.Paragraph ({ style: 'Reteg', keepNext: egy || undefined, indent: { left: nev, hanging: nev }, tabStops: [{ type: D.TabStopType.RIGHT, position: v }, { type: D.TabStopType.LEFT, position: nev }], children: [new D.TextRun ({ text: '\t' + Cella (y[0]).s + '\t', size: fel - 3 })].concat (Futam (n.s, { bold: !!n.vastag, size: fel - 3 })) }));
           });
           else k.push (Bek (x.s, { style: 'Reteg' }));
         });
-        return k.length ? k : [new D.Paragraph ({ style: 'Reteg' })];
+        return k.length ? k : [new D.Paragraph ({ style: 'Reteg', keepNext: egy || undefined })];
       }
       function C (sz, k) { return new D.TableCell ({ width: { size: sz, type: D.WidthType.DXA }, margins: { top: 0, bottom: 0, left: 0, right: 0 }, borders: { top: nincs, left: nincs, right: nincs, bottom: nincs }, children: k }); }
       return [new D.Table ({ width: { size: TW, type: D.WidthType.DXA }, columnWidths: [f, koz, f], layout: D.TableLayoutType.FIXED, borders: { top: nincs, bottom: nincs, left: nincs, right: nincs, insideHorizontal: nincs, insideVertical: nincs },
-        rows: [new D.TableRow ({ cantSplit: true, children: [C (f, Oldal (b.l[0])), C (koz, [new D.Paragraph ({ style: 'Reteg' })]), C (f, Oldal (b.l[1]))] })] }), new D.Paragraph ({ spacing: { after: 0, line: 160, lineRule: D.LineRuleType.EXACT }, children: [] })];
+        rows: [new D.TableRow ({ cantSplit: true, children: [C (f, Oldal (b.l[0])), C (koz, [new D.Paragraph ({ style: 'Reteg', keepNext: egy || undefined })]), C (f, Oldal (b.l[1]))] })] }), new D.Paragraph ({ keepNext: (egy && !utolso) || undefined, spacing: { after: 0, line: 160, lineRule: D.LineRuleType.EXACT }, children: [] })];
     }
-    function Blokk (b) {
+    function Blokk (b, utolso) {
       switch (b.t) {
         case 'h': return [Bek (b.s, { heading: D.HeadingLevel.HEADING_2, spacing: b.suru ? { before: 60, after: 0, line: 240, lineRule: D.LineRuleType.AUTO } : undefined })];
-        case 'p': return [Bek (b.s, { alignment: s.sorkizart ? D.AlignmentType.JUSTIFIED : undefined })];
-        case 'ul': return b.l.map (function (x) { return Bek (x, { bullet: { level: 0 }, spacing: { after: 40 } }); });
-        case 'kep': return [new D.Paragraph ({ alignment: D.AlignmentType.CENTER, keepNext: !!b.s, children: [Kep (b.src, b.w, b.h, 600, 400)] })].concat (b.s ? [Bek (b.s, { alignment: D.AlignmentType.CENTER, spacing: { after: 240 } }, { color: '555555' })] : []);
-        case 'alairas': return [Bek (b.s, { alignment: D.AlignmentType.CENTER, indent: { left: TW / 2 }, spacing: { before: 1000 }, border: { top: { style: D.BorderStyle.SINGLE, size: 6, space: 4, color: '444444' } } })];
+        case 'p': return [Bek (b.s, { keepNext: (egy && !utolso) || undefined, alignment: s.sorkizart ? D.AlignmentType.JUSTIFIED : undefined })];
+        case 'ul': return b.l.map (function (x, i) { return Bek (x, { keepNext: (egy && !(utolso && i === b.l.length - 1)) || undefined, bullet: { level: 0 }, spacing: { after: 40 } }); });
+        case 'kep': return [new D.Paragraph ({ alignment: D.AlignmentType.CENTER, keepNext: !!b.s || (egy && !utolso), children: [Kep (b.src, b.w, b.h, 600, 400)] })].concat (b.s ? [Bek (b.s, { keepNext: (egy && !utolso) || undefined, alignment: D.AlignmentType.CENTER, spacing: { after: 240 } }, { color: '555555' })] : []);
+        case 'alairas': return [Bek (b.s, { keepNext: (egy && !utolso) || undefined, alignment: D.AlignmentType.CENTER, indent: { left: TW / 2 }, spacing: { before: 1000 }, border: { top: { style: D.BorderStyle.SINGLE, size: 6, space: 4, color: '444444' } } })];
         case 'oldal': return [new D.Paragraph ({ children: [new D.PageBreak ()] })];
-        case 'ketto': return Ketto (b);
-        case 'tabla': return [Tabla (b), new D.Paragraph ({ spacing: b.suru ? { after: 0, line: 100, lineRule: D.LineRuleType.EXACT } : { after: 60, line: 200, lineRule: D.LineRuleType.AUTO }, children: [] })];
+        case 'ketto': return Ketto (b, utolso);
+        case 'tabla': return [Tabla (b), new D.Paragraph ({ keepNext: (egy && !utolso) || undefined, spacing: b.suru ? { after: 0, line: 100, lineRule: D.LineRuleType.EXACT } : { after: 60, line: 200, lineRule: D.LineRuleType.AUTO }, children: [] })];
       }
     }
     var t = [], elozo = '';
@@ -1411,7 +1433,9 @@ function WordKeszit () {
       } else {
         t.push (Bek ((x.szam ? x.szam + '. ' : '') + x.cim, { heading: D.HeadingLevel.HEADING_1, pageBreakBefore: uj }));
         if (s.jog && x.jog.length) t.push (Bek (x.jog.join (', '), { keepNext: true, spacing: { after: 140 } }, { size: 17, color: '777777' }));
-        x.blokkok.forEach (function (b) { t = t.concat (Blokk (b)); });
+        egy = x.hely === 'leiras' && !!meret[x.id] && meret[x.id].hossz < PDFMAG * 0.93;      // a hosszabb fejezet folyik tovább, ott a láncolás szétcsúsztatná a táblázatokat
+        x.blokkok.forEach (function (b, j) { t = t.concat (Blokk (b, j === x.blokkok.length - 1)); });
+        egy = false;
       }
       elozo = x.hely;
     });

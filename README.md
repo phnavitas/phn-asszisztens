@@ -62,3 +62,8 @@ Az ablak fülei: Projekt (adatlap, döntések, tervezők, Architools), Műleír�
 - Metszeten és homlokzaton a magassági kóta méretvonal (`APIApp_Elev`).
 - Segédlapokon (`RJ_SEGED`: számítás, fotó, hirdetményi, átnézeti stb.) csak a megszakadt hivatkozást nézi.
 - Felszíni parkoló: a tervlapra tett helyszínrajz-munkalap darabszámos feliratai („4db parkoló”) vagy parkolótárgyai (`modell.helyszin`, `FelsziniPark ()`). A modellbeli helyekhez adódik. A „lehetőség” feliratú helyek jelzést kapnak, ha csak velük jön ki a szükséges szám.
+
+## Fejezeten belüli oldaltörés (0.15.5)
+
+- `doc.stilus.egyben`: a PDF két menetben készül. Az elsőben minden fejezet új lapon van, a `veg-…` jelölőkből kiderül a hossza; a másodikban az a fejezet kap oldaltörést, amelyik különben több lapra kerülne.
+- Wordben az egy oldalra elférő fejezet bekezdései `keepNext` láncot kapnak, a hosszabbak nem.
