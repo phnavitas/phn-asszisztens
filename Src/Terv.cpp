@@ -678,6 +678,50 @@ static void TerepVonalak (Iro& w, const API_Element& e, double szintZ)
 	ACAPI_DisposeElemMemoHdls (&memo);
 }
 
+// Telekhatár, építési hely, zöldfelület: 2D vonalak és kitöltések, amelyeket a fólia neve jelöl ki. Rejtett fóliáról is jönnek.
+static bool HatarFolia (API_AttributeIndex folia)
+{
+	const GS::UniString n (AttrNev (API_LayerID, folia).c_str (), CC_UTF8);
+	for (const char* s : { "telek", "be\xC3\xA9p\xC3\xADt", "\xC3\xA9p\xC3\xADt\xC3\xA9si hely", "z\xC3\xB6ldfel" }) {
+		if (n.Contains (GS::UniString (s, CC_UTF8), GS::UniString::CaseInsensitive))
+			return true;
+	}
+	return false;
+}
+
+static void Hatar (Iro& w, const API_Element& e)
+{
+	Mezo (w, "lay", AttrNev (API_LayerID, e.header.layer));
+	w.Key ("lat");
+	w.Bool (ACAPI_Element_Filter (e.header.guid, APIFilt_OnVisLayer));
+	if (e.header.type.typeID == API_HatchID) {
+		Mezo (w, "tip", "folt");
+		KonturokIr (w, e.header.guid);
+		return;
+	}
+	Mezo (w, "tip", "vonal");
+	std::vector<Pont> l;
+	if (e.header.type.typeID == API_LineID) {
+		l.push_back ({ e.line.begC.x, e.line.begC.y });
+		l.push_back ({ e.line.endC.x, e.line.endC.y });
+	} else {
+		API_ElementMemo memo = {};
+		if (ACAPI_Element_GetMemo (e.header.guid, &memo, APIMemoMask_Polygon) == NoError && memo.coords != nullptr) {
+			const Int32 n = (Int32) (BMGetHandleSize (reinterpret_cast<GSHandle> (memo.coords)) / sizeof (API_Coord)) - 1;
+			const Int32 nIv = memo.parcs == nullptr ? 0 : (Int32) (BMGetHandleSize (reinterpret_cast<GSHandle> (memo.parcs)) / sizeof (API_PolyArc));
+			for (Int32 i = 1; i <= n; ++i) {
+				l.push_back ({ (*memo.coords)[i].x, (*memo.coords)[i].y });
+				for (Int32 j = 0; j < nIv && i < n; ++j) {
+					if ((*memo.parcs)[j].begIndex == i)
+						IvPontok ((*memo.coords)[i], (*memo.coords)[i + 1], (*memo.parcs)[j].arcAngle, l);
+				}
+			}
+		}
+		ACAPI_DisposeElemMemoHdls (&memo);
+	}
+	PontokIr (w, "p", l);
+}
+
 // Egy elem adatai a lista kulcsa szerint
 static void ElemIr (Iro& w, const std::string& kulcs, const API_Element& e, const SzintMagassag& szintek)
 {
@@ -730,6 +774,8 @@ static void ElemIr (Iro& w, const std::string& kulcs, const API_Element& e, cons
 		Szintkota (w, e);
 	} else if (kulcs == "terepmind") {
 		TerepVonalak (w, e, szintZ);
+	} else if (kulcs == "hatarok") {
+		Hatar (w, e);
 	} else if (kulcs == "terep") {
 		Terep (w, e, szintZ);
 	}
@@ -777,6 +823,13 @@ GS::UniString GeometriaResz (const GS::UniString& param)
 				if (kulcs == f.nev)
 					ACAPI_Element_GetElemList (f.tipus, &lista);
 			}
+			if (kulcs == "hatarok") {
+				for (const API_ElemTypeID t : { API_PolyLineID, API_LineID, API_HatchID }) {
+					GS::Array<API_Guid> l;
+					ACAPI_Element_GetElemList (t, &l);
+					lista.Append (l);
+				}
+			}
 		}
 	}
 
@@ -795,7 +848,8 @@ GS::UniString GeometriaResz (const GS::UniString& param)
 		API_Element e = {};
 		e.header.guid = g;
 		// a tereprendezéshez a rejtett fólián lévő (meglévő) terep is kell
-		if ((kulcs == "terepmind" || ACAPI_Element_Filter (g, APIFilt_OnVisLayer)) && ACAPI_Element_Get (&e) == NoError) {
+		const bool rejtettIs = kulcs == "terepmind" || kulcs == "hatarok";
+		if ((rejtettIs || ACAPI_Element_Filter (g, APIFilt_OnVisLayer)) && ACAPI_Element_Get (&e) == NoError && (kulcs != "hatarok" || HatarFolia (e.header.layer))) {
 			w.StartObject ();
 			Azonosito (w, "g", g);
 			Egesz (w, "sz", e.header.floorInd);
@@ -808,6 +862,11 @@ GS::UniString GeometriaResz (const GS::UniString& param)
 	w.EndArray ();
 	Egesz (w, "kov", i < ossz ? (int) i : -1);
 	Egesz (w, "ossz", (int) ossz);
+	if (kulcs == "hatarok") {			// az északi irány szöge a modell x tengelyétől, radiánban
+		API_PlaceInfo hely = {};
+		if (ACAPI_GeoLocation_GetPlaceSets (&hely) == NoError)
+			Szam (w, "eszak", hely.north);
+	}
 	w.EndObject ();
 
 	if (valtott)

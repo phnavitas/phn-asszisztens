@@ -432,7 +432,8 @@ GS::UniString Rajzol (const GS::UniString& param)
 		lap.typeID = APIWind_WorksheetID;
 		const GS::UniString nev (Szov (d, "nev").c_str (), CC_UTF8);
 		GS::ucscpy (lap.name, nev.ToUStr (0, GS::Min (nev.GetLength (), (USize) API_UniLongNameLen - 1)));
-		GS::ucscpy (lap.ref, GS::UniString ("TR").ToUStr ());
+		const std::string jelzet = Szov (d, "ref");
+		GS::ucscpy (lap.ref, GS::UniString (jelzet.empty () || jelzet.size () > 8 ? "TR" : jelzet.c_str (), CC_UTF8).ToUStr ());
 		const GSErrCode err = ACAPI_Database_NewDatabase (&lap);
 		if (err != NoError)
 			return Hiba ("#lap", err);
@@ -457,7 +458,7 @@ GS::UniString Rajzol (const GS::UniString& param)
 
 	int db = 0, hiba = 0, torolt = 0;
 	GSErrCode elsoHiba = NoError;
-	err = ACAPI_CallUndoableCommand (GS::UniString ("PHN Asszisztens: tereprendez\xC3\xA9si rajz", CC_UTF8), [&] () -> GSErrCode {
+	err = ACAPI_CallUndoableCommand (GS::UniString ("PHN Asszisztens: ", CC_UTF8) + GS::UniString (Szov (d, "nev").c_str (), CC_UTF8), [&] () -> GSErrCode {
 		if (!EzAzAktualis (lap.databaseUnId))
 			return APIERR_BADDATABASE;
 		const GS::Array<API_Guid> regi = Sajatok ();

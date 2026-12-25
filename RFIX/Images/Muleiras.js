@@ -817,8 +817,8 @@ function Ellenorzes () {
 }
 
 // --- Bal oldali lista ---------------------------------------------------------------------
-// Három főfül, alattuk a nézetek. A Műleírás „fejezetek” nézete a bal oldali listából nyíló bármelyik fejezet.
-var FULEK = { projekt: [['adatlap', 'Adatlap'], ['dontesek', 'Döntések'], ['tervezok', 'Tervezők'], ['tereprend', 'Tereprendezés'], ['architools', 'Architools']], muleiras: [['fejezetek', 'Fejezetek'], ['stilus', 'Stílus']], ellenorzes: [['ellenorzes', 'Műleírás és jogszabály'], ['tervell', 'Tervek a modellből'], ['rajz', 'Tervlapok']] };
+// Négy főfül, alattuk a nézetek. A Műleírás „fejezetek” nézete a bal oldali listából nyíló bármelyik fejezet.
+var FULEK = { projekt: [['adatlap', 'Adatlap'], ['dontesek', 'Döntések'], ['tervezok', 'Tervezők'], ['architools', 'Architools']], muleiras: [['fejezetek', 'Fejezetek'], ['stilus', 'Stílus']], ellenorzes: [['ellenorzes', 'Műleírás és jogszabály'], ['tervell', 'Tervek a modellből'], ['rajz', 'Tervlapok']], autoterv: [['kituzes', 'Kitűzés'], ['terulet', 'Terület és beépítés'], ['kiemeles', 'Földkiemelés'], ['tereprend', 'Tereprendezés']] };
 var fulUtolso = {}, fejUtolso = 'bevezetes';
 function FulNeve (id) { return Object.keys (FULEK).filter (function (f) { return FULEK[f].some (function (n) { return n[0] === id; }); })[0] || 'muleiras'; }
 function NezetE (id) { return FULEK[FulNeve (id)].some (function (n) { return n[0] === id; }); }
@@ -934,6 +934,7 @@ function SzerkRajz () {
   if (akt === 'adatlap') h = '<div class="egylap">' + AdatlapSzerk () + '</div>';
   else if (akt === 'tervezok') h = '<div class="egylap">' + TervezokSzerk () + '</div>';
   else if (akt === 'architools') h = '<div class="egylap">' + AtSzerk () + '</div>';
+  else if (AV_TERV[akt]) { h = '<div class="egylap">' + AvSzerk (akt) + '</div>'; if (!AvAll (akt).er && !trAll.fut && !avAll.uzenet[akt] && !trAll.uzenet) setTimeout (terepAdat ? function () { AvUjra (akt); SzerkRajz (); } : TrIndit, 0); }
   else if (akt === 'tereprend') { h = '<div class="egylap">' + TrSzerk () + '</div>'; if (!terepAdat && !(doc.tereprend || {}).er && !trAll.fut && !trAll.uzenet) setTimeout (TrIndit, 0); }
   else if (akt === 'dontesek') h = '<div class="egylap">' + DontesekSzerk () + '</div>';
   else if (akt === 'stilus') h = StilusSzerk ();
@@ -1503,6 +1504,10 @@ var MUVELET = {
   trujra: function () { trAll.uzenet = ''; TrIndit (); },
   trszerep: function (g) { var t = doc.tereprend = doc.tereprend || {}; t.szerep = t.szerep || {}; t.szerep[g.dataset.k] = g.dataset.s; TrUjra (); SzerkRajz (); },
   trpdf: function () { Futtat ('PDF készül…', function () { return TrPdf ().then (function (b) { return window.MLE.FajlMentes (FajlNev ('Tereprendezesi_terv', 'pdf') + '\n' + b); }); }); },
+  avujra: function () { TrIndit (); },
+  avpdf: function () { var id = akt; Futtat ('PDF készül…', function () { return AvPdf (id).then (function (b) { return window.MLE.FajlMentes (FajlNev (AV_TERV[id].fajl, 'pdf') + '\n' + b); }); }); },
+  avrajz: function (g) { var id = akt; g.disabled = true; Allapot ('Rajz készül az Archicadben…'); Ment ().then (function () { return AvRajzol (id); }).then (function () { Allapot (avAll.rajz[id]); }).catch (function (e) { Allapot (e.message, true); g.disabled = false; }); },
+  avall: function (g) { AvBeir (akt, g.dataset.k, g.dataset.s); },
   trterasz: function (g) { (doc.tereprend = doc.tereprend || {}).terasz = g.dataset.s; if (terepAdat) { TrUjra (); SzerkRajz (); } else TrIndit (); },
   trstilus: function (g) { (doc.tereprend = doc.tereprend || {}).stilus = g.dataset.s; if (terepAdat) { TrUjra (); SzerkRajz (); } else TrIndit (); },
   trrajz: function (g) { g.disabled = true; Allapot ('Rajz készül az Archicadben…'); Ment ().then (TrRajzol).then (function () { Allapot (trAll.rajz); }).catch (function (e) { Allapot (e.message, true); g.disabled = false; }); },
@@ -1598,6 +1603,7 @@ document.addEventListener ('input', function (ev) {
 });
 document.addEventListener ('change', function (ev) {
   if (ev.target.dataset && ev.target.dataset.tr) { (doc.tereprend = doc.tereprend || {})[ev.target.dataset.tr] = Number (ev.target.value); TrUjra (); SzerkRajz (); return; }
+  if (ev.target.dataset && ev.target.dataset.av) { AvBeir (akt, ev.target.dataset.av, ev.target.value.trim ()); return; }
   var e = ev.target, d = e.dataset;
   if (d.i) { if (e.tagName !== 'SELECT') return; if (e.value === '\u0002') { sajatSzoveg[d.i] = true; SzerkRajz (); return; } InfoMezoValt (e); Valtozas (true); return; }
   if (e.id === 'beszur' && e.value) { var t = document.querySelector ('#szerk textarea[data-u$="' + akt + '\u0001szoveg"]'); t.setRangeText ('{' + e.value + '}', t.selectionStart, t.selectionEnd, 'end'); t.dispatchEvent (new Event ('input', { bubbles: true })); e.value = ''; t.focus (); return; }

@@ -53,6 +53,10 @@
 	"MuleirasTerep.js"
 }
 
+'DATA' ID_AUTO_JS "Autotervek" {
+	"MuleirasAuto.js"
+}
+
 'DATA' ID_JOG_JS "Jogszabalyi hivatkozasok" {
 	"MuleirasJog.js"
 }

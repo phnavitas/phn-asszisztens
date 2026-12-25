@@ -213,7 +213,6 @@ function TrMetszetVonal (r) {
   function Viz (t) { return [[b[0], b[1] + H * t], [b[2], b[1] + H * t]]; } function Fugg (t) { return [[b[0] + W * t, b[1]], [b[0] + W * t, b[3]]]; }
   return hossz ? [['A', Viz (a)], ['B', Fugg (c)]] : [['A', Fugg (a)], ['B', Viz (c)]];
 }
-// Alaprajz: színezés, szintvonalak, magassági pontok; m = képpont méterenként, a keret 3 m
 // Szelvény: 5 cm-enként, az ugrásoknál (épület széle, támfal, rézsű nélküli lépcső) a pontos helyen törve, hogy a függőleges él függőleges legyen
 function TrSzelveny (r, a, c) {
   var L = Tav (a, c), db = Math.ceil (L / Math.max (0.05, L / 3000)), l = [];
@@ -288,15 +287,16 @@ function TrBlokkok () {
 
 // --- Felület ------------------------------------------------------------------------------------------------------------------------------
 var TR_METSZJEL = 'Halvány szürke: elmetszett födém és fal, a nyílások jelölése nélkül. Szaggatott: meglévő terep. Folytonos: tervezett terep, vékonyabban az épület alatt a kiemelés alsó síkja.';
-var TR_LISTAK = [['terepmind', 'terep'], ['zonak', 'zónák'], ['fodemek', 'födémek'], ['falak', 'falak'], ['szintkotak', 'szintkóták']];
+var TR_LISTAK = [['terepmind', 'terep'], ['zonak', 'zónák'], ['fodemek', 'födémek'], ['falak', 'falak'], ['hatarok', 'telekhatár'], ['szintkotak', 'szintkóták']];
+function TrLatszik () { return akt === 'tereprend' || !!AV_TERV[akt]; }
 function TrIndit () {
   if (!window.MLE.GeometriaResz) return Promise.resolve ();
-  var futas = ++trAll.futas, uj = {}, i = 0; trAll.fut = true; trAll.uzenet = ''; trAll.halad = ''; if (akt === 'tereprend') SzerkRajz ();
+  var futas = ++trAll.futas, uj = {}, i = 0; trAll.fut = true; trAll.uzenet = ''; trAll.halad = ''; if (TrLatszik ()) SzerkRajz ();
   function Halad (s) { trAll.halad = s; if ($ ('trHalad')) $ ('trHalad').textContent = s; }
-  function Adag (k, cim, tol) { return futas !== trAll.futas ? Promise.resolve () : window.MLE.GeometriaResz (k + '|' + tol).then (function (j) { j = JSON.parse (j); uj[k] = (uj[k] || []).concat (j.elemek); Halad (cim + (j.kov < 0 ? '' : ' ' + j.kov + ' / ' + j.ossz)); return Szunet ().then (function () { return j.kov < 0 ? null : Adag (k, cim, j.kov); }); }); }
+  function Adag (k, cim, tol) { return futas !== trAll.futas ? Promise.resolve () : window.MLE.GeometriaResz (k + '|' + tol).then (function (j) { j = JSON.parse (j); uj[k] = (uj[k] || []).concat (j.elemek); if (j.eszak != null) uj.eszak = j.eszak; Halad (cim + (j.kov < 0 ? '' : ' ' + j.kov + ' / ' + j.ossz)); return Szunet ().then (function () { return j.kov < 0 ? null : Adag (k, cim, j.kov); }); }); }
   function Kov () { if (futas !== trAll.futas || i >= TR_LISTAK.length) return Promise.resolve (); var x = TR_LISTAK[i++]; return Adag (x[0], x[1], 0).then (Kov); }
-  return Kov ().then (function () { if (futas !== trAll.futas) return; uj.terepmind = uj.terepmind.filter (function (t) { return t.p3 && t.p3.length > 2; }); terepAdat = uj; Halad ('számolás'); return Szunet ().then (Szunet).then (function () { if (futas === trAll.futas) TrUjra (); }); })
-    .catch (function () { if (futas === trAll.futas) { terepAdat = null; trAll.uzenet = 'A terep adatai nem olvashatók a modellből.'; } }).then (function () { if (futas !== trAll.futas) return; trAll.fut = false; if (akt === 'tereprend') SzerkRajz (); });
+  return Kov ().then (function () { if (futas !== trAll.futas) return; uj.terepmind = uj.terepmind.filter (function (t) { return t.p3 && t.p3.length > 2; }); terepAdat = uj; Halad ('számolás'); return Szunet ().then (Szunet).then (function () { if (futas === trAll.futas) AV_TERV[akt] ? AvUjra (akt) : TrUjra (); }); })
+    .catch (function () { if (futas === trAll.futas) { terepAdat = null; trAll.uzenet = 'A terep adatai nem olvashatók a modellből.'; } }).then (function () { if (futas !== trAll.futas) return; trAll.fut = false; if (TrLatszik ()) SzerkRajz (); });
 }
 // Szerep vagy metszethely változása után; a mentett eredmény csak jó számításnál cserélődik
 function TrUjra () { trAll.uzenet = ''; trAll.rajz = ''; if (!terepAdat) return; if (!terepAdat.terepmind.length) { trAll.uzenet = 'Nincs terepháló a modellben.'; return; } var e = TrKesz (); if (e.baj) trAll.uzenet = e.baj + ' Állítsd be a fóliák szerepét.'; MemoTorol (); Valtozas (); }
@@ -467,7 +467,8 @@ function TrHatar (l) {
   l.forEach (function (e) { [e.p].concat (e.ly || []).forEach (function (g) { g.forEach (function (p, i) { var q = g[(i + 1) % g.length]; if (Tav (p, q) > 1e-3) el.push ([p, q]); }); }); });
   el.forEach (function (e) {
     var p = e[0], q = e[1], h = Tav (p, q), f = [0, 1], nx = -(q[1] - p[1]) / h * 0.02, ny = (q[0] - p[0]) / h * 0.02;
-    el.forEach (function (o) { var u = o[0], w = o[1], d = (q[0] - p[0]) * (w[1] - u[1]) - (q[1] - p[1]) * (w[0] - u[0]); if (Math.abs (d) > 1e-9) { var a = ((u[0] - p[0]) * (w[1] - u[1]) - (u[1] - p[1]) * (w[0] - u[0])) / d, b = ((u[0] - p[0]) * (q[1] - p[1]) - (u[1] - p[1]) * (q[0] - p[0])) / d; if (a > 0 && a < 1 && b > -1e-6 && b < 1 + 1e-6) f.push (a); } [u, w].forEach (function (r) { if (SzakaszTav (r, p, q) < 0.002) f.push (Math.max (0, Math.min (1, Tav (p, r) / h))); }); });
+    var tb = [Math.min (p[0], q[0]) - 0.01, Math.min (p[1], q[1]) - 0.01, Math.max (p[0], q[0]) + 0.01, Math.max (p[1], q[1]) + 0.01];
+    el.forEach (function (o) { var u = o[0], w = o[1]; if ((u[0] < tb[0] && w[0] < tb[0]) || (u[0] > tb[2] && w[0] > tb[2]) || (u[1] < tb[1] && w[1] < tb[1]) || (u[1] > tb[3] && w[1] > tb[3])) return; var d = (q[0] - p[0]) * (w[1] - u[1]) - (q[1] - p[1]) * (w[0] - u[0]); if (Math.abs (d) > 1e-9) { var a = ((u[0] - p[0]) * (w[1] - u[1]) - (u[1] - p[1]) * (w[0] - u[0])) / d, b = ((u[0] - p[0]) * (q[1] - p[1]) - (u[1] - p[1]) * (q[0] - p[0])) / d; if (a > 0 && a < 1 && b > -1e-6 && b < 1 + 1e-6) f.push (a); } [u, w].forEach (function (r) { if (SzakaszTav (r, p, q) < 0.002) f.push (Math.max (0, Math.min (1, Tav (p, r) / h))); }); });
     f.sort (function (a, b) { return a - b; }); for (var i = 1; i < f.length; i++) { if ((f[i] - f[i - 1]) * h < 0.002) continue; var m = (f[i] + f[i - 1]) / 2, x = p[0] + (q[0] - p[0]) * m, y = p[1] + (q[1] - p[1]) * m; if (Be (x + nx, y + ny) !== Be (x - nx, y - ny)) ki.push ([[p[0] + (q[0] - p[0]) * f[i - 1], p[1] + (q[1] - p[1]) * f[i - 1]], [p[0] + (q[0] - p[0]) * f[i], p[1] + (q[1] - p[1]) * f[i]]]); }
   });
   return ki;
