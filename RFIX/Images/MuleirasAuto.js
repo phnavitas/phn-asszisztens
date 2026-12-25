@@ -368,7 +368,7 @@ AV_TERV.kituzes = { cim: 'Kitűzési terv', ref: 'KT', fajl: 'Kituzesi_terv', le
   } };
 
 // Beállítás módosítása: „a.b” útvonal is lehet; utána újraszámol a már beolvasott modellből
-function AvBeir (id, ut, ert) { var o = AvAll (id), k = ut.split ('.').map (function (x) { return x.replace (/\u0001/g, '.'); }); while (k.length > 1) { var x = k.shift (); o = o[x] = o[x] || {}; } if (ert === '') delete o[k[0]]; else o[k[0]] = ert; if (terepAdat) { AvUjra (id); SzerkRajz (); } else TrIndit (); }
+function AvBeir (id, ut, ert) { var o = AvAll (AV_TERV[id].beallTerv || id), k = ut.split ('.').map (function (x) { return x.replace (/\u0001/g, '.'); }); while (k.length > 1) { var x = k.shift (); o = o[x] = o[x] || {}; } if (ert === '') delete o[k[0]]; else o[k[0]] = ert; Object.keys (AV_TERV).forEach (function (x) { if (x !== id && (AV_TERV[x].beallTerv || x) === (AV_TERV[id].beallTerv || id)) delete avAll.er[x]; }); if (terepAdat) { AvUjra (id); SzerkRajz (); } else TrIndit (); }
 
 // === Terület és beépítés ==========================================================================================================
 // TÉKA 5. § 145. (terepszint feletti), 146. (alatti beépített terület), 138. (szintterület), 149–150., 157. (zöldfelület), 10. § (1), 3. melléklet
@@ -439,33 +439,72 @@ function AvKiallo (a, fel, nul) {
   var c = h * h; for (var k = 0; k < n; k++) { if (tav[k] <= 0 || !jel[k]) continue; var d = tav[k], be; r.ez[k] = 0; if (jel[k] & 4) { o.alacsony += c; be = 1; } else if (jel[k] & 1) { be = d > 2; if (be) o.erkTul += c; else o.erkBent += c; } else { be = d > 1.5; if (be) o.eloTul += c; else o.eloBent += c; } r.pz[k] = be ? 2 : 1; }
   o.foltok = TrFoltok (r, function (v) { return Math.round (v); }); return o;
 }
-// Rács a telken: 1 teljes értékű zöld, 2 konzol alatti zöld, 3 zöldtető, 4 burkolt, 5 épület, 6 ismeretlen
-function AvZoldRacs (telek, epul, st) {
-  var b = Doboz (telek, 0), W = b[2] - b[0], H = b[3] - b[1], h = Math.max (0.1, Math.sqrt (W * H / 300000)), nx = Math.ceil (W / h), ny = Math.ceil (H / h), n = nx * ny, nul = TrNulla (), a = AvAlap (), eso = st.viz === 'eso' ? 5 : 0, t120 = /^\s*(Ln|V)/i.test (A ('ovezet') || '');
+// Zöldfelület két rétegben. Talaj: a földszint körvonalán kívül, a felső szintek alatt is; 1 teljes értékű, 2 kiálló épületrész alatti,
+// 3 építmény (mélygarázs) fölötti, 4 burkolt, 5 földszint, 6 ismeretlen. Tető: az épületen lévő zöldtetők, ugyanazon a helyszínrajzi rácson.
+function AvZoldRacs (telek, fszt, felso, st) {
+  var b = Doboz (telek, 0), W = b[2] - b[0], H = b[3] - b[1], h = Math.max (0.1, Math.sqrt (W * H / 300000)), nx = Math.ceil (W / h), ny = Math.ceil (H / h), n = nx * ny, nul = TrNulla (), a = AvAlap (), eso = st.viz === 'eso' ? 5 : 0, t120 = /^\s*(Ln|V)/i.test (A ('ovezet') || ''), k;
   if (nul == null) nul = a.lent;
-  var r = { bb: b, h: h, nx: nx, ny: ny, ez: new Float32Array (n).fill (NaN), kat: new Uint8Array (n).fill (1), pz: new Float32Array (n).fill (0), szaz: new Uint8Array (n) }, magas = new Float32Array (n).fill (-1e6), szin = new Uint8Array (n), vast = new Float32Array (n), ep = new Uint8Array (n), alatt = new Float32Array (n).fill (-1e6), fole = new Uint8Array (n);
+  function Racs () { return { bb: b, h: h, nx: nx, ny: ny, ez: new Float32Array (n).fill (NaN), kat: new Uint8Array (n).fill (1), pz: new Float32Array (n).fill (0), szaz: new Uint8Array (n) }; }
+  function Reteg () { return { m: new Float32Array (n).fill (-1e6), sz: new Uint8Array (n), v: new Float32Array (n), al: new Float32Array (n).fill (-1e6) }; }
+  var r = Racs (), t = Racs (), T = Reteg (), F1 = Reteg (), ep = new Uint8Array (n), fole = new Uint8Array (n);
   // soronkénti kitöltés: a sokszög belsejébe eső cellák
   function Kitolt (e, fn) {
     var g = [e.p].concat (e.ly || []), bb = Doboz (e.p, 0), j0 = Math.max (0, Math.floor ((bb[1] - b[1]) / h)), j1 = Math.min (ny - 1, Math.ceil ((bb[3] - b[1]) / h));
     for (var j = j0; j <= j1; j++) { var y = b[1] + (j + 0.5) * h, m = []; g.forEach (function (l) { l.forEach (function (p, i) { var q = l[(i + 1) % l.length]; if ((p[1] > y) !== (q[1] > y)) m.push (p[0] + (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1])); }); }); m.sort (function (u, v) { return u - v; }); for (var i = 0; i + 1 < m.length; i += 2) for (var x = Math.max (0, Math.ceil ((m[i] - b[0]) / h - 0.5)); x < nx && b[0] + (x + 0.5) * h <= m[i + 1]; x++) fn (j * nx + x, b[0] + (x + 0.5) * h, y); }
   }
-  Kitolt ({ p: telek }, function (k) { r.ez[k] = 0; }); epul.forEach (function (e) { Kitolt (e, function (k) { ep[k] = 1; }); });
-  AvFeluletek ().forEach (function (x) { if (x.szerep === 'nem') return; x.l.forEach (function (e) { Kitolt (e, function (k, X, Y) { var z = e.f ? e.f.z (X, Y) : e.z1; if (z == null || (!ep[k] && z > nul + 3)) return; if (z > magas[k]) { magas[k] = z; szin[k] = x.szerep === 'zold' ? 1 : 2; vast[k] = e.fod ? e.z1 - e.z0 : 0; } }); }); });
-  a.belso.forEach (function (s) { if (/zöld/i.test (s.lay || '')) return; Kitolt (s, function (k) { if (!ep[k] && s.z1 < nul + 1.5 && s.z1 > magas[k] - 0.02 && /padló|burkol/i.test (s.lay || '')) { magas[k] = Math.max (magas[k], s.z1); szin[k] = 2; } if (s.z1 <= magas[k] + 0.02 && s.z1 > alatt[k]) alatt[k] = s.z1; if (!ep[k] && s.z0 > magas[k] + 1 && s.z0 > nul + 1) fole[k] = 1; }); });
-  var o = { teljes: 0, konzol: 0, burk: 0, epulet: 0, ism: 0, kicsi: 0, teto: {}, telek: 0 }, c = h * h, k;
+  Kitolt ({ p: telek }, function (k) { r.ez[k] = 0; }); fszt.forEach (function (e) { Kitolt (e, function (k) { ep[k] = 1; }); }); felso.forEach (function (e) { Kitolt (e, function (k) { fole[k] = 1; }); });
+  AvFeluletek ().forEach (function (x) { if (x.szerep === 'nem') return; x.l.forEach (function (e) { Kitolt (e, function (k, X, Y) { var z = e.f ? e.f.z (X, Y) : e.z1, R; if (z == null) return; R = z > nul + 2 ? F1 : T; if (R === T && ep[k]) return; if (z > R.m[k]) { R.m[k] = z; R.sz[k] = x.szerep === 'zold' ? 1 : 2; R.v[k] = e.fod ? e.z1 - e.z0 : 0; } }); }); });
+  a.belso.forEach (function (s) {
+    if (/zöld|terep(?!szint)|kert|gyep/i.test (s.lay || '')) return; var burk = /padló|burkol/i.test (s.lay || '');
+    Kitolt (s, function (k) { if (!ep[k] && burk && s.z1 < nul + 1.5 && s.z1 > T.m[k] - 0.02) { T.m[k] = Math.max (T.m[k], s.z1); T.sz[k] = 2; } if (s.z1 <= T.m[k] + 0.02 && s.z1 > T.al[k]) T.al[k] = s.z1; if (s.z1 <= F1.m[k] + 0.02 && s.z1 > F1.al[k]) F1.al[k] = s.z1; if (!ep[k] && s.z0 > T.m[k] + 1 && s.z0 > nul + 1) fole[k] = 1; });
+  });
+  function Szaz (R, k) { return AvZoldSzaz ((R.v[k] >= 0.08 ? R.v[k] : R.m[k] - R.al[k]) * 100 + 0.01, eso, t120); }
+  var o = { teljes: 0, konzol: 0, burk: 0, epulet: 0, ism: 0, kicsi: 0, garazs: {}, teto: {}, telek: 0, besz: 0 }, c = h * h, foltok = [];
   for (k = 0; k < n; k++) {
-    if (isNaN (r.ez[k])) continue; o.telek += c; var kl;
-    if (ep[k] && !(szin[k] === 1 && magas[k] > nul + 2)) kl = 5; else if (!szin[k]) kl = 6; else if (szin[k] === 2) kl = 4;
-    else if (alatt[k] > -1e5) { r.szaz[k] = AvZoldSzaz ((vast[k] >= 0.08 ? vast[k] : magas[k] - alatt[k]) * 100 + 0.01, eso, t120); kl = r.szaz[k] === 100 ? 1 : 3; } else kl = fole[k] ? 2 : 1;
-    r.pz[k] = kl;
+    if (isNaN (r.ez[k])) continue; o.telek += c; var kl = ep[k] ? 5 : !T.sz[k] ? 6 : T.sz[k] === 2 ? 4 : 1, p = 100;
+    if (kl === 1) { if (T.al[k] > -1e5) { p = Szaz (T, k); if (p < 100) kl = 3; } if (fole[k]) { p = Math.min (p, 30); if (kl === 1) kl = 2; } r.szaz[k] = p; } r.pz[k] = kl;
+    if (F1.sz[k] === 1) { t.ez[k] = 0; t.pz[k] = 3; t.szaz[k] = Szaz (F1, k); }
   }
-  // a zöldtető csak egybefüggő, legalább 10 m²-es felületként számít
-  var volt = new Uint8Array (n); for (k = 0; k < n; k++) { if (r.pz[k] !== 3 || volt[k]) continue; var sor = [k], q = 0; volt[k] = 1; while (q < sor.length) { var u = sor[q++], x = u % nx; [x > 0 ? u - 1 : -1, x < nx - 1 ? u + 1 : -1, u - nx, u + nx].forEach (function (w) { if (w >= 0 && w < n && r.pz[w] === 3 && !volt[w]) { volt[w] = 1; sor.push (w); } }); } if (sor.length * c < 10) { o.kicsi += sor.length * c; sor.forEach (function (w) { r.szaz[w] = 0; }); } }
-  for (k = 0; k < n; k++) switch (r.pz[k]) { case 1: o.teljes += c; break; case 2: o.konzol += c; break; case 3: if (r.szaz[k]) o.teto[r.szaz[k]] = (o.teto[r.szaz[k]] || 0) + c; break; case 4: o.burk += c; break; case 5: o.epulet += c; break; case 6: o.ism += c; break; }
-  Object.keys (o.teto).forEach (function (x) { if (o.teto[x] < 2) { o.kicsi += o.teto[x]; delete o.teto[x]; } });
-  // a rács kerekítését a telek pontos területére igazítjuk
-  var f = SokTer (telek) / o.telek; ['teljes', 'konzol', 'burk', 'epulet', 'ism', 'kicsi'].forEach (function (x) { o[x] *= f; }); Object.keys (o.teto).forEach (function (x) { o.teto[x] *= f; });
-  o.besz = o.teljes + o.konzol * 0.3 + Object.keys (o.teto).reduce (function (s, x) { return s + o.teto[x] * x / 100; }, 0); r.o = o; return r;
+  var arany = SokTer (telek) / o.telek; c *= arany; // a rács kerekítését a telek pontos területére igazítjuk
+  // összefüggő foltok; az építményen lévő zöld csak egybefüggő, legalább 10 m²-es felületként számít
+  [[r, 'talaj'], [t, 'teto']].forEach (function (w) {
+    var q = w[0], volt = new Uint8Array (n);
+    function Bejar (k, egyezik, volt) { var sor = [k], i = 0; volt[k] = 1; while (i < sor.length) { var u = sor[i++], x = u % nx; [x > 0 ? u - 1 : -1, x < nx - 1 ? u + 1 : -1, u - nx, u + nx].forEach (function (v) { if (v >= 0 && v < n && !volt[v] && egyezik (v)) { volt[v] = 1; sor.push (v); } }); } return sor; }
+    for (var k = 0; k < n; k++) { if (q.pz[k] !== 3 || isNaN (q.ez[k]) || volt[k]) continue; var sor = Bejar (k, function (v) { return q.pz[v] === 3; }, volt); if (sor.length * c < 10) { o.kicsi += sor.length * c; sor.forEach (function (v) { q.szaz[v] = 0; q.pz[v] = 7; }); } }
+    volt = new Uint8Array (n);
+    for (k = 0; k < n; k++) { var kl = q.pz[k]; if (isNaN (q.ez[k]) || kl < 1 || kl > 3 || volt[k]) continue; var s = q.szaz[k], l = Bejar (k, function (v) { return q.pz[v] === kl && q.szaz[v] === s; }, volt), ter = l.length * c, x = 0, y = 0; l.forEach (function (v) { x += v % nx; y += Math.floor (v / nx); }); x /= l.length; y /= l.length; var jo = l[0], d = Infinity; l.forEach (function (v) { var e = (v % nx - x) * (v % nx - x) + (Math.floor (v / nx) - y) * (Math.floor (v / nx) - y), sz = [30, 18, 10, 5].findIndex (function (z) { return [-z, z].every (function (z) { return q.pz[v + z] === kl && q.pz[v + z * nx] === kl; }); }); e += (sz < 0 ? 4 : sz) * 1e5; if (e < d) { d = e; jo = v; } }); foltok.push ({ hol: w[1], kl: kl, szaz: s, ter: ter, p: [b[0] + (jo % nx + 0.5) * h, b[1] + (Math.floor (jo / nx) + 0.5) * h] }); }
+  });
+  for (k = 0; k < n; k++) {
+    if (!isNaN (r.ez[k])) { switch (r.pz[k]) { case 1: o.teljes += c; break; case 2: o.konzol += c; break; case 3: if (r.szaz[k]) o.garazs[r.szaz[k]] = (o.garazs[r.szaz[k]] || 0) + c; break; case 4: o.burk += c; break; case 5: o.epulet += c; break; case 6: o.ism += c; break; } if (r.pz[k] < 4) o.besz += c * r.szaz[k] / 100; }
+    if (!isNaN (t.ez[k]) && t.szaz[k]) { o.teto[t.szaz[k]] = (o.teto[t.szaz[k]] || 0) + c; o.besz += c * t.szaz[k] / 100; }
+  }
+  r.o = o; r.teto = t; r.foltok = foltok.sort (function (x, y) { return (x.hol < y.hol ? -1 : x.hol > y.hol ? 1 : 0) || x.kl - y.kl || y.szaz - x.szaz || y.ter - x.ter; }); return r;
+}
+var AV_ZSZIN = { 1: [176, 208, 158], 2: [214, 228, 190], 3: [205, 226, 214], 4: [226, 222, 215], 6: [255, 246, 204], 7: [236, 240, 230] };
+// A két réteg rajza a helyszínrajzon; T: az eltolás függvénye
+function AvZoldRajz (r, z, fszt, felso, telek, T) {
+  function Tg (g) { return g.map (T); }
+  TrFoltok (z, function (d) { return Math.round (d); }).forEach (function (f) { if (!f.g.length || !f.o || f.o === 5) return; var g = Tg (f.g); r.Folt (g, AV_ZSZIN[f.o]); if (f.o === 3) r.Vonalka (g, 1, 1.4, 0.07, { sz: [110, 150, 120] }); if (f.o === 4) r.Vonalka (g, -1, 2.4, 0.05, { sz: [185, 180, 170] }); });
+  fszt.forEach (function (x) { var g = Tg ([x.p].concat (x.ly)); r.Folt (g, [246, 246, 246]); });
+  TrFoltok (z.teto, function (d) { return Math.round (d); }).forEach (function (f) { if (!f.g.length || !f.o) return; var g = Tg (f.g); r.Folt (g, AV_ZSZIN[f.o]); if (f.o === 3) r.Vonalka (g, 1, 1.4, 0.07, { sz: [70, 120, 85] }); g.forEach (function (q) { r.Zart (q, 0.13, { sz: [70, 120, 85] }); }); });
+  felso.forEach (function (x) { Tg ([x.p].concat (x.ly)).forEach (function (q) { r.Zart (q, 0.13, { szagg: true, sz: [90, 90, 90] }); }); });
+  fszt.forEach (function (x) { Tg ([x.p].concat (x.ly)).forEach (function (q) { r.Zart (q, 0.35); }); }); r.Zart (T (telek), 0.5);
+}
+function AvZoldSorok (o) {
+  var zs = [['Teljes értékű zöldfelület', F (o.teljes), '100 %', F (o.teljes)]]; if (o.konzol > 0.5) zs.push (['Kiálló épületrész alatt', F (o.konzol), '30 %', F (o.konzol * 0.3)]);
+  [['garazs', 'Mélygarázs fölött'], ['teto', 'Zöldtető az épületen']].forEach (function (w) { Object.keys (o[w[0]]).map (Number).sort (function (x, y) { return y - x; }).forEach (function (p) { var v = o[w[0]][p]; if (v >= 0.5) zs.push ([w[1], F (v), p + ' %', F (v * p / 100)]); }); });
+  var zo = ['Beszámítható zöldfelület', '', '', F (o.besz)]; zo.f = 1; zs.push (zo, ['Burkolt felület', F (o.burk), '', ''], ['Épület a földszinten', F (o.epulet), '', '']); if (o.ism > 1) zs.push (['Nincs felület a modellben', F (o.ism), '', '']); return zs;
+}
+function AvZoldMegj (o, st, telek) {
+  var m = ['A talajon a földszint körvonalán kívüli felület számít, a felső szintek alatti rész is (30 %-kal); ehhez jönnek az épületen lévő zöldtetők. A rácsos számítás pontossága néhány m².', 'Az építményen lévő zöld százaléka a termőréteg vastagságából, ' + (st.viz === 'eso' ? 'esővizes' : 'hálózati vizes') + ' öntözéssel (TÉKA 3. melléklet); egybefüggő, legalább 10 m²-es felület számít.'];
+  if (o.kicsi > 0.5) m.push ('10 m²-nél kisebb, ezért nem számító zöldtető: ' + F (o.kicsi) + ' m².'); if (o.ism > 0.02 * telek) m.push (F (o.ism) + ' m² területen nincs kültéri felület a modellben; ez nem számít zöldnek.'); return m;
+}
+// A földszint (a legalsó terepszint feletti szint) és az összes terepszint feletti szint együttes körvonala, loggiákkal
+function AvFolszint (l, felso) { var s = l.filter (function (x) { return x.szerep === 'felett'; })[0]; return s ? s.kont.map (function (x) { return { p: x.p, ly: x.ly, ter: x.ter }; }) : felso; }
+function AvLoggias (a, l) {
+  var fsz = {}; l.forEach (function (s) { if (s.szerep === 'felett') fsz[s.sz] = 1; }); var log = terepAdat.zonak.filter (function (z) { return fsz[z.sz] && z.p && z.p.length > 2 && /loggia/i.test (z.nev || ''); }), fod = a.belso.filter (function (x) { return /szerk|\.STR/i.test (x.lay || ''); });
+  function U (t) { return AvTomeg (t, 4).filter (function (x) { return x.ter > 3; }); } var alap = U ([].concat.apply ([], l.filter (function (s) { return s.szerep === 'felett'; }).map (function (s) { return s.kont.map (function (x) { return { p: x.p, ly: x.ly }; }); })));
+  return { nelkul: alap.reduce (function (q, x) { return q + x.ter; }, 0), fel: log.length ? U (alap.map (function (x) { return { p: x.p, ly: x.ly }; }).concat (log.map (function (z) { return { p: z.p, ly: z.ly }; }), [].concat.apply ([], log.map (function (z) { return AvLoggiaSzel (z, fod); })))) : alap };
 }
 AV_TERV.terulet = { cim: 'Terület- és beépítésszámítás', ref: 'TB', fajl: 'Beepites_szamitas', leiras: 'Beépített terület, szintterület és zöldfelület a modellből. TÉKA 5. § 138., 145–150., 157. pont, 10. § (1), 49. §, 3. melléklet.',
   szamol: function () {
@@ -474,11 +513,10 @@ AV_TERV.terulet = { cim: 'Terület- és beépítésszámítás', ref: 'TB', fajl
     function Unio (k) { return AvTomeg ([].concat.apply ([], l.filter (function (s) { return s.szerep === k; }).map (function (s) { return s.kont.map (function (x) { return { p: x.p, ly: x.ly }; }); })), 4).filter (function (x) { return x.ter > 3; }); }
     function Ossz (u) { return u.reduce (function (s, x) { return s + x.ter; }, 0); }
     var fel = Unio ('felett'), al = Unio ('alatt'), nul = TrNulla (), megj = []; if (!fel.length) return { baj: 'Nincs terepszint feletti szint kijelölve.' };
-    // a loggia a beépített területbe beleszámít (a szintterületbe nem): a terepszint feletti szintek loggiái az épülettömeghez kerülnek
-    var fszint = {}; l.forEach (function (s) { if (s.szerep === 'felett') fszint[s.sz] = s; }); var log = terepAdat.zonak.filter (function (z) { return fszint[z.sz] && z.p && z.p.length > 2 && /loggia/i.test (z.nev || ''); }), nelkul = Ossz (fel);
-    if (log.length) fel = AvTomeg (fel.map (function (x) { return { p: x.p, ly: x.ly }; }).concat (log.map (function (z) { return { p: z.p, ly: z.ly }; }), [].concat.apply ([], log.map (function (z) { return AvLoggiaSzel (z, a.belso.filter (function (x) { return /szerk|\.STR/i.test (x.lay || ''); })); }))), 4).filter (function (x) { return x.ter > 3; });
+    // a loggia a beépített területbe beleszámít (a szintterületbe nem)
+    var lg = AvLoggias (a, l), nelkul = lg.nelkul; fel = lg.fel;
     var kiall = AvKiallo (a, fel, nul == null ? a.lent : nul), tul = kiall.erkTul + kiall.eloTul + kiall.alacsony;
-    var kie = AvKiemelt (al, fel, l), kiemelt = kie.ter, kiemBe = st.kiemelt !== 'nem'; var T1 = a.telek ? SokTer (a.telek) : NaN, Ta = Szam (A ('telek')), telek = isFinite (T1) ? T1 : Ta, bf = Ossz (fel) + (tul > 0.5 ? tul : 0) + (kiemBe ? kiemelt : 0), ba = Ossz (al), sf = l.filter (function (s) { return s.szerep === 'felett'; }).reduce (function (s, x) { return s + x.ter; }, 0), sa = l.filter (function (s) { return s.szerep === 'alatt'; }).reduce (function (s, x) { return s + x.ter; }, 0), z = a.telek ? AvZoldRacs (a.telek, fel, st) : null;
+    var kie = AvKiemelt (al, fel, l), kiemelt = kie.ter, kiemBe = st.kiemelt !== 'nem'; var T1 = a.telek ? SokTer (a.telek) : NaN, Ta = Szam (A ('telek')), telek = isFinite (T1) ? T1 : Ta, bf = Ossz (fel) + (tul > 0.5 ? tul : 0) + (kiemBe ? kiemelt : 0), ba = Ossz (al), sf = l.filter (function (s) { return s.szerep === 'felett'; }).reduce (function (s, x) { return s + x.ter; }, 0), sa = l.filter (function (s) { return s.szerep === 'alatt'; }).reduce (function (s, x) { return s + x.ter; }, 0), fszt = AvFolszint (l, fel), z = a.telek ? AvZoldRacs (a.telek, fszt, fel, st) : null;
     // rajz: bal oldalt a beépítés, jobbra a zöldfelület, alatta a szintek körvonala, közös léptékben
     var tl = a.telek, minden = [].concat.apply (tl || [], fel.concat (al).map (function (x) { return x.p; })), b = Doboz (minden, 0), W = b[2] - b[0], H = b[3] - b[1], KER = 16, r = AvTabla (AvLeptek (W, H, 190 - 2 * KER, 150)), mm = r.mm, el = (W + 2 * KER * mm) + 4 * mm;
     function Told (g, dx, dy) { return g.map (function (p) { return [p[0] + dx, p[1] + dy]; }); }
@@ -492,10 +530,8 @@ AV_TERV.terulet = { cim: 'Terület- és beépítésszámítás', ref: 'TB', fajl
     var kb = AvKeret ([b[0] - KER * mm, b[1] - KER * mm, b[2] + KER * mm, b[3] + (KER - 1) * mm], ml, mm), ft = kb[3] + 3 * mm; el = Math.max (el, kb[2] - b[0] + 5 * mm);
     r.Sz (b[0], ft, 'Beépítés', 3, { h: 'b', f: 1 }); if (terepAdat.eszak != null) AvEszak (r, kb[2] - 8 * mm, kb[3] - 8 * mm, terepAdat.eszak);
     r.Resz ([kb[0], kb[1], kb[2], ft + 3 * mm], { sor: 0 });
-    var SZ = { 1: [176, 208, 158], 2: [214, 228, 190], 3: [205, 226, 214], 4: [222, 218, 210], 5: [245, 245, 245], 6: [255, 246, 204] };
     if (z) {
-      TrFoltok (z, function (d) { return Math.round (d); }).forEach (function (f) { if (f.g.length && f.o) { var g = f.g.map (function (q) { return Told (q, el, 0); }); r.Folt (g, SZ[f.o]); if (f.o === 3) r.Vonalka (g, 1, 1.4, 0.07, { sz: [110, 150, 120] }); if (f.o === 4) r.Vonalka (g, -1, 2.4, 0.05, { sz: [170, 165, 155] }); } });
-      fel.forEach (function (x) { [x.p].concat (x.ly).forEach (function (q) { r.Zart (Told (q, el, 0), 0.35); }); }); r.Zart (Told (tl, el, 0), 0.5);
+      AvZoldRajz (r, z, fszt, fel, tl, function (g) { return Told (g, el, 0); });
       r.Sz (b[0] + el, ft, 'Zöldfelület', 3, { h: 'b', f: 1 }); r.Resz ([b[0] + el - 3 * mm, kb[1], b[2] + el + 3 * mm, ft + 3 * mm], { sor: 0 });
     }
     var be = Doboz ([].concat.apply ([], l.map (function (s) { return [].concat.apply ([], s.kont.map (function (k) { return k.p; })); })), 0), w1 = be[2] - be[0], h1 = be[3] - be[1], egysor = Math.max (1, Math.floor ((z ? 2 * W + 2 * KER * mm + 10 * mm : W + 2 * KER * mm) / (w1 + 6 * mm)), Math.min (3, Math.floor (405 * mm / (w1 + 6 * mm)))), y0 = kb[1];
@@ -514,9 +550,9 @@ AV_TERV.terulet = { cim: 'Terület- és beépítésszámítás', ref: 'TB', fajl
     tablak.push ({ cim: 'Szintenként (m²)', fej: ['Szint', 'padlószint', 'bruttó', 'nettó'], sz: [40, 20, 20, 20], sorok: l.map (function (s) { return [s.nev + (s.szerep === 'nem' ? ' (nem számít)' : s.szerep === 'alatt' ? ' (terepszint alatt)' : ''), TrJel (s.z), F (s.ter), F (s.netto)]; }).concat ([os]) });
     var kt = [['Loggia, az épülettömegen belül', F (Math.max (0, Ossz (fel) - nelkul)), 'beszámít'], ['Erkély, 2,00 m-es sávon belül', F (kiall.erkBent), 'nem számít'], ['Erkély, a sávon túl', F (kiall.erkTul), 'beszámít'], ['Előtető, eresz, 1,50 m-es sávon belül', F (kiall.eloBent), 'nem számít'], ['Előtető, eresz, a sávon túl', F (kiall.eloTul), 'beszámít'], ['A terephez 2,00 m-nél közelebbi kiálló födém', F (kiall.alacsony), 'beszámít'], ['Terepszint alatti szint 1,00 m-nél jobban kiemelkedő, túlnyúló része', F (kiemelt), kiemBe ? 'beszámítva' : 'nincs beszámítva']].filter (function (x) { return Szam (x[1]) >= 0.5; }); if (kt.length) tablak.push ({ cim: 'Loggia és kiálló részek a beépítésben (m²)', sz: [58, 20, 22], sorok: kt });
     var kul = {}; l.forEach (function (s) { Object.keys (s.kul).forEach (function (k) { kul[k] = (kul[k] || 0) + s.kul[k]; }); }); if (Object.keys (kul).length) tablak.push ({ cim: 'Külső terek, a bruttó területben nincsenek benne (m²)', sz: [60, 40], sorok: Object.keys (kul).map (function (k) { return [k, F (kul[k])]; }) });
-    if (z) { var zs = [['Teljes értékű zöldfelület', F (z.o.teljes), '100 %', F (z.o.teljes)]]; if (z.o.konzol > 0.5) zs.push (['Zöld kiálló épületrész alatt', F (z.o.konzol), '30 %', F (z.o.konzol * 0.3)]); Object.keys (z.o.teto).map (Number).sort (function (x, y) { return y - x; }).forEach (function (p) { zs.push (['Zöldtető', F (z.o.teto[p]), p + ' %', F (z.o.teto[p] * p / 100)]); }); var zo = ['Beszámítható zöldfelület', '', '', F (z.o.besz)]; zo.f = 1; zs.push (zo, ['Burkolt felület', F (z.o.burk), '', ''], ['Épület, zöldtető nélkül', F (z.o.epulet), '', '']); if (z.o.ism > 1) zs.push (['Nincs felület a modellben', F (z.o.ism), '', '']); tablak.push ({ cim: 'Zöldfelület (m²)', fej: ['', 'terület', 'számít', 'beszámítva'], sz: [46, 18, 16, 20], sorok: zs }); }
+    if (z) tablak.push ({ cim: 'Zöldfelület (m²)', fej: ['', 'terület', 'számít', 'beszámítva'], sz: [46, 18, 16, 20], sorok: AvZoldSorok (z.o) });
     var jel = [[{ t: 'mezo', sz: [232, 232, 232], keret: 0.35 }, 'Beépített terület terepszint felett']]; if (kiall.erkBent + kiall.eloBent > 0.5) jel.push ([{ t: 'mezo', keret: 0.13 }, 'Kiálló erkély, előtető: nem számít']); if (tul > 0.5 || kiemBe && kiemelt > 0.5) jel.push ([{ t: 'mezo', sz: [205, 205, 205], v: 1, koz: 1.2, keret: 0.13 }, 'Kiálló, terepből kiemelkedő rész, amely beszámít']); if (al.length) jel.push ([{ t: 'vonal', szagg: 1, mm: 0.18 }, 'Terepszint alatti építményrész széle']); if (tl) jel.push ([{ t: 'vonal', mm: 0.5 }, 'Telekhatár']); if (a.hely) jel.push ([{ t: 'vonal', szagg: 1, mm: 0.13, sz: AV_SZU }, 'Építési hely']);
-    if (z) [[1, 'Teljes értékű zöldfelület', z.o.teljes], [2, 'Zöld kiálló épületrész alatt', z.o.konzol], [3, 'Zöldtető', Object.keys (z.o.teto).length + z.o.kicsi], [4, 'Burkolt felület', z.o.burk], [6, 'Nincs felület a modellben', z.o.ism]].forEach (function (x) { if (x[2] > 0.5) jel.push ([{ t: 'mezo', sz: SZ[x[0]], keret: 0.1, v: x[0] === 3 ? 1 : 0, koz: 1.4 }, x[1]]); });
+    if (z) jel = jel.concat (AvZoldJel (z.o));
     // megjegyzések
     l.forEach (function (s) { if (s.szerep !== 'nem' && s.ki != null && s.ki > 0.02 && s.ki < 0.98) megj.push (s.nev + ': a kerülete ' + F (s.ki * 100, 0) + ' %-án emelkedik 1,00 m-nél jobban a csatlakozó terep fölé; a számítás terepszint ' + (s.szerep === 'felett' ? 'felettinek' : 'alattinak') + ' veszi, a szerepe átállítható.'); });
     if (ba && tm && isFinite (Szam (A ('e_alatt')))) megj.push ('A terepszint alatti ' + F (Szam (A ('e_alatt')), 0) + ' %-os előírás arra a részre vonatkozik, amely fölött nincs épület; az épület alatt annyi építhető be, mint fölötte.');
@@ -526,12 +562,37 @@ AV_TERV.terulet = { cim: 'Terület- és beépítésszámítás', ref: 'TB', fajl
     megj.push ('A szintek bruttó területe a falak külső síkján belüli terület; a terasz, erkély, loggia nincs benne (10. § (1)). A liftakna és a több szintes tér minden szinten benne van, ezt a 10. § (3) szerint le lehet vonni.');
     if (isFinite (T1) && isFinite (Ta) && Math.abs (T1 - Ta) > 1) megj.push ('A telekhatár területe a modellben ' + M (T1) + ', az Adatlapon ' + M (Ta) + '. A számítás a modellbelivel dolgozik.');
     if (!tl) megj.push ('A modellben nincs zárt telekhatár, ezért a zöldfelület nem számítható.');
-    if (z) { megj.push ('A zöldfelület rácsos számítás, a pontossága néhány m². A zöldtető százaléka a termőréteg vastagságából, ' + (st.viz === 'eso' ? 'esővizes' : 'hálózati vizes') + ' öntözéssel (3. melléklet).'); if (z.o.kicsi > 0.5) megj.push ('10 m²-nél kisebb, ezért nem számító zöldtető: ' + M (z.o.kicsi) + '.'); if (z.o.ism > 0.02 * T1) megj.push (M (z.o.ism) + ' területen nincs kültéri felület a modellben; ez nem számít zöldnek.'); }
+    if (z) megj = megj.concat (AvZoldMegj (z.o, st, T1));
     return { r: r, tablak: tablak, jelek: jel, megj: megj, adat: { felett: bf, alatt: ba, alatttul: ba ? tulNy : 0, szint: sf, zold: z ? z.o.besz : null } };
   },
   gombok: function () { return '<button data-m="avmle" title="A Beépítés fejezet értékei közé írja">Átírás a műleírás Beépítés fejezetébe</button>'; },
   beall: function (st) {
     var l = AvSzintek (), h = '<h2>Melyik szint mi?</h2><table class="t"><tr><th>Szint</th><th class="j">Padló</th><th class="j">Bruttó</th><th class="j">Terep fölé emelkedik</th><th>Szerep</th></tr>' + l.map (function (s) { return '<tr><td>' + Esc (s.nev) + '</td><td class="j">' + TrJel (s.z) + '</td><td class="j">' + F (s.ter) + ' m²</td><td class="j">' + (s.ki == null ? '?' : F (s.ki * 100, 0) + ' %') + '</td><td>' + AvVag ('szint.' + s.sz, AV_SZINTSZEREP, (st.szint || {})[s.sz] || s.auto) + '</td></tr>'; }).join ('') + '</table><p class="halv">Terepszint feletti, ha a kerülete legalább felén 1,00 m-nél jobban kiemelkedik a csatlakozó terepből.</p>' + (isFinite (Szam (A ('e_alatt'))) ? '<div class="gsor"><span>A terepszint alatti ' + Esc (A ('e_alatt')) + ' % mire vonatkozik?</span>' + AvVag ('alattmod', [['tul', 'Az épületen túlnyúló részre'], ['ossz', 'A teljes alatti beépítésre']], AlattMod ()) + '</div>' : '') + (l.some (function (s) { return ((st.szint || {})[s.sz] || s.auto) === 'alatt'; }) ? '<div class="gsor"><span>A mélygarázs terepből kiemelkedő, túlnyúló része a terepszint feletti beépítésben</span>' + AvVag ('kiemelt', [['nem', 'Nincs benne'], ['igen', 'Beszámít']], st.kiemelt === 'nem' ? 'nem' : 'igen') + '</div>' : '');
+    h += '<p class="halv">A fóliák szerepe (zöld, burkolt) és a zöldtető öntözése a Zöldfelület nézetben állítható.</p>';
+    return h;
+  } };
+function AvZoldJel (o) {
+  var j = [[{ t: 'mezo', sz: AV_ZSZIN[1], keret: 0.1 }, 'Teljes értékű zöldfelület']]; if (o.konzol > 0.5) j.push ([{ t: 'mezo', sz: AV_ZSZIN[2], keret: 0.1 }, 'Zöld kiálló épületrész alatt']);
+  if (Object.keys (o.garazs).length + Object.keys (o.teto).length + o.kicsi) j.push ([{ t: 'mezo', sz: AV_ZSZIN[3], keret: 0.1, v: 1, koz: 1.4 }, 'Zöldtető, építményen lévő zöld']); if (o.kicsi > 0.5) j.push ([{ t: 'mezo', sz: AV_ZSZIN[7], keret: 0.1 }, 'Zöldtető 10 m² alatt: nem számít']); if (o.burk > 0.5) j.push ([{ t: 'mezo', sz: AV_ZSZIN[4], keret: 0.1 }, 'Burkolt felület']); if (o.ism > 0.5) j.push ([{ t: 'mezo', sz: AV_ZSZIN[6], keret: 0.1 }, 'Nincs felület a modellben']); return j;
+}
+// === Zöldfelületi terv: a helyszínrajz helyén és tájolásában, foltonként számozva ====================================================
+AV_TERV.zold = { cim: 'Zöldfelületi terv', ref: 'ZF', fajl: 'Zoldfeluleti_terv', beallTerv: 'terulet', leiras: 'A földszint körüli zöldfelület és az épület zöldtetői a helyszínrajzon, foltonként kimutatva. TÉKA 5. § 149–150., 157. pont, 49. §, 3. melléklet.',
+  szamol: function () {
+    var a = AvAlap (), st = AvAll ('terulet'), l = AvSzintek (), tl = a.telek; if (!tl) return { baj: 'A modellben nincs zárt telekhatár. Rajzold meg vonallánccal egy „telek” szót tartalmazó nevű fólián.' }; if (!l.length) return { baj: 'Nincs zóna a modellben, ezért nem található a földszint körvonala.' };
+    l.forEach (function (s) { s.szerep = (st.szint || {})[s.sz] || s.auto; }); var fel = AvLoggias (a, l).fel; if (!fel.length) return { baj: 'Nincs terepszint feletti szint kijelölve.' };
+    var fszt = AvFolszint (l, fel), z = AvZoldRacs (tl, fszt, fel, st), o = z.o, b = Doboz (tl, 0), KER = 12, r = AvTabla (AvLeptek (b[2] - b[0], b[3] - b[1], 388 - 2 * KER, 262 - 2 * KER)), mm = r.mm, T1 = SokTer (tl), sorsz = { talaj: 0, teto: 0 }, sorok = [], apro = 0, aproB = 0;
+    AvZoldRajz (r, z, fszt, fel, tl, function (g) { return g; }); if (a.hely) r.Zart (a.hely, 0.13, { szagg: true, sz: AV_SZU });
+    // számozott foltok: Z a talajon, T az épületen
+    z.foltok.forEach (function (f) { f.b = f.ter * f.szaz / 100; if (f.ter < 3 || !f.szaz) { if (f.szaz) { apro += f.ter; aproB += f.b; } return; } f.n = (f.hol === 'teto' ? 'T' : 'Z') + (++sorsz[f.hol]); sorok.push ([f.n + '   ' + (f.hol === 'teto' ? 'zöldtető' : f.kl === 1 ? 'teljes értékű' : f.kl === 2 ? 'épületrész alatt' : 'mélygarázs fölött'), F (f.ter), f.szaz + ' %', F (f.b)]); });
+    z.foltok.filter (function (f) { return f.n; }).sort (function (x, y) { return y.ter - x.ter; }).forEach (function (f) { var nagy = f.ter > 12000 * mm * mm * 0.01, w = 11 * mm; if (f.ter > 14 * mm * 8 * mm && r.Szabad (f.p[0], f.p[1], w, 6.5 * mm)) { r.Sz (f.p[0], f.p[1] + 1.3 * mm, f.n, 2.1, { f: 1, hat: 1 }); r.Sz (f.p[0], f.p[1] - 1.7 * mm, F (f.ter, 1) + ' m²', 1.7, { hat: 1 }); } else r.Cimke (f.p, f.n, 1.9, Math.PI / 4, { f: 1 }); });
+    var kf = AvBelso (fszt[0]); if (r.Szabad (kf[0], kf[1], 34 * mm, 8 * mm)) { r.Sz (kf[0], kf[1] + 1.8 * mm, 'Földszint', 2.6, { f: 1, hat: 1 }); r.Sz (kf[0], kf[1] - 1.9 * mm, F (o.epulet) + ' m²', 2, { hat: 1 }); }
+    var kr = [b[0] - KER * mm, b[1] - KER * mm, b[2] + KER * mm, b[3] + KER * mm]; if (terepAdat.eszak != null) AvEszak (r, kr[2] - 6 * mm, kr[3] - 10 * mm, terepAdat.eszak); r.Resz (kr);
+    if (apro > 0.05) sorok.push (['3 m²-nél kisebb foltok', F (apro), '', F (aproB)]); var os = ['Összesen', '', '', F (o.besz)]; os.f = 1; sorok.push (os);
+    var e = Szam (A ('e_zold')), sz = o.besz / T1 * 100, tablak = [{ cim: 'Zöldfelület (m²)', fej: ['', 'terület', 'számít', 'beszámítva'], sz: [46, 18, 16, 20], sorok: AvZoldSorok (o) }, { cim: 'Megfelelés', sz: [60, 40], sorok: [['Telek területe', F (T1) + ' m²'], ['Beszámítható zöldfelület', F (sz) + ' %'], ['Teljes értékű a telekből', F (o.teljes / T1 * 100) + ' %']].concat (isFinite (e) ? [['Előírás, legalább', F (e, e % 1 ? 2 : 0) + ' %'], ['', sz >= e - 0.005 ? 'megfelel' : 'nem felel meg']] : []) }, { cim: 'Foltonként (m²)', fej: ['Folt', 'terület', 'számít', 'beszámítva'], sz: [44, 19, 15, 22], sorok: sorok }];
+    var jel = AvZoldJel (o).concat ([[{ t: 'mezo', sz: [246, 246, 246], keret: 0.35 }, 'Földszint'], [{ t: 'vonal', szagg: 1, mm: 0.13, sz: [90, 90, 90] }, 'Felső szintek vetülete, loggiákkal'], [{ t: 'vonal', mm: 0.5 }, 'Telekhatár']]); if (a.hely) jel.push ([{ t: 'vonal', szagg: 1, mm: 0.13, sz: AV_SZU }, 'Építési hely']);
+    return { r: r, tablak: tablak, jelek: jel, megj: AvZoldMegj (o, st, T1).concat (['Az Archicad-munkalapon a rajz a modell saját koordinátáin van, ezért nyomvonal-referenciaként vagy bemásolva pontosan a helyszínrajzra esik.']), adat: { zold: o.besz } };
+  },
+  beall: function (st) { var h = ''; st = AvAll ('terulet');
     if (AvAlap ().telek) h += '<h2>Melyik fólia zöld?</h2><table class="t"><tr><th>Fólia</th><th class="j">Terület</th><th>Szerep</th></tr>' + AvFeluletek ().map (function (x) { return '<tr><td>' + Esc (x.lay) + '</td><td class="j">' + TrM2 (x.ter) + '</td><td>' + AvVag ('folia.' + x.lay.replace (/\./g, '\u0001'), AV_FOLIASZEREP, x.szerep) + '</td></tr>'; }).join ('') + '</table><p class="halv">Egymás fölötti felületek közül a legfelső számít.</p><div class="gsor"><span>Zöldtető öntözése</span>' + AvVag ('viz', [['halo', 'Hálózati víz'], ['eso', 'Esővíz, szürkevíz']], st.viz === 'eso' ? 'eso' : 'halo') + '</div>';
     return h;
   } };
