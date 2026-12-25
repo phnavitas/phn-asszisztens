@@ -256,7 +256,7 @@ function TrKesz () {
   e.lep = TrLepes (r); e.ideje = new Date ().toISOString (); e.nulla = TrNulla ();
   function Kep (c, s) { return { src: c.toDataURL ('image/png'), w: c.width, h: c.height, m: s }; }
   e.stilus = TrStilus ();
-  var a = TrRajzAdat (r, e), mm = a.lep / 1000, al = a.reszek[0], m; e.W = al.x1 - al.x0; e.H = al.y1 - al.y0; m = Math.min (40, 3000 / e.W, 3000 / e.H); e.kep = Kep (TrKirajzol (al, m, mm), m);
+  var a = TrRajzAdat (r, e), mm = a.lep / 1000, al = a.reszek[0], m; e.W = al.x1 - al.x0; e.H = al.y1 - al.y0; e.leptek = a.lep; m = Math.min (40, 3000 / e.W, 3000 / e.H); e.kep = Kep (TrKirajzol (al, m, mm), m);
   e.metszet = a.reszek.slice (1, -1).map (function (x) { var k = Kep (TrKirajzol (x, Math.min (40, 3000 / (x.x1 - x.x0)), mm), 0); k.L = x.x1 - x.x0; return k; });
   st.er = e; return e;
 }
@@ -326,8 +326,9 @@ function TrPdf () {
   return Konyvtar ('pdfmake.js').then (function () { return Konyvtar ('vfs_fonts.js'); }).then (PdfBetu).then (function (betu) {
     var MM = 72 / 25.4, LEP = [50, 100, 200, 250, 500, 1000, 2000, 5000], d = PdfAlap (betu, 'Tereprendezési terv', []), nul = A ('nullaszint');
     function Lep (w, h, W, H) { return LEP.filter (function (x) { return W * 1000 / x <= w && H * 1000 / x <= h; })[0] || 10000; }
-    // az adatok az ábra mellé vagy alá kerülnek, amelyikkel nagyobb a méretarány
-    var mell = Lep (285, 240, e.W, e.H), alul = Lep (388.5, 205.5, e.W, e.H), alatta = alul < mell, lep = Math.min (mell, alul);
+    // egy lapon az alaprajz, alatta a metszetek; az adatok jobbra, vagy ha úgy A3-ra kiférnek, alulra. Ami A3-ra nem fér ki ebben a léptékben, 594 × 297-es csíkra vagy A2-re kerül
+    var lep = e.leptek || Lep (388.5, 205.5, e.W, e.H), P = 1000 / lep, szel = Math.max.apply (null, [e.W].concat (e.metszet.map (function (k) { return k.L; }))) * P, mag = e.H * P + 8.5 + e.metszet.reduce (function (o, k) { return o + k.L * k.h / k.w * P + 0.5; }, 0);
+    var a3 = szel + 96 <= 390 && mag <= 272 ? 'mell' : szel <= 390 && mag + 75 <= 270 ? 'alul' : '', alatta = a3 === 'alul', oszl = a3 ? 88 : Math.max (88, Math.min (130, 564 - szel - 12));
     function Sor (l) { return { table: { widths: [14, 'auto'], body: l }, layout: { hLineWidth: function () { return 0; }, vLineWidth: function () { return 0; }, paddingTop: function () { return 1.2; }, paddingBottom: function () { return 1.2; } } }; }
     function Sz (t) { return { text: t, fontSize: 7.5 }; } function Vn (szin, szagg) { return { canvas: [{ type: 'line', x1: 0, y1: 5, x2: 14, y2: 5, lineWidth: 1, lineColor: szin, dash: szagg ? { length: 3 } : undefined }] }; }
     function Vk (o) { var l = [{ type: 'rect', x: 0, y: 1, w: 14, h: 8, lineWidth: o === 3 ? 1.2 : 0.6, lineColor: o === 4 ? '#969696' : '#111111', dash: o === 4 ? { length: 2 } : undefined }], koz = o === 1 ? 2.6 : 4.6; if (o < 3) TrVonalka ([[[0, 1], [14, 1], [14, 9], [0, 9]]], o === 1 ? -1 : 1, koz).forEach (function (p) { l.push ({ type: 'line', x1: p[0][0], y1: p[0][1], x2: p[1][0], y2: p[1][1], lineWidth: 0.4 }); }); return { canvas: l }; }
@@ -335,12 +336,11 @@ function TrPdf () {
     var fel = Math.ceil (osz.length / 2), jelm = [{ text: 'Jelmagyarázat', bold: true, fontSize: 10, margin: [0, 0, 0, 3] }, alatta ? { columns: [Sor (osz.slice (0, fel)), Sor (osz.slice (fel))], columnGap: 8 } : Sor (osz)];
     var proj = [{ text: A ('targy') || A ('tevekenyseg') || '', bold: true, fontSize: 10 }, { text: [A ('cim'), A ('hrsz') ? 'hrsz. ' + A ('hrsz') : ''].filter (Boolean).join (', '), fontSize: 9, margin: [0, 2, 0, 2] }, { text: 'Építtető: ' + (A ('epitteto') || '–'), fontSize: 9 }, { text: 'Kelt: ' + Kelt (), fontSize: 9, margin: [0, 0, 0, 8] }];
     var tomeg = [{ text: 'Földtömeg', bold: true, fontSize: 10, margin: [0, 0, 0, 3] }, { table: { widths: ['auto', '*'], body: TrSorok (e).map (function (s) { return [{ text: s[0], fontSize: 7.5 }, { text: s[1], fontSize: 7.5, alignment: 'right' }]; }) }, layout: { hLineWidth: function () { return 0.4; }, vLineWidth: function () { return 0; }, hLineColor: function () { return '#cccccc'; }, paddingTop: function () { return 1; }, paddingBottom: function () { return 1; } } }];
-    var megj = [{ ul: TrMegj (e), fontSize: 7, color: '#555555' }], fej = { columns: [{ width: 'auto', text: 'Tereprendezési terv', fontSize: 17, bold: true, color: doc.stilus.szin }, { width: '*', text: 'M = 1:' + lep + (nul ? '     ±0,00 = ' + nul : ''), fontSize: 10, margin: [14, 7, 0, 0] }], margin: [0, 0, 0, 5] }, abra = { image: e.kep.src, width: e.W * 1000 / lep * MM };
-    d.pageSize = 'A3'; d.pageOrientation = 'landscape'; d.pageMargins = [15 * MM, 12 * MM, 15 * MM, 12 * MM]; delete d.header; delete d.footer; d.defaultStyle.lineHeight = 1.05;
-    d.content = alatta ? [fej, abra, { columns: [{ width: '*', stack: proj.concat (megj) }, { width: '*', stack: tomeg }, { width: '*', stack: jelm }], columnGap: 9 * MM, margin: [0, 6, 0, 0] }]
-      : [{ columns: [{ width: '*', stack: [fej, abra] }, { width: 88 * MM, stack: proj.concat (tomeg, [{ text: ' ', fontSize: 6 }], jelm, [{ text: ' ', fontSize: 6 }], megj) }], columnGap: 8 * MM }];
-    var ml = e.metszet.length ? Lep (388, 115, Math.max.apply (null, e.metszet.map (function (k) { return k.L; })), Math.max.apply (null, e.metszet.map (function (k) { return k.L * k.h / k.w; }))) : 0;
-    e.metszet.forEach (function (k, i) { if (!i) d.content.push ({ text: 'Terepmetszetek     M = 1:' + ml, fontSize: 12, bold: true, color: doc.stilus.szin, pageBreak: 'before', margin: [0, 0, 0, 2] }, { text: TR_METSZJEL, fontSize: 7.5, color: '#555555', margin: [0, 0, 0, 8] }); d.content.push ({ image: k.src, width: k.L * 1000 / ml * MM, margin: [0, 0, 0, 14] }); });
+    var megj = [{ ul: TrMegj (e).concat (e.metszet.length ? ['Metszetek. ' + TR_METSZJEL] : []), fontSize: 7, color: '#555555' }], fej = { columns: [{ width: 'auto', text: 'Tereprendezési terv', fontSize: 17, bold: true, color: doc.stilus.szin }, { width: '*', text: 'M = 1:' + lep + (nul ? '     ±0,00 = ' + nul : ''), fontSize: 10, margin: [14, 7, 0, 0] }], margin: [0, 0, 0, 2] }, abra = { image: e.kep.src, width: e.W * 1000 / lep * MM };
+    var csik = !a3 && mag <= 275.5, fm = (csik ? 10 : 12) * MM; d.pageSize = a3 ? 'A3' : csik ? { width: 594 * MM, height: 297 * MM } : 'A2'; d.pageOrientation = 'landscape'; d.pageMargins = [15 * MM, fm, 15 * MM, fm]; delete d.header; delete d.footer; d.defaultStyle.lineHeight = 1.05;
+    var rajz = [fej, abra]; e.metszet.forEach (function (k) { rajz.push ({ image: k.src, width: k.L * P * MM }); });
+    d.content = alatta ? rajz.concat ([{ columns: [{ width: '*', stack: proj.concat (megj) }, { width: '*', stack: tomeg }, { width: '*', stack: jelm }], columnGap: 9 * MM, margin: [0, 6, 0, 0] }])
+      : [{ columns: [{ width: '*', stack: rajz }, { width: oszl * MM, stack: proj.concat (tomeg, [{ text: ' ', fontSize: 6 }], jelm, [{ text: ' ', fontSize: 6 }], megj) }], columnGap: 8 * MM }];
     return pdfMake.createPdf (d).getBase64 ();
   });
 }
@@ -495,7 +495,7 @@ function TrMeretek (r, mm) {
     // t: a kifelé mutató tengely (0: bal-jobb, 1: lent-fent), m: a mérés tengelye
     var m = 1 - t, s = (elo > 0 ? kor[2 + t] : kor[t]) + elo * tav * mm, k = []; function P (u, w) { return m ? [w, u] : [u, w]; }
     l.map (function (p) { return p[m]; }).sort (function (a, b) { return a - b; }).forEach (function (u) { if (!k.length || u - k[k.length - 1] > (min || 0.05)) k.push (u); }); if (k.length < 2) return;
-    if (teljes) k = [k[0], k[k.length - 1]];
+    if (teljes) { if (k.length < 3) return; k = [k[0], k[k.length - 1]]; }
     Vo ([P (k[0] - mm, s), P (k[k.length - 1] + mm, s)], 0.1); var elozo = -Infinity, fent = false;
     k.forEach (function (u, i) {
       Vo ([P (u, s - 1.1 * mm), P (u, s + 1.1 * mm)], 0.1); Vo ([P (u - 0.7 * mm, s - 0.7 * mm), P (u + 0.7 * mm, s + 0.7 * mm)], 0.25);
