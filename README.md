@@ -101,3 +101,4 @@ Az ablak fülei: Projekt (adatlap, döntések, tervezők, Architools), Műleír�
 - A színes foltok (`TrFoltok`) a rácsból készülnek, a közös határ egyszer egyszerűsödik, így nincs hézag és átfedés. 0,5 m² alatti folt a szomszédjába olvad.
 - 0.19.1: két ábrázolás (`TrStilus`): műszaki (alapértelmezett, fekete-fehér, vonalkázott bevágás és feltöltés, pontonként tervezett, (meglévő), különbség) és színes. A műszaki kép és a munkalap ugyanabból a `TrRajzAdat`-ból készül (`TrKirajzol`).
 - 0.19.2: a terepmetszet pontos törésekkel (`TrSzelveny`), az elmetszett födémekkel és falakkal (`TrElmetszett`) készül; a tervezett tereppel egy szinten lévő terasz alatt feltöltéssel számol (`terasz: 'ures'` kikapcsolja), az erkély alatt nem.
+- 0.19.3: a metszetben az elmetszett épület halvány folt, egyetlen közös, vékony kontúrral (`TrEgyesit`).

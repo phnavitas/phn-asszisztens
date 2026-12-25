@@ -281,6 +281,19 @@ function TrElmetszett (r, a, c) {
   });
   return ki;
 }
+// Téglalapok [s0, s1, z0, z1] egyesítése: átfedés nélküli foltok és a közös kontúr élei; a 2 cm-nél kisebb hézag eltűnik
+function TrEgyesit (l) {
+  function Ter (a) { var k = []; a.sort (function (p, q) { return p - q; }).forEach (function (v) { if (!k.length || v - k[k.length - 1] > 0.02) k.push (v); }); return k; }
+  function Hely (k, v) { var b = 0; for (var i = 1; i < k.length; i++) if (k[i] <= v + 1e-9) b = i; return b; }
+  l = l.filter (function (q) { return q[1] - q[0] > 0.02 && q[3] - q[2] > 0.02; });
+  var xs = Ter ([].concat.apply ([], l.map (function (q) { return [q[0], q[1]]; }))), zs = Ter ([].concat.apply ([], l.map (function (q) { return [q[2], q[3]]; }))), nx = xs.length - 1, nz = zs.length - 1, t = {}, folt = [], el = [], i, j, v;
+  l.forEach (function (q) { for (var i = Hely (xs, q[0]); i < Hely (xs, q[1]); i++) for (var j = Hely (zs, q[2]); j < Hely (zs, q[3]); j++) t[i + '|' + j] = true; });
+  function B (i, j) { return !!t[i + '|' + j]; }
+  for (j = 0; j < nz; j++) for (i = 0; i < nx; i++) if (B (i, j)) { v = i; while (B (i + 1, j)) i++; folt.push ([xs[v], xs[i + 1], zs[j], zs[j + 1]]); }
+  for (j = 0; j <= nz; j++) for (i = 0; i < nx; i++) if (B (i, j) !== B (i, j - 1)) { v = i; while (i + 1 < nx && B (i + 1, j) !== B (i + 1, j - 1)) i++; el.push ([xs[v], zs[j], xs[i + 1], zs[j]]); }
+  for (i = 0; i <= nx; i++) for (j = 0; j < nz; j++) if (B (i, j) !== B (i - 1, j)) { v = j; while (j + 1 < nz && B (i, j + 1) !== B (i - 1, j + 1)) j++; el.push ([xs[i], zs[v], xs[i], zs[j + 1]]); }
+  return { folt: folt, el: el };
+}
 function TrKesz () {
   var r = TrSzamol (); if (r.baj) return r;
   var f = TrSzamol (0.7), st = doc.tereprend = doc.tereprend || {}, pont = TrStilus () === 'muszaki' ? 3000 : 1900, m = Math.min (40, pont / (r.bb[2] - r.bb[0] + 6), pont / (r.bb[3] - r.bb[1] + 6)), e = {};
@@ -319,7 +332,7 @@ function TrBlokkok () {
 }
 
 // --- Felület ------------------------------------------------------------------------------------------------------------------------------
-var TR_METSZJEL = 'Szürke: elmetszett födém és fal, a nyílások jelölése nélkül. Szaggatott: meglévő terep. Folytonos: tervezett terep, az épület alatt a kiemelés alsó síkja.';
+var TR_METSZJEL = 'Halvány szürke: elmetszett födém és fal, a nyílások jelölése nélkül. Szaggatott: meglévő terep. Folytonos: tervezett terep, vékonyabban az épület alatt a kiemelés alsó síkja.';
 var TR_LISTAK = [['terepmind', 'terep'], ['zonak', 'zónák'], ['fodemek', 'födémek'], ['falak', 'falak'], ['szintkotak', 'szintkóták']];
 function TrIndit () {
   if (!window.MLE.GeometriaResz) return Promise.resolve ();
@@ -528,12 +541,14 @@ function TrRajzAdat (r, e) {
     var z0 = Math.ceil (lo - nul - 1) + nul, z1 = Math.ceil (hi - nul + 0.6) + nul, X = b[0], Y0 = also - 8 * mm - (z1 - z0); function Y (z) { return Y0 + z - z0; }
     Sz (X, also - 3 * mm, m[0] + '–' + m[0] + ' terepmetszet', 3, 'b', PIR, true);
     for (var z = z0; z <= z1 + 1e-6; z++) { Vo ([[X, Y (z)], [X + L, Y (z)]], [190, 190, 190], 0.1); Sz (X - 1.5 * mm, Y (z), TrJel (z), 1.6, 'j', FEK); }
+    // elmetszett födémek, falak: halvány folt és egyetlen közös, vékony kontúr; fent a metszet széléig, ott nyitva
+    var tet = z1 - 0.2, sze = TrEgyesit (TrElmetszett (r, a, c).map (function (q) { return [q[0], q[1], Math.max (q[2], z0), Math.min (q[3], tet)]; }));
+    sze.folt.forEach (function (q) { k.push ({ sz: [240, 240, 240], g: [[[X + q[0], Y (q[2])], [X + q[1], Y (q[2])], [X + q[1], Y (q[3])], [X + q[0], Y (q[3])]]] }); });
+    sze.el.forEach (function (q) { if (q[1] === q[3] && Math.abs (q[1] - tet) < 0.02) return; Vo ([[X + q[0], Y (q[1])], [X + q[2], Y (q[3])]], [150, 150, 150], 0.1); });
     // összefüggő szakaszok azonos színnel: épület, bevágás, feltöltés
     var akt2 = null; function Zar () { if (akt2 && akt2.f.length > 1) { var fe = TrRitkit (akt2.f, 0.02), al = TrRitkit (akt2.a, 0.02).reverse (), po = fe.concat (al).filter (function (p, j, w) { var u = w[(j + 1) % w.length]; return Tav (p, u) > 1e-3; }); if (po.length > 2 && SokTer (po) > 0.02) musz ? akt2.o === 2 ? 0 : Vonalka ([po], akt2.o < 0 ? 1 : 2, 1.5) : k.push ({ sz: akt2.o === 2 ? SZU : akt2.o < 0 ? [227, 162, 151] : [157, 193, 221], g: [po] }); } akt2 = null; }
     l.forEach (function (p) { var o = isNaN (p[1]) || isNaN (p[2]) || p[3] === 3 ? 0 : p[3] === 2 ? 2 : p[2] - p[1] < -0.02 ? -1 : p[2] - p[1] > 0.02 ? 1 : 0; if (akt2 && akt2.o !== o) Zar (); if (!o) return; if (!akt2) akt2 = { o: o, f: [], a: [] }; akt2.f.push ([X + p[0], Y (Math.max (p[1], p[2]))]); akt2.a.push ([X + p[0], Y (Math.min (p[1], p[2]))]); }); Zar ();
-    // elmetszett födémek, falak; fent a metszet széléig
-    TrElmetszett (r, a, c).forEach (function (q) { var zf = Math.min (q[3], z1 - 0.2), za = Math.max (q[2], z0); if (zf - za > 0.01) k.push ({ sz: [150, 150, 150], g: [[[X + q[0], Y (za)], [X + q[1], Y (za)], [X + q[1], Y (zf)], [X + q[0], Y (zf)]]] }); });
-    [[1, BAR, true], [2, FEK, false]].forEach (function (w) { var sz = []; function Le () { if (sz.length > 1) Vo (TrRitkit (sz, 0.01), w[1], 0.25, w[2]); sz = []; } l.forEach (function (p) { if (isNaN (p[w[0]])) Le (); else sz.push ([X + p[0], Y (p[w[0]])]); }); Le (); });
+    [[1, BAR, true], [2, FEK, false]].forEach (function (w) { var sz = []; function Le () { if (sz.length > 1) Vo (TrRitkit (sz, 0.01), w[1], ep ? 0.13 : 0.25, w[2]); sz = []; } var ep = false; l.forEach (function (p) { if (isNaN (p[w[0]])) { Le (); return; } var u = w[0] === 2 && p[3] === 2, pt = [X + p[0], Y (p[w[0]])]; if (u !== ep) { var e = sz[sz.length - 1]; if (u) { Le (); ep = u; if (e) sz.push (e); } else { sz.push (pt); Le (); ep = u; } } sz.push (pt); }); Le (); });
     // a feltöltés és a bevágás széle, ahol a tervezett terep véget ér
     l.forEach (function (p, i) { var q = l[i + 1]; if (!q || isNaN (p[2]) === isNaN (q[2])) return; var w = isNaN (p[2]) ? q : p; if (!isNaN (w[1]) && Math.abs (w[2] - w[1]) > 0.05) Vo ([[X + w[0], Y (w[1])], [X + w[0], Y (w[2])]], FEK, 0.25); });
     Resz (X - 12 * mm, Y0 - 2 * mm, X + L + 2 * mm, fent + 1 * mm); also = Y0 - 10 * mm;
