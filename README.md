@@ -91,3 +91,11 @@ Az ablak fülei: Projekt (adatlap, döntések, tervezők, Architools), Műleír�
 - **Ellenőrzés:** kézzel számolható terepek (ferde sík, gúla, árok) és az Archicad `General_NetVolume` értéke; a nagy hálókon 0,1% körüli az eltérés. Módosítás után mindkettőt futtasd újra.
 - **Kimenet:** A3-as PDF valódi méretarányban (`TrPdf`), „Tereprendezés” fejezet (`TrBlokkok`), kitermelt föld az ásványi nyersanyag fejezetbe. Az eredmény a `doc.tereprend.er`-ben marad.
 - Nincs benne: munkagödör rézsűje, burkolat alatti tükör, lazulás, vízelvezetés.
+
+## Tereprendezési rajz az Archicadben (0.19.0)
+
+- `Src/TerepRajz.cpp` (`MLE.TerepRajz`), adat: `TrRajzAdat`. Független „Tereprendezés” munkalapra rajzol, a modell koordinátáin; alatta a metszetek, jobbra a jelmagyarázat és a földtömeg.
+- **Biztonság:** csak akkor ír, ha az aktuális adatbázis bizonyítottan a saját munkalap (`EzAzAktualis`). Frissítéskor csak a `PHN-TEREP` azonosítójú elemeket cseréli, a kézzel odarajzolt elemek megmaradnak. Az elemek egy visszavonható lépésben készülnek; a munkalap létrehozása az API szerint nem vonható vissza.
+- A munkalapot a `doc.tereprend.lap` azonosítja; ha törölték, új készül.
+- Új attribútumot nem hoz létre: a legközelebbi tollat, a tömör kitöltést (RGB-felülírással) és a helyszínrajzi feliratozás fóliáját használja.
+- A színes foltok (`TrFoltok`) a rácsból készülnek, a közös határ egyszer egyszerűsödik, így nincs hézag és átfedés. 0,5 m² alatti folt a szomszédjába olvad.

@@ -1215,7 +1215,7 @@ function Indul () {
   });
 }
 // C++ hívja projektnyitáskor, -záráskor: a másik projekt műleírását tölti be
-window.ProjektValtozott = function () { trAll.futas++; trAll.fut = false; trAll.uzenet = ''; terepAdat = null; tvAll.futas++; rjAll.futas++; tvAll.fut = rjAll.fut = false; tvNyers = null; rajzAdat = null; rjAll.uzenet = ''; geo = null; tvAll.uzenet = ''; tvAll.felul = ''; elozoDoc = null; torlesKerd = ''; tlKihagy = {}; at.id = ''; at.adat = null; at.ki = {}; at.uzenet = ''; akt = 'adatlap'; fulUtolso = {}; fejUtolso = 'bevezetes'; Indul (); };
+window.ProjektValtozott = function () { trAll.futas++; trAll.fut = false; trAll.uzenet = ''; trAll.rajz = ''; terepAdat = null; tvAll.futas++; rjAll.futas++; tvAll.fut = rjAll.fut = false; tvNyers = null; rajzAdat = null; rjAll.uzenet = ''; geo = null; tvAll.uzenet = ''; tvAll.felul = ''; elozoDoc = null; torlesKerd = ''; tlKihagy = {}; at.id = ''; at.adat = null; at.ki = {}; at.uzenet = ''; akt = 'adatlap'; fulUtolso = {}; fejUtolso = 'bevezetes'; Indul (); };
 
 // Az összecsukott részek állapota újrarajzoláskor megmarad
 document.addEventListener ('toggle', function (ev) { if (ev.target.dataset && ev.target.dataset.rj) rjAll.nyit[ev.target.dataset.rj] = ev.target.open; }, true);
@@ -1503,6 +1503,7 @@ var MUVELET = {
   trujra: function () { trAll.uzenet = ''; TrIndit (); },
   trszerep: function (g) { var t = doc.tereprend = doc.tereprend || {}; t.szerep = t.szerep || {}; t.szerep[g.dataset.k] = g.dataset.s; TrUjra (); SzerkRajz (); },
   trpdf: function () { Futtat ('PDF készül…', function () { return TrPdf ().then (function (b) { return window.MLE.FajlMentes (FajlNev ('Tereprendezesi_terv', 'pdf') + '\n' + b); }); }); },
+  trrajz: function (g) { g.disabled = true; Allapot ('Rajz készül az Archicadben…'); Ment ().then (TrRajzol).then (function () { Allapot (trAll.rajz); }).catch (function (e) { Allapot (e.message, true); g.disabled = false; }); },
   trfej: function () { St ('tereprendezes').be = true; Valtozas (true); Nyit ('tereprendezes'); },
   trasvany: function () { var e = doc.tereprend.er; St ('asvany').ossz = String (Math.round (e.be + e.epKi)); Valtozas (true); Allapot ('Kitermelt föld: ' + TrM3 (e.be + e.epKi) + ' beírva az ásványi nyersanyag fejezetbe.'); },
   jogny: function (g) { window.MLE.Megnyit (g.dataset.u).then (function (h) { if (h) Allapot ('A böngésző nem indítható.', true); }); },

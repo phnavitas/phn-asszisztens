@@ -84,7 +84,7 @@ static bool PontE (const rapidjson::Value& v, API_Coord& c)
 
 static bool Tartalmaz (const GS::UniString& s, const char* utf8)
 {
-	return s.Contains (GS::UniString (utf8, CC_UTF8), GS::CaseInsensitive);
+	return s.Contains (GS::UniString (utf8, CC_UTF8), GS::UniString::CaseInsensitive);
 }
 
 static bool Attributumok (Keszlet& k)
@@ -142,11 +142,10 @@ static bool Attributumok (Keszlet& k)
 	});
 
 	for (short i = 1; i <= 255; ++i) {
-		API_Attribute a = {};
-		a.header.typeID = API_PenID;
-		a.header.index = ACAPI_CreateAttributeIndex (i);
-		if (ACAPI_Attribute_Get (&a) == NoError)
-			k.tollak.push_back ({ i, { a.pen.rgb.f_red, a.pen.rgb.f_green, a.pen.rgb.f_blue }, a.pen.width });
+		API_Pen a = {};
+		a.index = i;
+		if (ACAPI_Attribute_GetPen (a) == NoError)
+			k.tollak.push_back ({ i, { a.rgb.f_red, a.rgb.f_green, a.rgb.f_blue }, a.width });
 	}
 	return vanTomor && vanFoly && !k.tollak.empty ();
 }
@@ -328,7 +327,10 @@ static GSErrCode Szoveg (const rapidjson::Value& v, const Keszlet& k)
 	e.text.charSpaceFactor = 1.0;
 	e.text.fixedSize = true;
 	e.text.usedContour = false;
-	e.text.usedFill = false;
+	// a rajzra eső számok fehér alapot kapnak, hogy a sötét mezőkön is olvashatók legyenek
+	e.text.usedFill = Num (v, "hat", 0) > 0;
+	if (e.text.usedFill)
+		e.text.fillPen = LegkozelebbiToll (k, { 1.0, 1.0, 1.0 }, 0.1);
 	e.text.nonBreaking = true;
 	e.text.multiStyle = false;
 	e.text.width = 0.0;
