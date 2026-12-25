@@ -738,6 +738,7 @@ function Blokkok (id) {
     case 'tabla':
       b.push (T (f.tabla.fej, st.sorok, f.tabla.szel, []));
       return b.concat (sz);
+    case 'terep': return TrBlokkok ().concat (sz);
     case 'foto':
       (st.kepek || []).forEach (function (k) { b.push ({ t: 'kep', src: k.src, w: k.w, h: k.h, s: k.s }); });
       if (!b.length) b.push (P (Hanyzik ('fényképek a telekről, a meglévő épületekről és a környezetről')));
@@ -817,7 +818,7 @@ function Ellenorzes () {
 
 // --- Bal oldali lista ---------------------------------------------------------------------
 // Három főfül, alattuk a nézetek. A Műleírás „fejezetek” nézete a bal oldali listából nyíló bármelyik fejezet.
-var FULEK = { projekt: [['adatlap', 'Adatlap'], ['dontesek', 'Döntések'], ['tervezok', 'Tervezők'], ['architools', 'Architools']], muleiras: [['fejezetek', 'Fejezetek'], ['stilus', 'Stílus']], ellenorzes: [['ellenorzes', 'Műleírás és jogszabály'], ['tervell', 'Tervek a modellből'], ['rajz', 'Tervlapok']] };
+var FULEK = { projekt: [['adatlap', 'Adatlap'], ['dontesek', 'Döntések'], ['tervezok', 'Tervezők'], ['tereprend', 'Tereprendezés'], ['architools', 'Architools']], muleiras: [['fejezetek', 'Fejezetek'], ['stilus', 'Stílus']], ellenorzes: [['ellenorzes', 'Műleírás és jogszabály'], ['tervell', 'Tervek a modellből'], ['rajz', 'Tervlapok']] };
 var fulUtolso = {}, fejUtolso = 'bevezetes';
 function FulNeve (id) { return Object.keys (FULEK).filter (function (f) { return FULEK[f].some (function (n) { return n[0] === id; }); })[0] || 'muleiras'; }
 function NezetE (id) { return FULEK[FulNeve (id)].some (function (n) { return n[0] === id; }); }
@@ -933,6 +934,7 @@ function SzerkRajz () {
   if (akt === 'adatlap') h = '<div class="egylap">' + AdatlapSzerk () + '</div>';
   else if (akt === 'tervezok') h = '<div class="egylap">' + TervezokSzerk () + '</div>';
   else if (akt === 'architools') h = '<div class="egylap">' + AtSzerk () + '</div>';
+  else if (akt === 'tereprend') { h = '<div class="egylap">' + TrSzerk () + '</div>'; if (!terepAdat && !(doc.tereprend || {}).er && !trAll.fut && !trAll.uzenet) setTimeout (TrIndit, 0); }
   else if (akt === 'dontesek') h = '<div class="egylap">' + DontesekSzerk () + '</div>';
   else if (akt === 'stilus') h = StilusSzerk ();
   else if (akt === 'ellenorzes') h = '<div class="egylap">' + EllSzerk () + '</div>';
@@ -1213,7 +1215,7 @@ function Indul () {
   });
 }
 // C++ hívja projektnyitáskor, -záráskor: a másik projekt műleírását tölti be
-window.ProjektValtozott = function () { tvAll.futas++; rjAll.futas++; tvAll.fut = rjAll.fut = false; tvNyers = null; rajzAdat = null; rjAll.uzenet = ''; geo = null; tvAll.uzenet = ''; tvAll.felul = ''; elozoDoc = null; torlesKerd = ''; tlKihagy = {}; at.id = ''; at.adat = null; at.ki = {}; at.uzenet = ''; akt = 'adatlap'; fulUtolso = {}; fejUtolso = 'bevezetes'; Indul (); };
+window.ProjektValtozott = function () { trAll.futas++; trAll.fut = false; trAll.uzenet = ''; terepAdat = null; tvAll.futas++; rjAll.futas++; tvAll.fut = rjAll.fut = false; tvNyers = null; rajzAdat = null; rjAll.uzenet = ''; geo = null; tvAll.uzenet = ''; tvAll.felul = ''; elozoDoc = null; torlesKerd = ''; tlKihagy = {}; at.id = ''; at.adat = null; at.ki = {}; at.uzenet = ''; akt = 'adatlap'; fulUtolso = {}; fejUtolso = 'bevezetes'; Indul (); };
 
 // Az összecsukott részek állapota újrarajzoláskor megmarad
 document.addEventListener ('toggle', function (ev) { if (ev.target.dataset && ev.target.dataset.rj) rjAll.nyit[ev.target.dataset.rj] = ev.target.open; }, true);
@@ -1498,6 +1500,11 @@ var MUVELET = {
   tvdont: function (g) { var i = $ ('tvIndok').value.trim (); if (!i) { Allapot ('Írj rövid indoklást.', true); $ ('tvIndok').focus (); return; } TvDont (g.dataset.k, g.dataset.e, i); },
   tvvissza: function (g) { TvDont (g.dataset.k, ''); },
   tvmutat: function (g) { var t = TvEredmeny ().filter (function (x) { return x.kulcs === g.dataset.k; })[0]; if (t) window.MLE.Mutat ((t.szint || 0) + '|' + t.elemek.slice (0, 200).join (',')).then (function (h) { Allapot (h ? 'Az elem nem található a modellben. Futtasd újra az ellenőrzést.' : 'Kijelölve az alaprajzon.', !!h); }); },
+  trujra: function () { trAll.uzenet = ''; TrIndit (); },
+  trszerep: function (g) { var t = doc.tereprend = doc.tereprend || {}; t.szerep = t.szerep || {}; t.szerep[g.dataset.k] = g.dataset.s; TrUjra (); SzerkRajz (); },
+  trpdf: function () { Futtat ('PDF készül…', function () { return TrPdf ().then (function (b) { return window.MLE.FajlMentes (FajlNev ('Tereprendezesi_terv', 'pdf') + '\n' + b); }); }); },
+  trfej: function () { St ('tereprendezes').be = true; Valtozas (true); Nyit ('tereprendezes'); },
+  trasvany: function () { var e = doc.tereprend.er; St ('asvany').ossz = String (Math.round (e.be + e.epKi)); Valtozas (true); Allapot ('Kitermelt föld: ' + TrM3 (e.be + e.epKi) + ' beírva az ásványi nyersanyag fejezetbe.'); },
   jogny: function (g) { window.MLE.Megnyit (g.dataset.u).then (function (h) { if (h) Allapot ('A böngésző nem indítható.', true); }); },
   tvment: function () { Futtat ('Mentés…', function () { return window.MLE.FajlMentes (FajlNev ('Tervellenorzes', 'json') + '\n' + btoa (unescape (encodeURIComponent (JSON.stringify (TvJson (), null, 1))))); }); },
   torles: function (g) { torlesKerd = g.dataset.k; SzerkRajz (); },
@@ -1587,6 +1594,7 @@ document.addEventListener ('input', function (ev) {
   else if (e.dataset.m === 'rreteg') { RRetegek (e.dataset.k)[+e.dataset.i][e.dataset.f] = e.value; Valtozas (); }
 });
 document.addEventListener ('change', function (ev) {
+  if (ev.target.dataset && ev.target.dataset.tr) { (doc.tereprend = doc.tereprend || {})[ev.target.dataset.tr] = Number (ev.target.value); TrUjra (); SzerkRajz (); return; }
   var e = ev.target, d = e.dataset;
   if (d.i) { if (e.tagName !== 'SELECT') return; if (e.value === '\u0002') { sajatSzoveg[d.i] = true; SzerkRajz (); return; } InfoMezoValt (e); Valtozas (true); return; }
   if (e.id === 'beszur' && e.value) { var t = document.querySelector ('#szerk textarea[data-u$="' + akt + '\u0001szoveg"]'); t.setRangeText ('{' + e.value + '}', t.selectionStart, t.selectionEnd, 'end'); t.dispatchEvent (new Event ('input', { bubbles: true })); e.value = ''; t.focus (); return; }

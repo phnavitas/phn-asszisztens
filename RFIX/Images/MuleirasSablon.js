@@ -223,6 +223,7 @@ var FEJEZETEK = [
   { id: 'zold', cim: 'Zöldfelületi leírás', hely: 'leiras', tipus: 'zold', kot: true, be: true, jog: ['281/2024. 1. m. 3.1.6', 'MÉK VI. 5.1 i)'],
     sablonok: [['Üres telek', 'A terület füvesítésre kerül, fák és cserjék telepítésével.'],
       ['Rendezett kert', 'A meglévő épület körül rendezett, háromszintű növényzet van. A zöldfelület füvesítésre kerül, az előírás szerinti fák és cserjék telepítésével.']] },
+  { id: 'tereprendezes', cim: 'Tereprendezés', hely: 'leiras', tipus: 'terep', kot: 'terep', be: false, jog: ['TÉKA 63. §'] },
   { id: 'szakagak', cim: 'Szakági munkarészek', hely: 'leiras', tipus: 'szakagak', kot: true, be: true, jog: ['281/2024. 1. m. 3.1.2–3.1.4'] },
 
   { id: 'termekek', cim: 'Építési termékek minősége', hely: 'leiras', tipus: 'szoveg', kot: false, be: false, jog: [],

@@ -608,6 +608,76 @@ static void Terep (Iro& w, const API_Element& e, double szintZ)
 	KonturokIr (w, e.header.guid);
 }
 
+// Terepháló a tereprendezéshez: a kontúrok és a törésvonalak külön, minden pont magassággal; az ív mentén egyenletesen
+static void TerepVonalak (Iro& w, const API_Element& e, double szintZ)
+{
+	const double alap = szintZ + e.mesh.level;
+	API_ElementMemo memo = {};
+	auto ir = [&] (double x, double y, double z) {
+		w.StartArray ();
+		w.Double (Kerek (x));
+		w.Double (Kerek (y));
+		w.Double (Kerek (z));
+		w.EndArray ();
+	};
+	Mezo (w, "lay", AttrNev (API_LayerID, e.header.layer));
+	w.Key ("lat");
+	w.Bool (ACAPI_Element_Filter (e.header.guid, APIFilt_OnVisLayer));
+	const bool van = ACAPI_Element_GetMemo (e.header.guid, &memo, APIMemoMask_Polygon | APIMemoMask_MeshPolyZ | APIMemoMask_MeshLevel) == NoError;
+	Int32 nVeg = 0;
+	if (van && memo.coords != nullptr && memo.pends != nullptr && memo.meshPolyZ != nullptr)
+		nVeg = (Int32) (BMGetHandleSize (reinterpret_cast<GSHandle> (memo.pends)) / sizeof (Int32));
+	const Int32 nPont = nVeg == 0 ? 0 : std::min ((Int32) (BMGetHandleSize (reinterpret_cast<GSHandle> (memo.coords)) / sizeof (API_Coord)), (Int32) (BMGetHandleSize (reinterpret_cast<GSHandle> (memo.meshPolyZ)) / sizeof (double)));
+	const Int32 nIv = memo.parcs == nullptr ? 0 : (Int32) (BMGetHandleSize (reinterpret_cast<GSHandle> (memo.parcs)) / sizeof (API_PolyArc));
+	auto kontur = [&] (Int32 k) {
+		w.StartArray ();
+		for (Int32 i = (*memo.pends)[k - 1] + 1; i < (*memo.pends)[k] && i + 1 < nPont; ++i) {
+			const double z = (*memo.meshPolyZ)[i];
+			const double kz = (*memo.meshPolyZ)[i + 1];
+			ir ((*memo.coords)[i].x, (*memo.coords)[i].y, alap + z);
+			for (Int32 j = 0; j < nIv; ++j) {
+				if ((*memo.parcs)[j].begIndex != i)
+					continue;
+				std::vector<Pont> iv;
+				IvPontok ((*memo.coords)[i], (*memo.coords)[i + 1], (*memo.parcs)[j].arcAngle, iv);
+				for (size_t n = 0; n < iv.size (); ++n)
+					ir (iv[n].x, iv[n].y, alap + z + (kz - z) * (double) (n + 1) / (double) (iv.size () + 1));
+			}
+		}
+		w.EndArray ();
+	};
+	w.Key ("p3");
+	if (nVeg > 1)
+		kontur (1);
+	else {
+		w.StartArray ();
+		w.EndArray ();
+	}
+	w.Key ("ly3");
+	w.StartArray ();
+	for (Int32 k = 2; k < nVeg; ++k)
+		kontur (k);
+	w.EndArray ();
+	w.Key ("gl");
+	w.StartArray ();
+	if (van && memo.meshLevelCoords != nullptr) {
+		const Int32 n = (Int32) (BMGetHandleSize (reinterpret_cast<GSHandle> (memo.meshLevelCoords)) / sizeof (API_MeshLevelCoord));
+		const Int32 nv = memo.meshLevelEnds == nullptr ? 0 : (Int32) (BMGetHandleSize (reinterpret_cast<GSHandle> (memo.meshLevelEnds)) / sizeof (Int32));
+		Int32 i = 0;
+		for (Int32 v = 0; v <= nv && i < n; ++v) {			// a végek a vonalak utáni első pontot adják; ami kimarad, egyben megy
+			const Int32 vege = v < nv ? std::min (n, (*memo.meshLevelEnds)[v]) : n;
+			if (vege <= i)
+				continue;
+			w.StartArray ();
+			for (; i < vege; ++i)
+				ir ((*memo.meshLevelCoords)[i].c.x, (*memo.meshLevelCoords)[i].c.y, alap + (*memo.meshLevelCoords)[i].c.z);
+			w.EndArray ();
+		}
+	}
+	w.EndArray ();
+	ACAPI_DisposeElemMemoHdls (&memo);
+}
+
 // Egy elem adatai a lista kulcsa szerint
 static void ElemIr (Iro& w, const std::string& kulcs, const API_Element& e, const SzintMagassag& szintek)
 {
@@ -658,6 +728,8 @@ static void ElemIr (Iro& w, const std::string& kulcs, const API_Element& e, cons
 		Fuggofal (w, e);
 	} else if (kulcs == "szintkotak") {
 		Szintkota (w, e);
+	} else if (kulcs == "terepmind") {
+		TerepVonalak (w, e, szintZ);
 	} else if (kulcs == "terep") {
 		Terep (w, e, szintZ);
 	}
@@ -669,7 +741,7 @@ GS::UniString GeometriaResz (const GS::UniString& param)
 	static const struct { const char* nev; API_ElemTypeID tipus; } fajtak[] = {
 		{ "zonak", API_ZoneID }, { "falak", API_WallID }, { "oszlopok", API_ColumnID }, { "fodemek", API_SlabID }, { "tetok", API_RoofID }, { "hejak", API_ShellID },
 		{ "lepcsok", API_StairID }, { "korlatok", API_RailingID }, { "ajtok", API_DoorID }, { "ablakok", API_WindowID }, { "tetoablakok", API_SkylightID },
-		{ "targyak", API_ObjectID }, { "terep", API_MeshID }, { "fuggofalak", API_CurtainWallID }, { "szintkotak", API_LevelDimensionID }
+		{ "targyak", API_ObjectID }, { "terep", API_MeshID }, { "fuggofalak", API_CurtainWallID }, { "szintkotak", API_LevelDimensionID }, { "terepmind", API_MeshID }
 	};
 	static GS::Array<API_Guid> lista;
 	static std::string listaKulcs;
@@ -722,7 +794,8 @@ GS::UniString GeometriaResz (const GS::UniString& param)
 		const API_Guid g = lista[i++];
 		API_Element e = {};
 		e.header.guid = g;
-		if (ACAPI_Element_Filter (g, APIFilt_OnVisLayer) && ACAPI_Element_Get (&e) == NoError) {
+		// a tereprendezéshez a rejtett fólián lévő (meglévő) terep is kell
+		if ((kulcs == "terepmind" || ACAPI_Element_Filter (g, APIFilt_OnVisLayer)) && ACAPI_Element_Get (&e) == NoError) {
 			w.StartObject ();
 			Azonosito (w, "g", g);
 			Egesz (w, "sz", e.header.floorInd);

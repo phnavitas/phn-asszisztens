@@ -176,7 +176,7 @@ var AUTO = {
   bontas: function () { return /bont/.test ((A ('tevekenyseg') + ' ' + A ('targy')).toLowerCase ()) ? D (true, 'a tevékenység megnevezése alapján') : D (null); },
   zartsoru: function () { var b = (St ('beepites').bmod || A ('bmod')).trim ().toUpperCase (); return !b ? D (null) : /^(Z|I|HZ|IK)|ZÁRT|IKRES/.test (b) ? D (true, 'beépítési mód: ' + b) : D (false, 'beépítési mód: ' + b); },
   egesztermek: function () { return TargyDb (/kémény|schiedel|kandalló/) ? D (true, 'kémény vagy kandalló van a modellben') : D (null); },
-  terep: function () { return D (null); },
+  terep: function () { var e = (doc.tereprend || {}).er; return !e ? D (null) : e.ter05 > 1 ? D (true, F (e.ter05, 0) + ' m² területen 0,5 m-nél nagyobb a szintváltozás') : D (false, 'a számított legnagyobb szintváltozás 0,5 m alatt van'); },
   kulterulet: function () { var h = A ('hrsz'); return /^\s*0\d/.test (h) ? D (true, 'a helyrajzi szám 0-val kezdődik') : /^\s*[1-9]/.test (h) ? D (false, 'belterületi helyrajzi szám') : D (null); },
   felvono: function () {
     var s = SzintAdat ();

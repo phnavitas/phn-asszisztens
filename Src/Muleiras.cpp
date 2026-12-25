@@ -1115,7 +1115,7 @@ GS::UniString OldalCime ()
 	CreateDirectoryW (mappa.c_str (), nullptr);
 	static const struct { short id; const wchar_t* nev; } fajlok[] = {
 		{ ID_MULEIRAS_HTML, L"Muleiras.html" }, { ID_MULEIRAS_JS, L"Muleiras.js" }, { ID_MULEIRAS_SABLON, L"MuleirasSablon.js" }, { ID_MULEIRAS_SZABALY, L"MuleirasSzabaly.js" },
-		{ ID_TERVELL_LISTA, L"TervellLista.js" }, { ID_TERVELL_JS, L"MuleirasTervell.js" }, { ID_RAJZ_JS, L"MuleirasRajz.js" }, { ID_JOG_JS, L"MuleirasJog.js" },
+		{ ID_TERVELL_LISTA, L"TervellLista.js" }, { ID_TERVELL_JS, L"MuleirasTervell.js" }, { ID_RAJZ_JS, L"MuleirasRajz.js" }, { ID_JOG_JS, L"MuleirasJog.js" }, { ID_TEREP_JS, L"MuleirasTerep.js" },
 		{ ID_DOCX_JS, L"docx.js" }, { ID_PDFMAKE_JS, L"pdfmake.js" }, { ID_VFS_JS, L"vfs_fonts.js" }
 	};
 	for (const auto& f : fajlok) {
