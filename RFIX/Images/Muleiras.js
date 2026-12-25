@@ -1503,6 +1503,7 @@ var MUVELET = {
   trujra: function () { trAll.uzenet = ''; TrIndit (); },
   trszerep: function (g) { var t = doc.tereprend = doc.tereprend || {}; t.szerep = t.szerep || {}; t.szerep[g.dataset.k] = g.dataset.s; TrUjra (); SzerkRajz (); },
   trpdf: function () { Futtat ('PDF készül…', function () { return TrPdf ().then (function (b) { return window.MLE.FajlMentes (FajlNev ('Tereprendezesi_terv', 'pdf') + '\n' + b); }); }); },
+  trstilus: function (g) { (doc.tereprend = doc.tereprend || {}).stilus = g.dataset.s; if (terepAdat) { TrUjra (); SzerkRajz (); } else TrIndit (); },
   trrajz: function (g) { g.disabled = true; Allapot ('Rajz készül az Archicadben…'); Ment ().then (TrRajzol).then (function () { Allapot (trAll.rajz); }).catch (function (e) { Allapot (e.message, true); g.disabled = false; }); },
   trfej: function () { St ('tereprendezes').be = true; Valtozas (true); Nyit ('tereprendezes'); },
   trasvany: function () { var e = doc.tereprend.er; St ('asvany').ossz = String (Math.round (e.be + e.epKi)); Valtozas (true); Allapot ('Kitermelt föld: ' + TrM3 (e.be + e.epKi) + ' beírva az ásványi nyersanyag fejezetbe.'); },

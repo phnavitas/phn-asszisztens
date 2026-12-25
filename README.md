@@ -95,7 +95,8 @@ Az ablak fülei: Projekt (adatlap, döntések, tervezők, Architools), Műleír�
 ## Tereprendezési rajz az Archicadben (0.19.0)
 
 - `Src/TerepRajz.cpp` (`MLE.TerepRajz`), adat: `TrRajzAdat`. Független „Tereprendezés” munkalapra rajzol, a modell koordinátáin; alatta a metszetek, jobbra a jelmagyarázat és a földtömeg.
-- **Biztonság:** csak akkor ír, ha az aktuális adatbázis bizonyítottan a saját munkalap (`EzAzAktualis`). Frissítéskor csak a `PHN-TEREP` azonosítójú elemeket cseréli, a kézzel odarajzolt elemek megmaradnak. Az elemek egy visszavonható lépésben készülnek; a munkalap létrehozása az API szerint nem vonható vissza.
+- **Biztonság:** csak akkor ír, ha az aktuális adatbázis bizonyítottan a saját munkalap (`EzAzAktualis`). Frissítéskor csak a `PHN-TEREP` felhasználói adattal jelölt elemeket cseréli (0.19.0-ban elemazonosító volt, de vonalnak és szövegnek nincs olyan), a kézzel odarajzolt elemek megmaradnak. Az elemek egy visszavonható lépésben készülnek; a munkalap létrehozása az API szerint nem vonható vissza.
 - A munkalapot a `doc.tereprend.lap` azonosítja; ha törölték, új készül.
 - Új attribútumot nem hoz létre: a legközelebbi tollat, a tömör kitöltést (RGB-felülírással) és a helyszínrajzi feliratozás fóliáját használja.
 - A színes foltok (`TrFoltok`) a rácsból készülnek, a közös határ egyszer egyszerűsödik, így nincs hézag és átfedés. 0,5 m² alatti folt a szomszédjába olvad.
+- 0.19.1: két ábrázolás (`TrStilus`): műszaki (alapértelmezett, fekete-fehér, vonalkázott bevágás és feltöltés, pontonként tervezett, (meglévő), különbség) és színes. A műszaki kép és a munkalap ugyanabból a `TrRajzAdat`-ból készül (`TrKirajzol`).

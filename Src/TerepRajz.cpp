@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -189,14 +190,49 @@ static bool EzAzAktualis (const API_DatabaseUnId& lap)
 
 // --- Elemek ------------------------------------------------------------------------------------------------------------
 
+// A saját elemek jele az elemhez kötött felhasználói adat. Az elemazonosító erre nem jó: vonalnak és szövegnek nincs ilyen
+// (APIERR_BADELEMENTTYPE); a 0.19.0 a kitöltéseket még azzal jelölte, ezért olvasáskor azt is elfogadjuk.
+static GSErrCode Megjelol (const API_Guid& g)
+{
+	API_Elem_Head fej = {};
+	fej.guid = g;
+	API_ElementUserData u = {};
+	const GSSize n = (GSSize) std::strlen (Jel) + 1;
+	u.dataVersion = 1;
+	u.platformSign = GS::Act_Platform_Sign;
+	u.flags = 0;							// másolásnál, paraméterátvételnél nem öröklődik: a másolat már a felhasználóé
+	u.dataHdl = BMhAllClear (n);
+	if (u.dataHdl == nullptr)
+		return APIERR_MEMFULL;
+	std::memcpy (*u.dataHdl, Jel, (size_t) n);
+	const GSErrCode err = ACAPI_Element_SetUserData (&fej, &u);
+	BMKillHandle (&u.dataHdl);
+	return err;
+}
+
+static bool Sajat (const API_Guid& g)
+{
+	API_Elem_Head fej = {};
+	fej.guid = g;
+	API_ElementUserData u = {};
+	const GSErrCode err = ACAPI_Element_GetUserData (&fej, &u);
+	const GSSize n = (GSSize) std::strlen (Jel) + 1;
+	const bool ez = err == NoError && u.dataHdl != nullptr && BMGetHandleSize (u.dataHdl) >= n && std::memcmp (*u.dataHdl, Jel, (size_t) n) == 0;
+	if (u.dataHdl != nullptr)
+		BMKillHandle (&u.dataHdl);
+	if (ez)
+		return true;
+	GS::UniString id;
+	return ACAPI_Element_GetElementInfoString (&g, &id) == NoError && id == Jel;
+}
+
 static GSErrCode Letrehoz (API_Element& e, API_ElementMemo& memo, const Keszlet& k)
 {
 	if (k.vanReteg)
 		e.header.layer = k.reteg;
 	GSErrCode err = ACAPI_Element_Create (&e, &memo);
 	if (err == NoError) {
-		const GS::UniString id (Jel);
-		err = ACAPI_Element_ChangeElementInfoString (&e.header.guid, &id);
+		err = Megjelol (e.header.guid);
 		if (err != NoError) {			// jelölés nélkül a következő frissítés nem találná meg
 			GS::Array<API_Guid> ez;
 			ez.Push (e.header.guid);
@@ -323,7 +359,7 @@ static GSErrCode Szoveg (const rapidjson::Value& v, const Keszlet& k)
 	e.text.loc.y = Num (v, "y", 0.0);
 	e.text.pen = LegkozelebbiToll (k, SzinE (v), 0.18);
 	e.text.size = Num (v, "mm", 2.0);
-	e.text.spacing = 1.0;
+	e.text.spacing = -1.0;
 	e.text.faceBits = Num (v, "f", 0) > 0 ? APIFace_Bold : APIFace_Plain;
 	e.text.anchor = h == "k" ? APIAnc_MM : h == "j" ? APIAnc_RM : APIAnc_LM;
 	e.text.just = h == "k" ? APIJust_Center : h == "j" ? APIJust_Right : APIJust_Left;
@@ -360,8 +396,7 @@ static GS::Array<API_Guid> Sajatok ()
 		GS::Array<API_Guid> l;
 		ACAPI_Element_GetElemList (tipus, &l);
 		for (const API_Guid& g : l) {
-			GS::UniString id;
-			if (ACAPI_Element_GetElementInfoString (&g, &id) == NoError && id == Jel)
+			if (Sajat (g))
 				ki.Push (g);
 		}
 	}
