@@ -276,7 +276,7 @@ function TrMegj (e) {
 }
 // A műleírás fejezete
 function TrBlokkok () {
-  var e = (doc.tereprend || {}).er, b = []; if (!e) return [P (Hanyzik ('futtasd a Projekt / Tereprendezés számítást'))];
+  var e = (doc.tereprend || {}).er, b = []; if (!e) return [P (Hanyzik ('futtasd az Automatikus tervek / Tereprendezés számítást'))];
   var ki = e.be + e.epKi, be = e.fel + e.epFel;
   b.push (P ('A tereprendezés a meglévő és a tervezett terep háromdimenziós modelljének összevetésével készült. A telek terepén ' + TrM3 (e.be) + ' bevágás és ' + TrM3 (e.fel) + ' feltöltés szükséges' + (e.epTer > 1 ? ', az épület alatt ' + TrM3 (e.epKi) + ' földkiemelés' : '') + '. A legnagyobb bevágás ' + F (-e.maxBe) + ' m, a legnagyobb feltöltés ' + F (e.maxFel) + ' m. ' + (ki > be ? 'A helyben fel nem használt föld ' + TrM3 (ki - be) + '.' : 'A hiányzó föld ' + TrM3 (be - ki) + ', ezt pótolni kell.')));
   b.push ({ t: 'kep', src: e.kep.src, w: e.kep.w, h: e.kep.h, s: (e.stilus === 'muszaki' ? 'Tereprendezés: a sűrű vonalkázás bevágás, a ritka feltöltés, 0,20 m-nél nagyobb változásnál.' : 'Tereprendezés: piros a bevágás, kék a feltöltés, szürke az épület.') + ' Szaggatott vonal a meglévő, folytonos a tervezett szintvonal ' + F (e.lep) + ' m-enként.' });

@@ -934,7 +934,7 @@ function SzerkRajz () {
   if (akt === 'adatlap') h = '<div class="egylap">' + AdatlapSzerk () + '</div>';
   else if (akt === 'tervezok') h = '<div class="egylap">' + TervezokSzerk () + '</div>';
   else if (akt === 'architools') h = '<div class="egylap">' + AtSzerk () + '</div>';
-  else if (AV_TERV[akt]) { h = '<div class="egylap">' + AvSzerk (akt) + '</div>'; if (!AvAll (akt).er && !trAll.fut && !avAll.uzenet[akt] && !trAll.uzenet) setTimeout (terepAdat ? function () { AvUjra (akt); SzerkRajz (); } : TrIndit, 0); }
+  else if (AV_TERV[akt]) { h = '<div class="egylap">' + AvSzerk (akt) + '</div>'; if (!avAll.er[akt] && !trAll.fut && !avAll.uzenet[akt] && !trAll.uzenet) setTimeout (terepAdat ? function () { AvUjra (akt); SzerkRajz (); } : TrIndit, 0); }
   else if (akt === 'tereprend') { h = '<div class="egylap">' + TrSzerk () + '</div>'; if (!terepAdat && !(doc.tereprend || {}).er && !trAll.fut && !trAll.uzenet) setTimeout (TrIndit, 0); }
   else if (akt === 'dontesek') h = '<div class="egylap">' + DontesekSzerk () + '</div>';
   else if (akt === 'stilus') h = StilusSzerk ();
@@ -1216,7 +1216,7 @@ function Indul () {
   });
 }
 // C++ hívja projektnyitáskor, -záráskor: a másik projekt műleírását tölti be
-window.ProjektValtozott = function () { trAll.futas++; trAll.fut = false; trAll.uzenet = ''; trAll.rajz = ''; terepAdat = null; tvAll.futas++; rjAll.futas++; tvAll.fut = rjAll.fut = false; tvNyers = null; rajzAdat = null; rjAll.uzenet = ''; geo = null; tvAll.uzenet = ''; tvAll.felul = ''; elozoDoc = null; torlesKerd = ''; tlKihagy = {}; at.id = ''; at.adat = null; at.ki = {}; at.uzenet = ''; akt = 'adatlap'; fulUtolso = {}; fejUtolso = 'bevezetes'; Indul (); };
+window.ProjektValtozott = function () { avAll = { uzenet: {}, rajz: {}, er: {} }; trAll.futas++; trAll.fut = false; trAll.uzenet = ''; trAll.rajz = ''; terepAdat = null; tvAll.futas++; rjAll.futas++; tvAll.fut = rjAll.fut = false; tvNyers = null; rajzAdat = null; rjAll.uzenet = ''; geo = null; tvAll.uzenet = ''; tvAll.felul = ''; elozoDoc = null; torlesKerd = ''; tlKihagy = {}; at.id = ''; at.adat = null; at.ki = {}; at.uzenet = ''; akt = 'adatlap'; fulUtolso = {}; fejUtolso = 'bevezetes'; Indul (); };
 
 // Az összecsukott részek állapota újrarajzoláskor megmarad
 document.addEventListener ('toggle', function (ev) { if (ev.target.dataset && ev.target.dataset.rj) rjAll.nyit[ev.target.dataset.rj] = ev.target.open; }, true);
