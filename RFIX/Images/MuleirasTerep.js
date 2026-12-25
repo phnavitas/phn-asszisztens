@@ -493,6 +493,7 @@ function TrMeretek (r, mm) {
   function Lathato (p, t, elo) { var m = 1 - t; return !eel.some (function (e) { var a = e[0], b = e[1]; if (Math.abs (a[m] - b[m]) < 1e-6) return false; return [-0.02, 0.02].every (function (d) { var u = p[m] + d; if ((a[m] > u) === (b[m] > u)) return false; return elo * (a[t] + (b[t] - a[t]) * (u - a[m]) / (b[m] - a[m]) - p[t]) > 0.03; }); }); }
   function Vo (p, m, sz) { ki.v.push ({ p: p.map (Vi), sz: sz || [60, 60, 60], mm: m, szagg: 0 }); }
   function Lanc (l, t, elo, tav, teljes, min) {
+    tav -= r.elol || 0;
     // t: a kifelé mutató tengely (0: bal-jobb, 1: lent-fent), m: a mérés tengelye
     var m = 1 - t, s = (elo > 0 ? kor[2 + t] : kor[t]) + elo * tav * mm, k = [], utolso = -Infinity; function P (u, w) { return m ? [w, u] : [u, w]; }
     l.map (function (p) { return p[m]; }).sort (function (a, b) { return a - b; }).forEach (function (u) { if (!k.length || u - k[k.length - 1] > (min || 0.05)) k.push (u); else if (k.length > 1 && min) utolso = u; }); if (k.length < 2) return; if (utolso > k[k.length - 1] + 0.05) { if (k.length > 2) k[k.length - 1] = utolso; else k.push (utolso); }
