@@ -1507,6 +1507,7 @@ var MUVELET = {
   avujra: function () { TrIndit (); },
   avpdf: function () { var id = akt; Futtat ('PDF készül…', function () { return AvPdf (id).then (function (b) { return window.MLE.FajlMentes (FajlNev (AV_TERV[id].fajl, 'pdf') + '\n' + b); }); }); },
   avrajz: function (g) { var id = akt; g.disabled = true; Allapot ('Rajz készül az Archicadben…'); Ment ().then (function () { return AvRajzol (id); }).then (function () { Allapot (avAll.rajz[id]); }).catch (function (e) { Allapot (e.message, true); g.disabled = false; }); },
+  avmle: function () { AvMuleirasba (); },
   avall: function (g) { AvBeir (akt, g.dataset.k, g.dataset.s); },
   trterasz: function (g) { (doc.tereprend = doc.tereprend || {}).terasz = g.dataset.s; if (terepAdat) { TrUjra (); SzerkRajz (); } else TrIndit (); },
   trstilus: function (g) { (doc.tereprend = doc.tereprend || {}).stilus = g.dataset.s; if (terepAdat) { TrUjra (); SzerkRajz (); } else TrIndit (); },

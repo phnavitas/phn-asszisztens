@@ -494,8 +494,8 @@ function TrMeretek (r, mm) {
   function Vo (p, m, sz) { ki.v.push ({ p: p.map (Vi), sz: sz || [60, 60, 60], mm: m, szagg: 0 }); }
   function Lanc (l, t, elo, tav, teljes, min) {
     // t: a kifelé mutató tengely (0: bal-jobb, 1: lent-fent), m: a mérés tengelye
-    var m = 1 - t, s = (elo > 0 ? kor[2 + t] : kor[t]) + elo * tav * mm, k = []; function P (u, w) { return m ? [w, u] : [u, w]; }
-    l.map (function (p) { return p[m]; }).sort (function (a, b) { return a - b; }).forEach (function (u) { if (!k.length || u - k[k.length - 1] > (min || 0.05)) k.push (u); }); if (k.length < 2) return;
+    var m = 1 - t, s = (elo > 0 ? kor[2 + t] : kor[t]) + elo * tav * mm, k = [], utolso = -Infinity; function P (u, w) { return m ? [w, u] : [u, w]; }
+    l.map (function (p) { return p[m]; }).sort (function (a, b) { return a - b; }).forEach (function (u) { if (!k.length || u - k[k.length - 1] > (min || 0.05)) k.push (u); else if (k.length > 1 && min) utolso = u; }); if (k.length < 2) return; if (utolso > k[k.length - 1] + 0.05) { if (k.length > 2) k[k.length - 1] = utolso; else k.push (utolso); }
     if (teljes) { if (k.length < 3) return; k = [k[0], k[k.length - 1]]; }
     Vo ([P (k[0] - mm, s), P (k[k.length - 1] + mm, s)], 0.1); var elozo = -Infinity, fent = false;
     k.forEach (function (u, i) {
@@ -508,7 +508,7 @@ function TrMeretek (r, mm) {
     var t = o[0], elo = o[1]; function Kozel (p) { return elo > 0 ? kor[2 + t] - p[t] : p[t] - kor[t]; }
     // egy pont csak a közelebbi oldalon kap méretet, ha mindkettőről látszik
     function Valogat (l) { return l.filter (function (p) { return Lathato (p, t, elo) && (!Lathato (p, t, -elo) || Kozel (p) <= (kor[2 + t] - kor[t]) / 2); }); }
-    Lanc (Valogat (te), t, elo, 3.5, false, koz); Lanc (Valogat (ep), t, elo, 8); if (ep.length) Lanc (ep, t, elo, 12.5, true);
+    Lanc (Valogat (te), t, elo, 3.5, false, koz); Lanc (Valogat (ep), t, elo, 8, false, r.epKoz); if (ep.length) Lanc (ep, t, elo, 12.5, true);
   });
   ki.te = te.length; ki.ep = ep.length; return ki;
 }
