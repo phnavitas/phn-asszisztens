@@ -33,6 +33,8 @@ GS::UniString	AblakKep ();
 GS::UniString	FajlMentes (const GS::UniString& param);
 
 // Betűkészlet a Windows Fonts mappájából, base64 (csak előre megadott fájlnevek)
+// Jogszabály megnyitása a böngészőben; csak a Nemzeti Jogszabálytár és a MÉK oldala engedett
+GS::UniString	Megnyit (const GS::UniString& cim);
 GS::UniString	Betu (const GS::UniString& fajlnev);
 
 // Irodai (gépenkénti) sablonok, logó: %APPDATA%\PHN Asszisztens\muleiras_sablonok.json

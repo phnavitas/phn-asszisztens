@@ -16,5 +16,6 @@
 #define ID_TERVELL_LISTA	117
 #define ID_TERVELL_JS		118
 #define ID_RAJZ_JS			119
+#define ID_JOG_JS			120
 
 #endif

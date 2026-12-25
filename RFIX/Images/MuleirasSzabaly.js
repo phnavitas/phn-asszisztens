@@ -414,6 +414,11 @@ function KerdBlokkok (id) {
 }
 
 // --- Automatikus vizsgálatok az Ellenőrzéshez ----------------------------------------------------------------------
+// A helyiség magassága: ha a „Tervek a modellből” már lefutott, a szerkezetből mért, különben a zónába írt érték
+function ZMag (z) {
+  var o = typeof geo !== 'undefined' && geo && geo.szintkotak ? Memo ('zmag', function () { var m = {}; geo.zonak.forEach (function (x) { var v = ValodiMag (x); if (v != null) m[x.g] = Cm2 (v); }); return m; }) : {};
+  return o[z.g] || z.belmag;
+}
 function Vizsgalatok () {
   var l = [], e = EgysegSzam (), s = SzintAdat (), net = NettoOssz ();
   function V (pont, cim, megj, jog, ugr) { l.push ({ cs: 'jog', pont: pont, cim: cim, megj: megj + (jog ? ' ' + jog : ''), ugr: ugr }); }
@@ -473,9 +478,9 @@ function Vizsgalatok () {
 
   // belmagasság
   if (e.lakas > 6 || !e.lakas) {
-    var a = []; ZonaCsoportok ().forEach (function (c) { if (c.tipus === 'garazs') return; c.zonak.forEach (function (z) { var n = Kn (z), min = !Huzamos (n) ? 2.4 : c.tipus === 'oktatas' || ZTer (z) > 200 ? 3 : c.tipus === 'iroda' ? 2.8 : c.tipus === 'lakas' && /szoba|háló/.test (n) && !/nappali/.test (n) ? 2.4 : 2.7; if (z.belmag > 0 && z.belmag < min - 0.005) a.push ([z.nev.toUpperCase ().replace (/[\s.]+$/, '') + ' ' + F (z.belmag) + ' m (' + F (min) + ' kell)', c.id]); }); });
+    var a = []; ZonaCsoportok ().forEach (function (c) { if (c.tipus === 'garazs') return; c.zonak.forEach (function (z) { var n = Kn (z), min = !Huzamos (n) ? 2.4 : c.tipus === 'oktatas' || ZTer (z) > 200 ? 3 : c.tipus === 'iroda' ? 2.8 : c.tipus === 'lakas' && /szoba|háló/.test (n) && !/nappali/.test (n) ? 2.4 : 2.7; var bm = ZMag (z); if (bm > 0 && bm < min - 0.005) a.push ([z.nev.toUpperCase ().replace (/[\s.]+$/, '') + ' ' + F (bm) + ' m (' + F (min) + ' kell)', c.id]); }); });
     var ag = {}; a.forEach (function (x) { (ag[x[0]] = ag[x[0]] || []).push (x[1]); }); a = Object.keys (ag).sort (function (x, y) { return ag[y].length - ag[x].length; }).map (function (k) { return k + ': ' + (ag[k].length > 3 ? ag[k].length + ' helyen' : ag[k].join (', ')); });
-    V (a.length ? 'figy' : 'ok', 'Belmagasság', a.length ? 'Átnézendő a zónamagasság: ' + Lista (a) + '.' : 'A zónamagasságok elérik a minimumot.', 'TÉKA 111. §', 'helyisegek');
+    V (a.length ? 'figy' : 'ok', 'Belmagasság', a.length ? (geo ? 'A burkolat és a födém között mérve: ' : 'Átnézendő a zónába írt magasság (a szerkezetből mért értékhez futtasd a „Tervek a modellből” vizsgálatot): ') + Lista (a) + '.' : geo ? 'A burkolat és a födém között mért magasságok elérik a minimumot.' : 'A zónákba írt magasságok elérik a minimumot.', 'TÉKA 111. §', 'helyisegek');
   }
   return l;
 }

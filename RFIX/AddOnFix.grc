@@ -49,6 +49,10 @@
 	"MuleirasTervell.js"
 }
 
+'DATA' ID_JOG_JS "Jogszabalyi hivatkozasok" {
+	"MuleirasJog.js"
+}
+
 'DATA' ID_RAJZ_JS "Rajzi kovetelmenyek" {
 	"MuleirasRajz.js"
 }

@@ -67,3 +67,17 @@ Az ablak fülei: Projekt (adatlap, döntések, tervezők, Architools), Műleír�
 
 - `doc.stilus.egyben`: a PDF két menetben készül. Az elsőben minden fejezet új lapon van, a `veg-…` jelölőkből kiderül a hossza; a másodikban az a fejezet kap oldaltörést, amelyik különben több lapra kerülne.
 - Wordben az egy oldalra elférő fejezet bekezdései `keepNext` láncot kapnak, a hosszabbak nem.
+
+## A tervellenőrzés javítása valódi terven (0.16.0)
+
+- **Korlát (I24, I15, I25):** csak járható (zónás vagy ajtóval megközelített) födémszélt néz. Fal, oszlop, függönyfal mellett nem kell korlát; a legalsó szint belső tereit kihagyja. A mélység a perem előtt 0,5 m-re lévő legmagasabb síkig tart: födém, lépcső, terepmodell. A ±0,00-t a szintkóták és a burkolatok különbségéből állapítja meg (`KotaNulla`), és a 3 m-en belüli szabadtéri kótával összeveti a terepet.
+- **Ellenpróba:** ha a próbaadatból kivesszük a korlátokat, a teraszok, erkélyek szélét jeleznie kell. A 0 találat önmagában nem bizonyíték.
+- **Lépcső:** a fokszélesség az Archicad saját `treadDepth` értéke, nem a járóvonalból számolt.
+- **Ajtó:** a szabad nyílást és a szárnyakat a könyvtári elem paraméterei adják (`ac_egress_*`, `ac_leaf_width`, `gs_SecondLeaf_w`).
+- **Üveg:** a könyvtári elem `gs_list_glassarea` értéke, ennek hiányában a tok és a szárny nélküli méret. A 114. § „bevilágító felületet” ír, ezért ha csak a névleges méret elég, az eredmény tisztázandó.
+- **Belmagasság:** a burkolat teteje és a fölötte lévő födém alja között mér (`ValodiMag`), a zónába írt eltérő magasságot külön jelzi.
+- **Kisméretű parkoló (F07):** méret, 20%-os keret a tárolóban lévő helyekre, felszínen nem lehet.
+- Az azonos eltérés szintenként egy sor (`TvOsszevon`).
+- **`MuleirasJog.js`:** a hivatkozások a Nemzeti Jogszabálytárat nyitják a megfelelő §-nál, kijelöléssel (`#SZ91@BE1:~:text=…`). A `JOG_RESZ` a részek első és utolsó szavait tárolja; jogszabály-módosítás után frissíteni kell. Megnyitás: `MLE.Megnyit`, csak njt.jog.gov.hu és mek.hu.
+- A „Mutasd” az elem köré tágasabb nézetet állít (`ACAPI_View_SetZoom`).
+- A JS-fájlok közös névtéren vannak: új függvény neve előtt nézd meg, nincs-e már ilyen.

@@ -1112,7 +1112,7 @@ function EllSzerk () {
   return '<h1>Műleírás és jogszabály</h1><div class="jog">281/2024. (IX. 30.) Korm. rendelet 1. és 3. melléklet, valamint a MÉK 2025. június 1-től hatályos szabályzata szerint. Segédlet, a tervező felelősségét nem váltja ki.</div>' +
     ['tart', 'jog', 'fej'].map (function (c) {
       var r = l.filter (function (x) { return x.cs === c; });
-      return r.length ? '<h2>' + nev[c] + '</h2>' + r.map (function (x) { return '<div class="ell"><span class="pont ' + x.pont + '"></span><div class="b"><b>' + Esc (x.cim) + '</b><div class="halv">' + Esc (x.megj) + '</div></div><button data-m="lap" data-l="' + x.ugr + '">Megnyitás</button></div>'; }).join ('') : '';
+      return r.length ? '<h2>' + nev[c] + '</h2>' + r.map (function (x) { return '<div class="ell"><span class="pont ' + x.pont + '"></span><div class="b"><b>' + Esc (x.cim) + '</b><div class="halv">' + JogHtml (x.megj) + '</div></div><button data-m="lap" data-l="' + x.ugr + '">Megnyitás</button></div>'; }).join ('') : '';
     }).join ('') + '<h2>Jelölések</h2><div class="halv">Zöld: rendben. Sárga: kitöltetlen hely vagy átnézendő. Piros: hiányzik vagy nem felel meg. A mellékelt szakvéleményeket nem vizsgálja.</div>';
 }
 
@@ -1498,6 +1498,7 @@ var MUVELET = {
   tvdont: function (g) { var i = $ ('tvIndok').value.trim (); if (!i) { Allapot ('Írj rövid indoklást.', true); $ ('tvIndok').focus (); return; } TvDont (g.dataset.k, g.dataset.e, i); },
   tvvissza: function (g) { TvDont (g.dataset.k, ''); },
   tvmutat: function (g) { var t = TvEredmeny ().filter (function (x) { return x.kulcs === g.dataset.k; })[0]; if (t) window.MLE.Mutat ((t.szint || 0) + '|' + t.elemek.slice (0, 200).join (',')).then (function (h) { Allapot (h ? 'Az elem nem található a modellben. Futtasd újra az ellenőrzést.' : 'Kijelölve az alaprajzon.', !!h); }); },
+  jogny: function (g) { window.MLE.Megnyit (g.dataset.u).then (function (h) { if (h) Allapot ('A böngésző nem indítható.', true); }); },
   tvment: function () { Futtat ('Mentés…', function () { return window.MLE.FajlMentes (FajlNev ('Tervellenorzes', 'json') + '\n' + btoa (unescape (encodeURIComponent (JSON.stringify (TvJson (), null, 1))))); }); },
   torles: function (g) { torlesKerd = g.dataset.k; SzerkRajz (); },
   torlesnem: function () { torlesKerd = ''; SzerkRajz (); },

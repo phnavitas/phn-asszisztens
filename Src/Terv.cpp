@@ -385,6 +385,7 @@ static void Lepcso (Iro& w, const API_Element& e)
 	Egesz (w, "fok", (int) e.stair.stepNum);
 	Egesz (w, "jarolap", (int) e.stair.treadNum);
 	Szam (w, "m", e.stair.riserHeight);
+	Szam (w, "bel", e.stair.treadDepth);
 	Szam (w, "kar", e.stair.flightWidth);
 	Szam (w, "h", e.stair.totalHeight);
 	Szam (w, "z", e.stair.basePlane.basePoint.z);
@@ -407,6 +408,14 @@ static void Lepcso (Iro& w, const API_Element& e)
 		for (Int32 i = 1; i < vege; ++i)
 			w.Int (i < nEl && v.edgeData[i].segmentType != APIST_StepsSegment ? 1 : 0);
 		w.EndArray ();
+		// a pihenő járólapok száma: a járóvonal nem mindig jelöli külön a pihenőt
+		if (memo.stairTreads != nullptr) {
+			const UInt32 n = (UInt32) (BMGetPtrSize (reinterpret_cast<GSPtr> (memo.stairTreads)) / sizeof (API_StairTreadType));
+			int piheno = 0;
+			for (UInt32 i = 0; i < n; ++i)
+				piheno += memo.stairTreads[i].role == APISR_Landing ? 1 : 0;
+			Egesz (w, "pihdb", piheno);
+		}
 		for (int o = 0; o < 2; ++o) {
 			const API_StairBoundaryData& b = memo.stairBoundary[o];
 			const Int32 bv = VonalVege (b.coords, b.pends);
@@ -470,6 +479,76 @@ static void Kapcsolat (Iro& w, const API_Guid& g)
 	w.EndArray ();
 }
 
+// A nyílászáró könyvtári paraméterei: szabad nyílás, szárny, tok, üveg
+static void NyilasPar (Iro& w, const API_Guid& g)
+{
+	static const std::map<std::string, const char*> kell = {
+		{ "ac_egress_width", "tbs" }, { "ac_egress_height", "tbm" }, { "ac_leaf_width", "lap" }, { "gs_SecondLeaf_w", "lap2" },
+		{ "gs_leaf_optype_m", "nyit" }, { "gs_list_glassarea", "uveg" }, { "gs_frame_width", "tok" }, { "gs_sash_width", "szarny" },
+		{ "gs_sidelight_width_left", "oldb" }, { "gs_sidelight_width_right", "oldj" }
+	};
+	API_ElementMemo memo = {};
+	if (ACAPI_Element_GetMemo (g, &memo, APIMemoMask_AddPars) == NoError && memo.params != nullptr) {
+		const Int32 n = (Int32) (BMGetHandleSize (reinterpret_cast<GSHandle> (memo.params)) / sizeof (API_AddParType));
+		for (Int32 i = 0; i < n; ++i) {
+			const API_AddParType& p = (*memo.params)[i];
+			if (p.typeID == APIParT_CString || p.typeMod == API_ParArray)
+				continue;
+			const auto it = kell.find (p.name);
+			if (it != kell.end ())
+				Szam (w, it->second, p.value.real);
+		}
+	}
+	ACAPI_DisposeElemMemoHdls (&memo);
+}
+
+// Függönyfal: a szakaszok alapvonala és magassága
+static void Fuggofal (Iro& w, const API_Element& e)
+{
+	Szam (w, "v", e.curtainWall.nominalWidth);
+	API_Box3D b = {};
+	if (ACAPI_Element_CalcBounds (&e.header, &b) == NoError) {
+		Szam (w, "z0", b.zMin);
+		Szam (w, "z1", b.zMax);
+	}
+	API_ElementMemo memo = {};
+	w.Key ("vo");
+	w.StartArray ();
+	if (ACAPI_Element_GetMemo (e.header.guid, &memo, APIMemoMask_CWallSegments) == NoError && memo.cWallSegments != nullptr) {
+		const UInt32 n = (UInt32) (BMGetPtrSize (reinterpret_cast<GSPtr> (memo.cWallSegments)) / sizeof (API_CWSegmentType));
+		for (UInt32 i = 0; i < n; ++i) {
+			w.StartArray ();
+			PontIr (w, memo.cWallSegments[i].begC.x, memo.cWallSegments[i].begC.y);
+			PontIr (w, memo.cWallSegments[i].endC.x, memo.cWallSegments[i].endC.y);
+			w.EndArray ();
+		}
+	}
+	w.EndArray ();
+	ACAPI_DisposeElemMemoHdls (&memo);
+	Test t;
+	t.van = b.xMax > b.xMin && b.yMax > b.yMin;
+	if (t.van)
+		PontokIr (w, "p", { { b.xMin, b.yMin }, { b.xMax, b.yMin }, { b.xMax, b.yMax }, { b.xMin, b.yMax } });
+}
+
+// Alaprajzi szintkóta: helye, mért értéke és kiírt szövege
+static void Szintkota (Iro& w, const API_Element& e)
+{
+	w.Key ("k");
+	PontIr (w, e.levelDimension.loc.x, e.levelDimension.loc.y);
+	if (e.levelDimension.level > -10000.0)
+		Szam (w, "m", e.levelDimension.level);
+	API_Element x = {};
+	GS::UniString szoveg;
+	x.header.guid = e.header.guid;
+	x.levelDimension.note1.contentUStr = &szoveg;
+	if (e.levelDimension.note1.contentType == API_NoteContent_Custom && ACAPI_Element_Get (&x) == NoError) {
+		if (szoveg.IsEmpty ())
+			szoveg = GS::UniString (e.levelDimension.note1.content);
+		Mezo (w, "t", Utf8 (szoveg));
+	}
+}
+
 // Ablak vagy ajtó (azonos szerkezet)
 static void Nyilas (Iro& w, const API_Element& e, const SzintMagassag& szintek)
 {
@@ -495,6 +574,7 @@ static void Nyilas (Iro& w, const API_Element& e, const SzintMagassag& szintek)
 		Szam (w, "fv", fal.wall.thickness);
 		Szam (w, "z", SzintZ (szintek, fal.header.floorInd) + fal.wall.bottomOffset + n.lower);
 	}
+	NyilasPar (w, e.header.guid);
 	Kapcsolat (w, e.header.guid);
 }
 
@@ -546,6 +626,7 @@ static void ElemIr (Iro& w, const std::string& kulcs, const API_Element& e, cons
 		TestIr (w, DobozTest (e.header, e.column.axisRotationAngle));
 	} else if (kulcs == "fodemek") {
 		Mezo (w, "id", ElemNev (e.header.guid));
+		Mezo (w, "lay", AttrNev (API_LayerID, e.header.layer));
 		Mezo (w, "nev", e.slab.modelElemStructureType == API_CompositeStructure ? AttrNev (API_CompWallID, e.slab.composite) : AttrNev (API_BuildingMaterialID, e.slab.buildingMaterial));
 		const double fent = szintZ + e.slab.level + e.slab.offsetFromTop;
 		Szam (w, "z1", fent);
@@ -573,6 +654,10 @@ static void ElemIr (Iro& w, const std::string& kulcs, const API_Element& e, cons
 		Szam (w, "z", szintZ + e.object.level);
 	} else if (kulcs == "testek") {
 		TestIr (w, ElemTest (e.header));
+	} else if (kulcs == "fuggofalak") {
+		Fuggofal (w, e);
+	} else if (kulcs == "szintkotak") {
+		Szintkota (w, e);
 	} else if (kulcs == "terep") {
 		Terep (w, e, szintZ);
 	}
@@ -584,7 +669,7 @@ GS::UniString GeometriaResz (const GS::UniString& param)
 	static const struct { const char* nev; API_ElemTypeID tipus; } fajtak[] = {
 		{ "zonak", API_ZoneID }, { "falak", API_WallID }, { "oszlopok", API_ColumnID }, { "fodemek", API_SlabID }, { "tetok", API_RoofID }, { "hejak", API_ShellID },
 		{ "lepcsok", API_StairID }, { "korlatok", API_RailingID }, { "ajtok", API_DoorID }, { "ablakok", API_WindowID }, { "tetoablakok", API_SkylightID },
-		{ "targyak", API_ObjectID }, { "terep", API_MeshID }, { "fuggofalak", API_CurtainWallID }
+		{ "targyak", API_ObjectID }, { "terep", API_MeshID }, { "fuggofalak", API_CurtainWallID }, { "szintkotak", API_LevelDimensionID }
 	};
 	static GS::Array<API_Guid> lista;
 	static std::string listaKulcs;
@@ -694,7 +779,33 @@ GS::UniString Mutat (const GS::UniString& param)
 
 	ACAPI_Selection_DeselectAll ();
 	const GSErrCode err = ACAPI_Selection_Select (kijeloles, true);
-	ACAPI_View_ZoomToElements (&elemek);
+	// az elem a látható terület nagyjából harmadát töltse ki, a környezete is látszódjon
+	API_Box lap = {};
+	bool van = false;
+	for (const API_Guid& g : elemek) {
+		API_Elem_Head fej = {};
+		fej.guid = g;
+		API_Box3D b = {};
+		if (ACAPI_Element_GetHeader (&fej) != NoError || ACAPI_Element_CalcBounds (&fej, &b) != NoError || b.xMax < b.xMin || b.yMax < b.yMin)
+			continue;
+		lap.xMin = van ? std::min (lap.xMin, b.xMin) : b.xMin;
+		lap.yMin = van ? std::min (lap.yMin, b.yMin) : b.yMin;
+		lap.xMax = van ? std::max (lap.xMax, b.xMax) : b.xMax;
+		lap.yMax = van ? std::max (lap.yMax, b.yMax) : b.yMax;
+		van = true;
+	}
+	bool kesz = false;
+	if (van) {
+		const double mx = std::max (4.0, lap.xMax - lap.xMin);
+		const double my = std::max (4.0, lap.yMax - lap.yMin);
+		lap.xMin -= mx;
+		lap.xMax += mx;
+		lap.yMin -= my;
+		lap.yMax += my;
+		kesz = ACAPI_View_SetZoom (&lap) == NoError;
+	}
+	if (!kesz)
+		ACAPI_View_ZoomToElements (&elemek);
 	return err == NoError ? GS::UniString () : GS::UniString ("#nincs");
 }
 
