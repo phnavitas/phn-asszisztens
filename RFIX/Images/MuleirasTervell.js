@@ -157,6 +157,12 @@ function ValodiMag (z) {
   return z.vm = Math.round (l[Math.floor (l.length / 2)] * 1000 + 0.01) / 1000;
 }
 function Cm2 (v) { return Math.round (v * 100 + 1e-6) / 100; }
+// Melyik méret nem elég: [[név, van, kell], ...] → { rossz, jo } szöveg; az elégséges méret is látszik
+function MeretBaj (l) {
+  var r = [], j = [];
+  l.forEach (function (x) { if (x[1] < x[2] - 0.005) r.push (x[0] + ' ' + Cmm (x[1]) + ', legalább ' + Cmm (x[2]) + ' kell (' + Math.max (1, Math.round ((x[2] - x[1]) * 100)) + ' cm hiányzik)'); else j.push (x[0] + ' ' + Cmm (x[1])); });
+  return { rossz: r.join ('; '), jo: j.join (', ') };
+}
 // Üvegfelület: a könyvtári elem saját adata, ennek hiányában a tok és a szárny nélküli méret
 function Uveg (a, ajto) {
   var n = a.sze * a.mag;
@@ -351,11 +357,11 @@ function TvFuttat () {
   geo.ajtok.forEach (function (a) {
     // szabad nyílás a tok nélkül; kétszárnyúnál a nagyobbik szárnynak egymagában is elég szélesnek kell lennie
     var tok = a.tbs > 0 && a.tbm > 0, w = tok ? a.tbs : a.sze, m = tok ? a.tbm : a.mag, nyilas = /nyílás/i.test (a.nev) && !(a.lap > 0), ket = /kétszárnyú|double/i.test (a.nev), szarny = ket && a.lap > 0 && a.lap2 > 0 && a.lap2 < a.lap ? Math.max (a.lap2, a.lap - a.lap2) : null;
-    var baj = [], x = { hely: NyHely (a), szint: a.sz, elemek: [a.g] };
-    if (w < 0.5995) baj.push ('a szélesség ' + Cmm (w)); else if (szarny != null && szarny < 0.5995) baj.push ('a nagyobbik szárny ' + Cmm (szarny));
-    if (m < 1.9995) baj.push ('a magasság ' + Cmm (m));
-    if (baj.length) {
-      x.mert = baj.join (', ') + ' (' + (nyilas ? 'ajtólap nélküli nyílás, ' : 'szabad nyílás ') + F (w) + ' × ' + F (m) + ' m' + (szarny != null ? ', szárnyak ' + F (szarny) + ' + ' + F (a.lap - szarny) + ' m' : '') + ')'; x.kell = 'legalább 0,60 × 2,00 m szabad nyílás';
+    var baj, x = { hely: NyHely (a), szint: a.sz, elemek: [a.g] };
+    baj = MeretBaj ([['szélesség', w, 0.6]].concat (szarny != null ? [['nagyobbik szárny', szarny, 0.6]] : [], [['magasság', m, 2]]));
+    if (baj.rossz) {
+      x.meret = baj;
+      x.mert = (nyilas ? 'ajtólap nélküli nyílás, ' : 'szabad nyílás ') + F (w) + ' × ' + F (m) + ' m' + (szarny != null ? ', szárnyak ' + F (szarny) + ' + ' + F (a.lap - szarny) + ' m' : ''); x.kell = 'legalább 0,60 × 2,00 m szabad nyílás';
       x.javaslat = nyilas ? 'Ha itt közlekednek, emeld 2,00 m-re. Ha csak áttörés vagy falfülke, jelöld, hogy nem érinti.' : (m < 1.9995 ? 'Emeld meg ' + F ((2 - m) * 100, 0) + ' cm-rel.' : 'Válaszd a következő szabványos méretet.');
       T ('H20', nyilas ? 'tisztazando' : 'hiba', x);
     } else if (!tok && (a.sze < 0.6995 || a.mag < 2.0495)) T ('H20', 'tisztazando', { hely: x.hely, szint: a.sz, elemek: [a.g], mert: F (a.sze) + ' × ' + F (a.mag) + ' m névleges méret, a tok mérete nem olvasható ki', kell: '0,60 × 2,00 m a tok nélkül', javaslat: 'Nézd meg, hogy a tokkal együtt marad-e ekkora szabad nyílás.' });
@@ -390,13 +396,14 @@ function TvFuttat () {
     var n = Kn (z), zr = ZonaRend ()[z.g], t = SokTer (z.p || []) - (z.ly || []).reduce (function (s, l) { return s + SokTer (l); }, 0), tip = zr ? zr.cs.tipus : '';
     if (!zr || !z.p || t < 0.3) return;
     var m = Befoglalo (z.p), hely = SzNev (z.sz) + ', ' + ZNev (z), wc = /^wc|\bwc\b|illemhely|toalett|mosdó/.test (n) && !/fürdő|előtér/.test (n), hu = Huzamos (n) && !NemHelyiseg.test (n) && tip !== 'garazs' && tip !== 'kozos';
-    function Z (kod, er, mert, kell, jav, el) { T (kod, er, { hely: hely, szint: z.sz, elemek: [z.g].concat (el || []), mert: mert, kell: kell, javaslat: jav }); }
+    function Z (kod, er, mert, kell, jav, el) { T (kod, er, { hely: hely, szint: z.sz, elemek: [z.g].concat (el || []), mert: mert, kell: kell, javaslat: jav }); return ki[ki.length - 1]; }
+    function MB (a, b) { return MeretBaj ([['szélesség', m[0], a], ['hosszúság', m[1], b]]); }
     // méret
     if (wc) {
-      if (m[0] < 0.895 || m[1] < 1.195) Z ('K22', 'hiba', F (m[0]) + ' × ' + F (m[1]) + ' m', '0,90 × 1,20 m; befelé nyíló ajtónál 0,90 × 1,60 m', 'Nagyobbítsd meg a helyiséget.');
-      else if (m[1] < 1.595) Z ('K22', 'tisztazando', F (m[0]) + ' × ' + F (m[1]) + ' m', 'befelé nyíló ajtónál 0,90 × 1,60 m', 'Nyíljon kifelé az ajtó, vagy legyen 1,60 m a hosszabb oldal.');
-    } else if (hu) { if (m[0] < 2.195) Z ('K01', 'hiba', 'a kisebb méret ' + Cmm (m[0]), 'huzamos helyiségnél 2,20 m', 'Szélesítsd ' + F ((2.2 - m[0]) * 100, 0) + ' cm-rel.'); }
-    else if (!/akna|kémény|felvonó|lift|terasz|erkély|loggia|gardrób|szekrény/.test (n) && (m[0] < 0.895 || m[1] < 1.095)) Z ('K01', 'hiba', F (m[0]) + ' × ' + F (m[1]) + ' m', '0,90 × 1,10 m', 'Nagyobbítsd meg a helyiséget.');
+      if (m[0] < 0.895 || m[1] < 1.195) Z ('K22', 'hiba', F (m[0]) + ' × ' + F (m[1]) + ' m', '0,90 × 1,20 m; befelé nyíló ajtónál 0,90 × 1,60 m', 'Nagyobbítsd meg a helyiséget.').meret = MB (0.9, 1.2);
+      else if (m[1] < 1.595) Z ('K22', 'tisztazando', F (m[0]) + ' × ' + F (m[1]) + ' m', 'befelé nyíló ajtónál 0,90 × 1,60 m', 'Nyíljon kifelé az ajtó, vagy legyen 1,60 m a hosszabb oldal.').meret = MB (0.9, 1.6);
+    } else if (hu) { if (m[0] < 2.195) Z ('K01', 'hiba', 'a kisebb méret ' + Cmm (m[0]), 'huzamos helyiségnél 2,20 m', 'Szélesítsd ' + F ((2.2 - m[0]) * 100, 0) + ' cm-rel.').meret = MeretBaj ([['szélesség', m[0], 2.2]]); }
+    else if (!/akna|kémény|felvonó|lift|terasz|erkély|loggia|gardrób|szekrény/.test (n) && (m[0] < 0.895 || m[1] < 1.095)) Z ('K01', 'hiba', F (m[0]) + ' × ' + F (m[1]) + ' m', '0,90 × 1,10 m', 'Nagyobbítsd meg a helyiséget.').meret = MB (0.9, 1.1);
     // szabad belmagasság
     if (!/akna|felvonó|lift|terasz|erkély|loggia|kert/.test (n)) {
       var kb = hu ? 2.5 : 2.2, vm = ValodiMag (z), mh = vm != null ? vm : z.mag;
@@ -404,7 +411,7 @@ function TvFuttat () {
       if (!kicsi && mh > 0 && Cm2 (mh) < kb - 0.005) Z ('K03', 'hiba', Cmm (mh) + (vm != null ? ' a burkolat és a födém között' : ' zónamagasság'), Cmm (kb), F ((kb - mh) * 100, 0) + ' cm hiányzik: emeld a szintet, vagy csökkentsd a padlóréteget.');
     }
     // garázs
-    if (/garázs/.test (n) && t < 26 && (m[0] < 2.795 || m[1] < 5.495)) Z ('K32', 'hiba', F (m[0]) + ' × ' + F (m[1]) + ' m', '2,80 × 5,50 m', 'Nagyobbítsd meg a garázst.');
+    if (/garázs/.test (n) && t < 26 && (m[0] < 2.795 || m[1] < 5.495)) Z ('K32', 'hiba', F (m[0]) + ' × ' + F (m[1]) + ' m', '2,80 × 5,50 m', 'Nagyobbítsd meg a garázst.').meret = MB (2.8, 5.5);
     // fény
     if (!hu) return; hdb++;
     var ab = uveg[z.g] || [], ta = tetoU[z.g] || [], ka = kulsoA[z.g] || [], ar = tip === 'oktatas' ? 6 : 8, kellm = t / ar, el = ab.concat (ta, ka).map (function (a) { return a.g; });
@@ -438,12 +445,12 @@ function TvFuttat () {
   if (!ph.length || pz.length > ph.length) ph = pz.map (function (z) { var m = Befoglalo (z.p); return { g: z.g, sz: z.sz, id: ZNev (z), nev: z.nev, a: m[0], b: m[1], z: z.z, p: z.p, zona: true }; });
   ph.forEach (function (t, i) {
     var r = [t.a, t.b].sort (function (x, y) { return x - y; }), hely = SzNev (t.sz) + ', ' + (t.id || (i + 1) + '. hely'), x = { hely: hely, szint: t.sz, elemek: [t.g], mert: F (r[0]) + ' × ' + F (r[1]) + ' m' };
-    function P (kod, er, kell, jav) { T (kod, er, { hely: x.hely, szint: x.szint, elemek: x.elemek, mert: x.mert, kell: kell, javaslat: jav }); }
+    function P (kod, er, kell, jav, a, b) { T (kod, er, { hely: x.hely, szint: x.szint, elemek: x.elemek, mert: x.mert, kell: kell, javaslat: jav, meret: a ? MeretBaj ([['szélesség', r[0], a], ['hosszúság', r[1], b]]) : null }); }
     if (r[0] > 4.5) { P ('F05', 'tisztazando', 'egy hely mérete', 'A tárgy több helyet is jelölhet; helyenként nézd meg.'); return; }
-    if (TvNev.akadaly.test (t.nev) || TvNev.akadaly.test (t.id)) { if (r[0] < 3.595 || r[1] < 5.395) P ('F06', 'hiba', '3,60 × 5,40 m', 'Nagyobbítsd meg az akadálymentes helyet.'); }
-    else if (r[0] < 1.795 || r[1] < 4.095) P ('F05', 'hiba', 'legalább 1,80 × 4,80 m', 'Nagyobbítsd meg a helyet.');
-    else if (r[1] < 4.795) { kis.push (t); if (r[0] < 2.195) P ('F07', 'hiba', 'kisméretű hely 2,20 × 4,10 m', 'Szélesítsd ' + F ((2.2 - r[0]) * 100, 0) + ' cm-rel.'); }
-    else if (r[0] < 2.495 || r[1] < 4.995) P ('F05', 'tisztazando', 'mértékadó jármű 1,80 × 4,80 m, a teljes hely a 2. melléklet ábrája szerint', 'Szokásosan 2,50 × 5,00 m; vesd össze az ábrával.');
+    if (TvNev.akadaly.test (t.nev) || TvNev.akadaly.test (t.id)) { if (r[0] < 3.595 || r[1] < 5.395) P ('F06', 'hiba', '3,60 × 5,40 m', 'Nagyobbítsd meg az akadálymentes helyet.', 3.6, 5.4); }
+    else if (r[0] < 1.795 || r[1] < 4.095) P ('F05', 'hiba', 'legalább 1,80 × 4,80 m', 'Nagyobbítsd meg a helyet.', 1.8, 4.8);
+    else if (r[1] < 4.795) { kis.push (t); if (r[0] < 2.195) P ('F07', 'hiba', 'kisméretű hely 2,20 × 4,10 m', 'Szélesítsd ' + F ((2.2 - r[0]) * 100, 0) + ' cm-rel.', 2.2, 4.1); }
+    else if (r[0] < 2.495 || r[1] < 4.995) P ('F05', 'tisztazando', 'mértékadó jármű 1,80 × 4,80 m, a teljes hely a 2. melléklet ábrája szerint', 'Szokásosan 2,50 × 5,00 m; vesd össze az ábrával.', 2.5, 5);
     if (t.p && t.p.length > 2) {
       var ak = geo.oszlopok.concat (geo.falak.filter (function (f) { return !f.iv; })).filter (function (o) { return o.p && o.p.length > 2 && o.z0 < t.z + 1.8 && o.z1 > t.z + 0.3; }), be = [], kozel = [];
       ak.forEach (function (o) { var mt = Metszet (t.p, o.p); if (mt.length > 2 && SokTer (mt) > 0.01) be.push ([o, Befoglalo (mt)[0]]); });
@@ -528,7 +535,7 @@ function TvEredmeny () {
 function TvJson () {
   var l = TvEredmeny (), kod = tervlogTerv.kod || '';
   return { projekt_kod: kod, ideje: tvAll.ideje, lista_verzio: TERVELL_VERZIO, osszes: l.length,
-    talalatok: l.filter (function (t) { return !t.kerdes || t.kezi; }).map (function (t) { return { kod: t.kod, eredmeny: t.eredmeny, elem: t.elemek[0] || null, elemek: t.elemek, hely: t.hely || null, mert: t.mert || null, kell: t.kell || t.szabaly.elo, ref: t.szabaly.jog + ' ' + t.szabaly.ref, javaslat: t.javaslat || null, elteres: !!t.elteres, kezi: t.kezi ? t.indok : null }; }) };
+    talalatok: l.filter (function (t) { return !t.kerdes || t.kezi; }).map (function (t) { return { kod: t.kod, eredmeny: t.eredmeny, elem: t.elemek[0] || null, elemek: t.elemek, hely: t.hely || null, mert: t.mert || null, rossz_meret: (t.meret && t.meret.rossz) || null, kell: t.kell || t.szabaly.elo, ref: t.szabaly.jog + ' ' + t.szabaly.ref, javaslat: t.javaslat || null, elteres: !!t.elteres, kezi: t.kezi ? t.indok : null }; }) };
 }
 function Szunet () { return new Promise (function (ok) { setTimeout (ok, 15); }); }
 var TV_LISTAK = [['zonak', 'zónák'], ['falak', 'falak'], ['oszlopok', 'oszlopok'], ['fodemek', 'födémek'], ['tetok', 'tetők'], ['hejak', 'héjak'], ['lepcsok', 'lépcsők'], ['korlatok', 'korlátok'], ['ajtok', 'ajtók'], ['ablakok', 'ablakok'], ['tetoablakok', 'tetőablakok'], ['targyak', 'tárgyak'], ['terep', 'terep'], ['fuggofalak', 'függönyfalak'], ['szintkotak', 'szintkóták']];
@@ -568,6 +575,7 @@ function TvSor (t) {
   var s = t.szabaly, pont = { jo: 'ok', hiba: 'hiany', tisztazando: 'figy', nem_erinti: '' }[t.eredmeny];
   var h = '<div class="tvsor"><span class="pont ' + pont + '"></span><div class="b"><div><b>' + Esc (t.kerdes ? s.elo : t.hely || s.elo) + '</b>' + (t.elteres ? ' <span class="valassz">eltérés, a szabály szövege még nincs egyeztetve</span>' : '') + '</div>';
   if (t.mert) h += '<div>' + (t.kell ? 'Most: ' : '') + Esc (t.mert) + (t.kell ? '. Kell: ' + Esc (t.kell) + '.' : '') + '</div>';
+  if (t.meret && t.meret.rossz && t.eredmeny !== 'jo') h += '<div class="' + (t.eredmeny === 'hiba' ? 'tvrossz' : 'tvkeves') + '">' + (t.eredmeny === 'hiba' ? 'Nem jó: ' : 'Kevés lehet: ') + '<b>' + Esc (t.meret.rossz) + '</b>' + (t.meret.jo ? '. <span class="halv">Elég: ' + Esc (t.meret.jo) + '</span>' : '') + '</div>';
   if (t.javaslat && t.eredmeny !== 'jo') h += '<div class="tvjav">' + Esc (t.javaslat) + '</div>';
   if (t.kezi) h += '<div class="halv">Kézi döntés: ' + Esc (t.indok) + ' <button class="link" data-m="tvvissza" data-k="' + Esc (t.kulcs) + '">visszavonás</button></div>';
   if (t.lejart) h += '<div class="halv">Korábbi döntésed („' + Esc (t.lejart) + '”) lejárt, mert a mért érték változott.</div>';

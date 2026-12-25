@@ -22,7 +22,7 @@
 
 /* --- Műleírás-szerkesztő ---------------------------------------------------- */
 
-'GDLG'  ID_MULEIRAS    Palette | topCaption | close | grow   0   0  1180  760  "PHN Műleírás"  {
+'GDLG'  ID_MULEIRAS    Palette | topCaption | close | grow   0   0  1180  760  "PHN Projekt és ellenőrzés"  {
 /* [  1] */ Browser			0   0  1180  760
 }
 

@@ -10,6 +10,7 @@
 static const GS::Guid ablakGuid ("{3E8D5B71-24C6-4A9E-B0F3-7D1C92E4A6B8}");
 
 GS::Ref<MuleirasAblak> MuleirasAblak::peldany;
+static GS::UniString kertNezet;			// a nyitóoldalról kért nézet, amíg az oldal át nem veszi
 
 static GS::Ref<JS::Base> JSErtek (const GS::UniString& szoveg)
 {
@@ -78,9 +79,10 @@ void MuleirasAblak::ProjektValtozott ()
 	bongeszo.ExecuteJS ("if (window.ProjektValtozott) { ProjektValtozott (); }");
 }
 
-void MuleirasAblak::AdatlapraUgras ()
+void MuleirasAblak::NezetreUgras (const GS::UniString& nezet)
 {
-	bongeszo.ExecuteJS ("if (window.AdatlapNyit) { AdatlapNyit (); }");
+	kertNezet = nezet;
+	bongeszo.ExecuteJS ("if (window.NezetNyit) { NezetNyit (); }");
 }
 
 void MuleirasAblak::BongeszoInditasa ()
@@ -103,6 +105,7 @@ void MuleirasAblak::JSObjektumRegisztralasa ()
 	mle->AddItem (new JS::Function ("GeometriaResz", [] (GS::Ref<JS::Base> p) { return JSErtek (Terv::GeometriaResz (JSSzoveg (p))); }));
 	mle->AddItem (new JS::Function ("Rajzlapok", [] (GS::Ref<JS::Base> p) { return JSErtek (Rajz::Lapok (JSSzoveg (p))); }));
 	mle->AddItem (new JS::Function ("Mutat", [] (GS::Ref<JS::Base> p) { return JSErtek (Terv::Mutat (JSSzoveg (p))); }));
+	mle->AddItem (new JS::Function ("KertNezet", [] (GS::Ref<JS::Base>) { const GS::UniString n = kertNezet; kertNezet.Clear (); return JSErtek (n); }));
 	mle->AddItem (new JS::Function ("Megnyit", [] (GS::Ref<JS::Base> p) { return JSErtek (Muleiras::Megnyit (JSSzoveg (p))); }));
 	mle->AddItem (new JS::Function ("InfoMentes", [] (GS::Ref<JS::Base> p) { return JSErtek (Muleiras::InfoMentes (JSSzoveg (p))); }));
 	mle->AddItem (new JS::Function ("AblakKep", [] (GS::Ref<JS::Base>) { return JSErtek (Muleiras::AblakKep ()); }));

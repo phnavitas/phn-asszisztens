@@ -19,11 +19,12 @@ static void PalettaKiBe ()
 	}
 }
 
-void AdatlapNyitasa ()
+// Az ablak megnyitása a kért nézeten; ha az oldal még töltődik, a betöltés végén ugrik oda
+void NezetNyitasa (const GS::UniString& nezet)
 {
 	MuleirasAblak::PeldanyLetrehozasa ();
 	MuleirasAblak::Peldany ().Mutat ();
-	MuleirasAblak::Peldany ().AdatlapraUgras ();
+	MuleirasAblak::Peldany ().NezetreUgras (nezet);
 }
 
 void MuleirasKiBe ()

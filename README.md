@@ -81,3 +81,4 @@ Az ablak fülei: Projekt (adatlap, döntések, tervezők, Architools), Műleír�
 - **`MuleirasJog.js`:** a hivatkozások a Nemzeti Jogszabálytárat nyitják a megfelelő §-nál, kijelöléssel (`#SZ91@BE1:~:text=…`). A `JOG_RESZ` a részek első és utolsó szavait tárolja; jogszabály-módosítás után frissíteni kell. Megnyitás: `MLE.Megnyit`, csak njt.jog.gov.hu és mek.hu.
 - A „Mutasd” az elem köré tágasabb nézetet állít (`ACAPI_View_SetZoom`).
 - A JS-fájlok közös névtéren vannak: új függvény neve előtt nézd meg, nincs-e már ilyen.
+- 0.17.0: a palettán (nyitóoldal) saját Ellenőrzés fül nyitja a három vizsgálatot; `NezetMegnyitasa` → `KertNezet`. A kétméretes vizsgálatnál (ajtó, WC, helyiség, garázs, parkoló) külön sorban, színnel látszik, melyik méret kevés és mennyivel (`MeretBaj`).

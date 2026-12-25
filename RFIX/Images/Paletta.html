@@ -151,6 +151,7 @@
     <button class="ful aktiv" data-oldal="oMunkaido" onclick="Ful(this)">Munkaidő</button>
     <button class="ful" data-oldal="oKedvencek" onclick="Ful(this)">Kedvencek</button>
     <button class="ful" data-oldal="oMuleiras" onclick="Ful(this)">Műleírás</button>
+    <button class="ful" data-oldal="oEllenorzes" onclick="Ful(this)">Ellenőrzés</button>
   </div>
 
   <div class="oldal" id="oKedvencek">
@@ -175,12 +176,30 @@
     <div class="kartya">
       <h2>Műszaki leírás</h2>
       <div class="hamarosan">Építészeti műszaki leírás a modell adataiból, Word- és PDF-kimenettel. Külön ablakban nyílik.</div>
-      <div class="gombok"><button class="fo" onclick="window.PHN.MuleirasMegnyitasa ()">Szerkesztő megnyitása</button></div>
+      <div class="gombok"><button class="fo" onclick="window.PHN.NezetMegnyitasa ('fejezetek')">Szerkesztő megnyitása</button></div>
     </div>
     <div class="kartya">
       <h2>Projekt adatlap</h2>
       <div class="hamarosan">A Projektinfó mezői csoportosítva: épület, helyszín, övezet, építtető, tervezők. Innen kapják az adatot a tervlapok és a műleírás.</div>
-      <div class="gombok"><button onclick="window.PHN.AdatlapMegnyitasa ()">Adatlap megnyitása</button></div>
+      <div class="gombok"><button onclick="window.PHN.NezetMegnyitasa ('adatlap')">Adatlap megnyitása</button></div>
+    </div>
+  </div>
+
+  <div class="oldal" id="oEllenorzes">
+    <div class="kartya">
+      <h2>Tervek a modellből</h2>
+      <div class="hamarosan">Korlátok, lépcsők, ajtók, helyiségek, bevilágítás, parkolók a TÉKA és az OTSZ szerint. A hibás elem az alaprajzon megmutatható.</div>
+      <div class="gombok"><button class="fo" onclick="window.PHN.NezetMegnyitasa ('tervell')">Terv ellenőrzése</button></div>
+    </div>
+    <div class="kartya">
+      <h2>Tervlapok</h2>
+      <div class="hamarosan">A rajzok tartalma és a pecsét a kamarai szabályzat szerint, engedélyezési vagy kiviteli tervhez.</div>
+      <div class="gombok"><button onclick="window.PHN.NezetMegnyitasa ('rajz')">Tervlapok ellenőrzése</button></div>
+    </div>
+    <div class="kartya">
+      <h2>Műleírás és jogszabály</h2>
+      <div class="hamarosan">Kitöltetlen helyek, kötelező fejezetek, lakás- és parkolószám, belmagasság.</div>
+      <div class="gombok"><button onclick="window.PHN.NezetMegnyitasa ('ellenorzes')">Megnyitás</button></div>
     </div>
   </div>
 

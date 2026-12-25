@@ -1209,7 +1209,7 @@ function Indul () {
     if (b.ujabb) { tiltva = true; baj = 'Ezt a műleírást újabb bővítménnyel mentették. Frissítsd a bővítményt; addig itt nem mentek.'; }
     else if (b.doc) { try { doc = JSON.parse (b.doc); Kiegeszit (doc); } catch (e) { doc = null; tiltva = true; baj = 'A projektben tárolt műleírás sérült. Nem írom felül; mentés kikapcsolva.'; } }
     if (!doc) doc = UjDoc ();
-    return TervezokBetolt ().then (function () { TervezokFriss ().then (function (ok) { if (ok && /adatlap|tervezok/.test (akt)) SzerkFrissit (); }); }).then (ModellBetolt).then (function () { if (baj) Allapot (baj, true); Nyit (FDef (akt) && (doc.fej[akt] || NezetE (akt)) ? akt : 'adatlap'); });
+    return TervezokBetolt ().then (function () { TervezokFriss ().then (function (ok) { if (ok && /adatlap|tervezok/.test (akt)) SzerkFrissit (); }); }).then (ModellBetolt).then (function () { if (baj) Allapot (baj, true); Nyit (FDef (akt) && (doc.fej[akt] || NezetE (akt)) ? akt : 'adatlap'); NezetNyit (); });
   });
 }
 // C++ hívja projektnyitáskor, -záráskor: a másik projekt műleírását tölti be
@@ -1645,4 +1645,5 @@ $ ('wordGomb').onclick = function () { Futtat ('Word készül…', function () {
 
 Indul ();
 
-function AdatlapNyit () { if (doc) Nyit ('adatlap'); }
+// A nyitóoldal gombjai: a C++ hívja, illetve az első betöltés vége
+function NezetNyit () { if (doc && window.MLE.KertNezet) window.MLE.KertNezet ().then (function (n) { if (n && NezetE (n) || n === 'fejezetek') Nyit (n); }); }

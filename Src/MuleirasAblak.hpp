@@ -50,7 +50,7 @@ public:
 	void ProjektValtozott ();
 
 	// A projekt adatlapja (új ablaknál ez a kezdőlap)
-	void AdatlapraUgras ();
+	void NezetreUgras (const GS::UniString& nezet);
 
 	static GSErrCode AblakRegisztralasa ();
 };

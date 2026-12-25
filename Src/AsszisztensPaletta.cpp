@@ -17,8 +17,7 @@ static const short KisMag = 34;
 
 GS::Ref<AsszisztensPaletta> AsszisztensPaletta::peldany;
 
-void AdatlapNyitasa ();		// AddOnMain.cpp
-void MuleirasKiBe ();		// AddOnMain.cpp
+void NezetNyitasa (const GS::UniString& nezet);		// AddOnMain.cpp
 
 // --- Segédfüggvények ----------------------------------------------------------
 
@@ -359,12 +358,8 @@ void AsszisztensPaletta::JSObjektumRegisztralasa ()
 		return JSErtek (Peldany ().OsszecsukasEllenorzese ());
 	}));
 
-	phn->AddItem (new JS::Function ("AdatlapMegnyitasa", [] (GS::Ref<JS::Base>) {
-		AdatlapNyitasa ();
-		return JSErtek (GS::UniString ());
-	}));
-	phn->AddItem (new JS::Function ("MuleirasMegnyitasa", [] (GS::Ref<JS::Base>) {
-		MuleirasKiBe ();
+	phn->AddItem (new JS::Function ("NezetMegnyitasa", [] (GS::Ref<JS::Base> param) {
+		NezetNyitasa (JSSzoveg (param));
 		return JSErtek (true);
 	}));
 
