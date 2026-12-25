@@ -82,3 +82,12 @@ Az ablak fülei: Projekt (adatlap, döntések, tervezők, Architools), Műleír�
 - A „Mutasd” az elem köré tágasabb nézetet állít (`ACAPI_View_SetZoom`).
 - A JS-fájlok közös névtéren vannak: új függvény neve előtt nézd meg, nincs-e már ilyen.
 - 0.17.0: a palettán (nyitóoldal) saját Ellenőrzés fül nyitja a három vizsgálatot; `NezetMegnyitasa` → `KertNezet`. A kétméretes vizsgálatnál (ajtó, WC, helyiség, garázs, parkoló) külön sorban, színnel látszik, melyik méret kevés és mennyivel (`MeretBaj`).
+
+## Tereprendezés (0.18.0)
+
+- `MuleirasTerep.js`, nézet: Projekt / Tereprendezés. Adat: `GeometriaResz` `terepmind` kulcs (minden terepháló, rejtett fólián is; `p3` kontúr, `ly3` lyukak, `gl` törésvonalak, z-vel).
+- **Szerepek:** fóliánként meglévő, tervezett vagy nem számít (`TrForrasok`). A tervtől távol álló másolatot (meglévő állapot arrébb rajzolva) az azonos hálókból felismeri és a tervre tolja (`TrHelyszinek`).
+- **Számítás:** Delaunay-háromszögelés kötött élekkel (`TrHaromszog`, `TrKotott`), majd kb. 60 000 cellás rács (`TrSzamol`). Az épület az alaplemezek kontúrja, külön sorban. A kültéri burkolatfödémek a tervezett terephez tartoznak.
+- **Ellenőrzés:** kézzel számolható terepek (ferde sík, gúla, árok) és az Archicad `General_NetVolume` értéke; a nagy hálókon 0,1% körüli az eltérés. Módosítás után mindkettőt futtasd újra.
+- **Kimenet:** A3-as PDF valódi méretarányban (`TrPdf`), „Tereprendezés” fejezet (`TrBlokkok`), kitermelt föld az ásványi nyersanyag fejezetbe. Az eredmény a `doc.tereprend.er`-ben marad.
+- Nincs benne: munkagödör rézsűje, burkolat alatti tükör, lazulás, vízelvezetés.
