@@ -1512,6 +1512,8 @@ var MUVELET = {
   avujra: function () { TrIndit (); },
   avpdf: function () { var id = akt; Futtat ('PDF készül…', function () { return AvPdf (id).then (function (b) { return window.MLE.FajlMentes (FajlNev (AV_TERV[id].fajl, 'pdf') + '\n' + b); }); }); },
   avrajz: function (g) { var id = akt; g.disabled = true; Allapot ('Rajz készül az Archicadben…'); Ment ().then (function () { return AvRajzol (id); }).then (function () { Allapot (avAll.rajz[id]); }).catch (function (e) { Allapot (e.message, true); g.disabled = false; }); },
+  avtaj: function (g) { AvPapirBe (akt, 'allo', g.dataset.s); },
+  avlapmind: function () { AvPapirBe (akt, 'mind'); },
   avmle: function () { AvMuleirasba (); },
   avall: function (g) { AvBeir (akt, g.dataset.k, g.dataset.s); },
   trterasz: function (g) { (doc.tereprend = doc.tereprend || {}).terasz = g.dataset.s; if (terepAdat) { TrUjra (); SzerkRajz (); } else TrIndit (); },
@@ -1609,6 +1611,7 @@ document.addEventListener ('input', function (ev) {
 });
 document.addEventListener ('change', function (ev) {
   if (ev.target.dataset && ev.target.dataset.tr) { (doc.tereprend = doc.tereprend || {})[ev.target.dataset.tr] = Number (ev.target.value); TrUjra (); SzerkRajz (); return; }
+  if (ev.target.dataset && ev.target.dataset.ap) { AvPapirBe (akt, ev.target.dataset.ap, ev.target.value.trim ()); return; }
   if (ev.target.dataset && ev.target.dataset.av) { AvBeir (akt, ev.target.dataset.av, ev.target.value.trim ()); return; }
   var e = ev.target, d = e.dataset;
   if (d.i) { if (e.tagName !== 'SELECT') return; if (e.value === '\u0002') { sajatSzoveg[d.i] = true; SzerkRajz (); return; } InfoMezoValt (e); Valtozas (true); return; }

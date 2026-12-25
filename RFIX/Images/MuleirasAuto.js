@@ -184,7 +184,47 @@ function AvEszak (r, x, y, ir) {
   var mm = r.mm, u = [Math.cos (ir), Math.sin (ir)], n = [-u[1], u[0]]; function P (a, b) { return [x + (u[0] * a + n[0] * b) * mm, y + (u[1] * a + n[1] * b) * mm]; }
   r.Folt ([[P (5, 0), P (-4, 2.2), P (-2.4, 0)]], AV_FEK); r.Zart ([P (5, 0), P (-4, 2.2), P (-2.4, 0), P (-4, -2.2)], 0.18); var e = P (7.2, 0); r.Sz (e[0], e[1], 'É', 2.5, { f: 1 });
 }
-function AvLeptek (W, H, w, h) { return [50, 100, 200, 250, 500, 1000, 2000, 5000].filter (function (x) { return W * 1000 / x <= w && H * 1000 / x <= h; })[0] || 10000; }
+function AvLeptek (W, H, w, h) {
+  if (avKeny && avKeny.lep) { if (avKeny.szur && (W * 1000 / avKeny.lep > avKeny.lap[0] - 30 || H * 1000 / avKeny.lep > avKeny.lap[1] - 2 * avKeny.lap[2])) throw AV_NEMFER; return avKeny.lep; }
+  return [50, 100, 200, 250, 500, 1000, 2000, 5000].filter (function (x) { return W * 1000 / x <= w && H * 1000 / x <= h; })[0] || 10000;
+}
+// --- Méretarány és papírlap: doc.auto[id].papir = { lep, lap, allo, sz, m }; ami üres, azt a program választja -------------------------
+var AV_LAPOK = { A4: [297, 210, 10], A3: [420, 297, 12], A3x: [594, 297, 10], A2: [594, 420, 12], A2x: [841, 297, 10], A1: [841, 594, 10], A0: [1189, 841, 12] }, AV_LAPSOR = ['A3', 'A3x', 'A2', 'A2x', 'A1', 'A0'], AV_LEPTEK = [50, 100, 200, 250, 500, 1000, 2000], AV_NEMFER = { nemfer: 1 }, avKeny = null;
+function AvPapir (id) { return ((doc.auto || {})[id] || {}).papir || {}; }
+function AvLapMeret (p) { // [szélesség, magasság, margó] mm-ben, vagy null, ha a program választ
+  if (!p.lap) return null; if (p.lap !== 'egyedi') { var l = AV_LAPOK[p.lap]; return l ? p.allo ? [l[1], l[0], l[2]] : l : null; }
+  function Hat (v, alap) { v = Math.round (Number (v)); return v > 0 ? Math.max (210, Math.min (3000, v)) : alap; } return [Hat (p.sz, 594), Hat (p.m, 297), 10];
+}
+function AvLapNev (l) { var k = Object.keys (AV_LAPOK).filter (function (n) { var q = AV_LAPOK[n]; return !/x/.test (n) && (q[0] === l[0] && q[1] === l[1] || q[1] === l[0] && q[0] === l[1]); })[0]; return (k ? k + (l[1] > l[0] ? ' álló, ' : ' fekvő, ') : '') + l[0] + ' × ' + l[1] + ' mm'; }
+// Egy rajz helyigénye a papíron; ha a lapra nem fér, megmondja, mekkora lap kell hozzá
+function AvNemFer (w, h, lep) { var n = AV_LAPSOR.concat ().filter (function (k) { var l = AV_LAPOK[k]; return w <= l[0] - 30 && h <= l[1] - 2 * l[2] - 1; })[0]; return 'A rajz 1:' + lep + ' méretarányban fejléccel ' + Math.ceil (w) + ' × ' + Math.ceil (h) + ' mm, a választott lapra nem fér rá. ' + (n ? 'Ehhez a méretarányhoz legalább ' + AvLapNev (AV_LAPOK[n]) + ' lap kell, vagy' : 'Ez a méretarány A0-ra sem fér rá,') + ' válassz kisebb méretarányt.'; }
+// A terv számítása a kért méretarányban és lapra. Ha csak a lap adott, a legnagyobb méretarány, amellyel egy lapra kifér (1:500-ig);
+// ha úgy nem megy, a legnagyobb, amellyel az egyes rajzok külön-külön ráférnek
+function AvSzamolLap (id) {
+  var p = AvPapir (id), l = AvLapMeret (p), T0 = AV_TERV[id];
+  function Fut (lep, szur) { avKeny = { lep: lep, szur: szur, lap: l }; try { return T0.szamol (); } finally { avKeny = null; } }
+  if (Number (p.lep) || !l) return Fut (Number (p.lep) || 0);
+  var elso = null; for (var i = 0; i < AV_LEPTEK.length; i++) {
+    var x = AV_LEPTEK[i], t; if (x > 500 && elso) break; try { t = Fut (x, true); } catch (e) { if (e !== AV_NEMFER) throw e; continue; } if (t.baj) return t;
+    var o = AvTordel (AvMeretek (t), l); if (o.baj) continue; if (o.oldalak.length === 1) return t; elso = elso || t;
+  }
+  return elso || Fut (AV_LEPTEK[AV_LEPTEK.length - 1]);
+}
+function AvMeretek (t) { return { lep: t.r.lep, kepek: t.r.reszek.map (function (x) { return { L: x.x1 - x.x0, H: x.y1 - x.y0, sor: x.sor }; }), jelek: t.jelek, tablak: t.tablak, megj: t.megj }; }
+function AvPapirBe (id, k, ert) {
+  var a = AvAll (id), p = a.papir = a.papir || {}; if (k === 'mind') Object.keys (AV_TERV).concat (['tereprend']).forEach (function (x) { if (x === id) return; AvAll (x).papir = JSON.parse (JSON.stringify (p)); if (AV_TERV[x]) delete avAll.er[x]; });
+  else if (ert === '' || ert == null) delete p[k]; else p[k] = ert;
+  if (k === 'mind') { if (id !== 'tereprend' && terepAdat && (doc.tereprend || {}).er) TrUjra (); Valtozas (true); SzerkRajz (); Allapot ('A méretarány és a papírlap minden automatikus terven ugyanez.'); return; }
+  if (!terepAdat) { Valtozas (true); TrIndit (); return; } if (id === 'tereprend') TrUjra (); else AvUjra (id); SzerkRajz ();
+}
+// o = { lep, lap, oldal, baj } a kész tervről
+function AvPapirSzerk (id, o) {
+  var p = AvPapir (id); function Val (k, l) { return '<select data-ap="' + k + '" style="width:auto">' + l.map (function (x) { return '<option value="' + x[0] + '"' + (String (p[k] || '') === String (x[0]) ? ' selected' : '') + '>' + Esc (x[1]) + '</option>'; }).join ('') + '</select>'; }
+  function Szam (k, alap) { return '<input data-ap="' + k + '" inputmode="numeric" value="' + Esc (String (p[k] || alap)) + '" style="width:60px">'; }
+  return '<div class="gsor"><label>Méretarány ' + Val ('lep', [['', 'Automatikus']].concat (AV_LEPTEK.map (function (x) { return [x, '1:' + x]; }))) + '</label><label>Papírlap ' + Val ('lap', [['', 'Automatikus'], ['A4', 'A4'], ['A3', 'A3'], ['A2', 'A2'], ['A1', 'A1'], ['A0', 'A0'], ['A3x', '594 × 297'], ['A2x', '841 × 297'], ['egyedi', 'Egyedi…']]) + '</label>'
+    + (p.lap === 'egyedi' ? '<label>' + Szam ('sz', 594) + ' × ' + Szam ('m', 297) + ' mm</label>' : p.lap ? '<span class="vag">' + [['', 'Fekvő'], ['1', 'Álló']].map (function (x) { return '<button data-m="avtaj" data-s="' + x[0] + '" class="' + (String (p.allo || '') === x[0] ? 'akt' : '') + '">' + x[1] + '</button>'; }).join ('') + '</span>' : '')
+    + '<button data-m="avlapmind" title="Ezt a méretarányt és papírlapot állítja be az összes automatikus tervre">Ugyanez minden tervre</button>' + (o && !o.baj ? '<span class="halv">Most: 1:' + o.lep + ', ' + AvLapNev (o.lap) + (o.oldal > 1 ? ', ' + o.oldal + ' lap' : '') + '</span>' : '') + '</div>' + (o && o.baj ? '<div class="uzi figy">' + Esc (o.baj) + '</div>' : '');
+}
 // A jelmagyarázat jele: kis rajz 8 × 3 mm-es mezőben
 function AvJel (r, x, y, j) {
   var mm = r.mm, g = [[[x, y - 1.5 * mm], [x + 8 * mm, y - 1.5 * mm], [x + 8 * mm, y + 1.5 * mm], [x, y + 1.5 * mm]]];
@@ -206,11 +246,12 @@ function AvOldal (r, t, x, y) {
 // --- Számítás és tárolás ----------------------------------------------------------------------------------------------------
 function AvUjra (id) {
   avAll.uzenet[id] = ''; avAll.rajz[id] = ''; if (!terepAdat) return;
-  var t; try { t = AV_TERV[id].szamol (); } catch (e) { t = { baj: 'A számítás nem futott le: ' + e.message }; if (window.console) console.error (e); }
+  var t; try { t = AvSzamolLap (id); } catch (e) { t = { baj: 'A számítás nem futott le: ' + e.message }; if (window.console) console.error (e); }
   if (t.baj) { avAll.uzenet[id] = t.baj; return; }
-  function Kep (x, m) { var c = TrKirajzol (x, m, t.r.mm); return { src: c.toDataURL ('image/png'), w: c.width, h: c.height, L: x.x1 - x.x0, sor: x.sor }; }
+  function Kep (x, m) { var c = TrKirajzol (x, m, t.r.mm); return { src: c.toDataURL ('image/png'), w: c.width, h: c.height, L: x.x1 - x.x0, H: x.y1 - x.y0, sor: x.sor }; }
   var jr = AvTabla (1000), jelek = t.jelek.map (function (j) { var x = AvTabla (1000); AvJel (x, 0, 0, j[0]); x.Resz ([-0.3, -2, 8.3, 2]); var c = TrKirajzol (x.reszek[0], 14, 1); return [c.toDataURL ('image/png'), j[1]]; });
   avAll.er[id] = { ideje: new Date ().toISOString (), lep: t.r.lep, kepek: t.r.reszek.map (function (x) { return Kep (x, Math.min (60, 3000 / Math.max (x.x1 - x.x0, x.y1 - x.y0))); }), jelek: jelek, tablak: t.tablak, megj: t.megj, adat: t.adat || {} };
+  var o = AvTordel (avAll.er[id], AvLapMeret (AvPapir (id))); avAll.er[id].papir = { lep: t.r.lep, lap: o.lap, oldal: o.oldalak.length, baj: o.baj };
   MemoTorol (); Valtozas ();
 }
 function AvSorTabla (b) { return '<table class="t">' + (b.fej ? '<tr>' + b.fej.map (function (c, i) { return '<th' + (i || b.jobb0 ? ' class="j"' : '') + '>' + Esc (c) + '</th>'; }).join ('') + '</tr>' : '') + b.sorok.map (function (s) { return '<tr>' + s.map (function (c, i) { return '<td' + (i || b.jobb0 ? ' class="j"' : '') + '>' + (s.f ? '<b>' + Esc (c) + '</b>' : Esc (c)) + '</td>'; }).join ('') + '</tr>'; }).join ('') + '</table>'; }
@@ -222,6 +263,7 @@ function AvSzerk (id) {
   if (avAll.rajz[id]) h += '<div class="uzi">' + Esc (avAll.rajz[id]) + '</div>';
   if (avAll.uzenet[id] || trAll.uzenet && !terepAdat) h += '<div class="uzi figy">' + Esc (avAll.uzenet[id] || trAll.uzenet) + '</div>';
   h += '<div class="gsor"><button class="' + (e ? '' : 'fo') + '" data-m="avujra">' + (e || terepAdat ? 'Újraszámolás a modellből' : 'Számítás indítása') + '</button>' + (e ? '<button class="fo" data-m="avpdf">Terv, PDF…</button><button data-m="avrajz" title="Külön munkalapra rajzol. Frissítéskor csak a saját elemeit cseréli.">' + (st.lap ? 'Rajz frissítése az Archicadben' : 'Rajz az Archicadbe') + '</button>' + (T0.gombok ? T0.gombok (st, e) : '') + '<span class="halv">' + new Date (e.ideje).toLocaleString ('hu-HU', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</span>' : '') + '</div>';
+  if (e || terepAdat) h += AvPapirSzerk (id, e && e.papir);
   if (terepAdat && T0.beall) h += T0.beall (st, e);
   if (e) {
     h += e.kepek.map (function (k) { return '<img alt="' + Esc (T0.cim) + '" style="width:' + (e.kepek.filter (function (q) { return q.sor === k.sor; }).length > 1 ? 49 : 100) + '%;border:1px solid var(--vonal);margin-bottom:8px" src="' + k.src + '">'; }).join (' ');
@@ -231,38 +273,61 @@ function AvSzerk (id) {
   return h;
 }
 
-// --- PDF: egy lap, valódi méretarányban; a legkisebb lap, amelyre minden ráfér ------------------------------------------------
+// --- PDF: valódi méretarányban, a kért lapra; ha nincs megadva, a legkisebbre, amelyre egyben minden ráfér ----------------------------
+// A rajzok sorai és az oldalsáv oszlopai lapokra osztva. Vissza: { lap, oldalak: [{ s: sorok, szel, mag, oszl }], baj }
+function AvTordel (e, kert) {
+  var MM = 72 / 25.4, P = 1000 / e.lep, cw = 92, sorok = {};
+  e.kepek.forEach (function (k) { (sorok[k.sor] = sorok[k.sor] || []).push (k); }); sorok = Object.keys (sorok).sort (function (a, b) { return a - b; }).map (function (k) { return sorok[k]; });
+  function Szel (s) { return s.reduce (function (a, k) { return a + k.L * P + 4; }, -4); } function Mag (s) { return Math.max.apply (null, s.map (function (k) { return k.H * P; })) + 1; }
+  // az oldalsáv blokkjai becsült magassággal (mm)
+  var bl = [[24, { stack: [{ text: A ('targy') || A ('tevekenyseg') || '', bold: true, fontSize: 10 }, { text: [A ('cim'), A ('hrsz') ? 'hrsz. ' + A ('hrsz') : ''].filter (Boolean).join (', '), fontSize: 9, margin: [0, 2, 0, 2] }, { text: 'Építtető: ' + (A ('epitteto') || '–'), fontSize: 9 }, { text: 'Kelt: ' + Kelt (), fontSize: 9, margin: [0, 0, 0, 8] }] }]];
+  var vonal = { hLineWidth: function () { return 0.4; }, vLineWidth: function () { return 0; }, hLineColor: function () { return '#cccccc'; }, paddingTop: function () { return 1; }, paddingBottom: function () { return 1; }, paddingLeft: function () { return 2; }, paddingRight: function () { return 2; } };
+  e.tablak.forEach (function (b) { bl.push ([0, null, b]); });
+  function Tabla (b, sorok, n) {
+    var osz = b.sz || [60, 40], ossz = osz.reduce (function (a, c) { return a + c; }, 0); function Cella (s, f) { return s.map (function (c, i) { return { text: c, fontSize: 7.5, bold: f, alignment: i || b.jobb0 ? 'right' : 'left' }; }); }
+    return { stack: [{ text: b.cim + (n ? ' (folytatás)' : ''), bold: true, fontSize: 10, margin: [0, 0, 0, 3] }, { table: { widths: osz.map (function (o) { return o / ossz * (cw * MM - osz.length * 4); }), body: (b.fej ? [Cella (b.fej, true)] : []).concat (sorok.map (function (s) { return Cella (s, !!s.f); })) }, layout: vonal, margin: [0, 0, 0, 8] }] };
+  }
+  function SorMag (b, s) { var osz = b.sz || [60, 40], ossz = osz.reduce (function (a, c) { return a + c; }, 0); return s.some (function (c, i) { return String (c).length * 1.32 > osz[i] / ossz * cw; }) ? 7.4 : 4.15; }
+  if (e.jelek.length) bl.push ([9 + e.jelek.length * 4.6, { stack: [{ text: 'Jelmagyarázat', bold: true, fontSize: 10, margin: [0, 0, 0, 3] }, { table: { widths: [26, '*'], body: e.jelek.map (function (j) { return [{ image: j[0], width: 24 }, { text: j[1], fontSize: 7.5, margin: [0, 1, 0, 0] }]; }) }, layout: { hLineWidth: function () { return 0; }, vLineWidth: function () { return 0; }, paddingTop: function () { return 0.5; }, paddingBottom: function () { return 0.5; } }, margin: [0, 0, 0, 8] }] }]);
+  if (e.megj.length) bl.push ([4 + e.megj.reduce (function (a, s) { return a + Math.ceil (s.length / 82) * 3.1; }, 0), { ul: e.megj, fontSize: 7, color: '#555555' }]);
+  function Oszt (h) {
+    var o = [[]], m = 0; function Uj () { o.push ([]); m = 0; }
+    bl.forEach (function (b) {
+      if (!b[2]) { if (m && m + b[0] > h) Uj (); o[o.length - 1].push (b[1]); m += b[0]; return; }
+      var t = b[2], n = 0, fejm = 9 + (t.fej ? 4.15 : 0), ossz = t.sorok.reduce (function (a, s) { return a + SorMag (t, s); }, fejm); if (m && m + ossz > h && (ossz < h * 0.5 || h - m < fejm + 35)) Uj ();
+      do { var db = 0, x = m + fejm; while (n + db < t.sorok.length && x + SorMag (t, t.sorok[n + db]) <= h) x += SorMag (t, t.sorok[n + db++]); if (!db) { if (!m) db = 1; else { Uj (); continue; } } o[o.length - 1].push (Tabla (t, t.sorok.slice (n, n + db), n)); m = x; n += db; if (n < t.sorok.length) Uj (); } while (n < t.sorok.length);
+    });
+    return o;
+  }
+  function Probal (l) {
+    var aw = l[0] - 30, ah = l[1] - 2 * l[2] - 1, o = [{ s: [], szel: 0, mag: 9 }], baj = '', oszl = Oszt (ah), i = 0;
+    [].concat.apply ([], sorok.map (function (s) { return Szel (s) > aw ? s.map (function (k) { return [k]; }) : [s]; })).forEach (function (s) {
+      var w = Szel (s), m = Mag (s), q = o[o.length - 1]; if ((w > aw || m + 9 > ah) && !baj) baj = AvNemFer (w, m + 9, e.lep);
+      if (q.s.length && q.mag + m > ah) o.push (q = { s: [], szel: 0, mag: 9 }); q.s.push (s); q.szel = Math.max (q.szel, w); q.mag += m;
+    });
+    // kért lapon, ha az adatok a rajz mellé nem férnek, de alá igen (álló lap), alulra kerülnek
+    if (kert && o.length === 1 && o[0].szel + oszl.length * (cw + 7) > aw) {
+      var sz = ah - o[0].mag - 5, al = null; for (var m0 = 45; m0 <= sz; m0 += 8) { if (!bl.every (function (b) { return b[2] || b[0] <= m0; })) continue; al = Oszt (m0); if (al.length * (cw + 7) - 7 <= aw) break; }
+      if (al && al.length * (cw + 7) - 7 <= aw) { o[0].oszl = []; o[0].alul = al; return { lap: l, oldalak: o, baj: baj, cw: cw }; }
+    }
+    o.forEach (function (q) { var n = Math.max (0, Math.floor ((aw - q.szel) / (cw + 7))); q.oszl = oszl.slice (i, i + n); i += n; });
+    while (i < oszl.length) { var n = Math.max (1, Math.floor ((aw + 7) / (cw + 7))); o.push ({ s: [], szel: 0, mag: 9, oszl: oszl.slice (i, i + n) }); i += n; }
+    return { lap: l, oldalak: o, baj: baj, cw: cw };
+  }
+  if (kert) return Probal (kert); var mind = AV_LAPSOR.map (function (k) { return Probal (AV_LAPOK[k]); }), jo = mind.filter (function (x) { return !x.baj; });
+  return jo.filter (function (x) { return x.oldalak.length === 1; })[0] || jo[0] || mind[mind.length - 1];
+}
 function AvPdf (id) {
-  var e = avAll.er[id], T0 = AV_TERV[id]; if (!e) return Promise.reject (new Error ('nincs'));
+  var e = avAll.er[id], T0 = AV_TERV[id]; if (!e) return Promise.reject (new Error ('nincs')); if (e.papir.baj) return Promise.reject (new Error (e.papir.baj));
   return Konyvtar ('pdfmake.js').then (function () { return Konyvtar ('vfs_fonts.js'); }).then (PdfBetu).then (function (betu) {
-    var MM = 72 / 25.4, P = 1000 / e.lep, d = PdfAlap (betu, T0.cim, []), nul = A ('nullaszint'), cw = 92, sorok = {};
-    e.kepek.forEach (function (k) { (sorok[k.sor] = sorok[k.sor] || []).push (k); }); sorok = Object.keys (sorok).sort (function (a, b) { return a - b; }).map (function (k) { return sorok[k]; });
-    var szel = Math.max.apply (null, sorok.map (function (s) { return s.reduce (function (a, k) { return a + k.L * P + 4; }, -4); })), mag = 9 + sorok.reduce (function (a, s) { return a + Math.max.apply (null, s.map (function (k) { return k.L * P * k.h / k.w; })) + 1; }, 0);
-    // az oldalsáv blokkjai becsült magassággal (mm)
-    var bl = [[24, { stack: [{ text: A ('targy') || A ('tevekenyseg') || '', bold: true, fontSize: 10 }, { text: [A ('cim'), A ('hrsz') ? 'hrsz. ' + A ('hrsz') : ''].filter (Boolean).join (', '), fontSize: 9, margin: [0, 2, 0, 2] }, { text: 'Építtető: ' + (A ('epitteto') || '–'), fontSize: 9 }, { text: 'Kelt: ' + Kelt (), fontSize: 9, margin: [0, 0, 0, 8] }] }]];
-    var vonal = { hLineWidth: function () { return 0.4; }, vLineWidth: function () { return 0; }, hLineColor: function () { return '#cccccc'; }, paddingTop: function () { return 1; }, paddingBottom: function () { return 1; }, paddingLeft: function () { return 2; }, paddingRight: function () { return 2; } };
-    e.tablak.forEach (function (b) { bl.push ([0, null, b]); });
-    function Tabla (b, sorok, n) {
-      var osz = b.sz || [60, 40], ossz = osz.reduce (function (a, c) { return a + c; }, 0); function Cella (s, f) { return s.map (function (c, i) { return { text: c, fontSize: 7.5, bold: f, alignment: i || b.jobb0 ? 'right' : 'left' }; }); }
-      return { stack: [{ text: b.cim + (n ? ' (folytatás)' : ''), bold: true, fontSize: 10, margin: [0, 0, 0, 3] }, { table: { widths: osz.map (function (o) { return o / ossz * (cw * MM - osz.length * 4); }), body: (b.fej ? [Cella (b.fej, true)] : []).concat (sorok.map (function (s) { return Cella (s, !!s.f); })) }, layout: vonal, margin: [0, 0, 0, 8] }] };
-    }
-    function SorMag (b, s) { var osz = b.sz || [60, 40], ossz = osz.reduce (function (a, c) { return a + c; }, 0); return s.some (function (c, i) { return String (c).length * 1.32 > osz[i] / ossz * cw; }) ? 7.4 : 4.15; }
-    if (e.jelek.length) bl.push ([9 + e.jelek.length * 4.6, { stack: [{ text: 'Jelmagyarázat', bold: true, fontSize: 10, margin: [0, 0, 0, 3] }, { table: { widths: [26, '*'], body: e.jelek.map (function (j) { return [{ image: j[0], width: 24 }, { text: j[1], fontSize: 7.5, margin: [0, 1, 0, 0] }]; }) }, layout: { hLineWidth: function () { return 0; }, vLineWidth: function () { return 0; }, paddingTop: function () { return 0.5; }, paddingBottom: function () { return 0.5; } }, margin: [0, 0, 0, 8] }] }]);
-    if (e.megj.length) bl.push ([4 + e.megj.reduce (function (a, s) { return a + Math.ceil (s.length / 82) * 3.1; }, 0), { ul: e.megj, fontSize: 7, color: '#555555' }]);
-    function Oszt (h) {
-      var o = [[]], m = 0; function Uj () { o.push ([]); m = 0; }
-      bl.forEach (function (b) {
-        if (!b[2]) { if (m && m + b[0] > h) Uj (); o[o.length - 1].push (b[1]); m += b[0]; return; }
-        var t = b[2], n = 0, fejm = 9 + (t.fej ? 4.15 : 0), ossz = t.sorok.reduce (function (a, s) { return a + SorMag (t, s); }, fejm); if (m && m + ossz > h && (ossz < h * 0.5 || h - m < fejm + 35)) Uj ();
-        do { var db = 0, x = m + fejm; while (n + db < t.sorok.length && x + SorMag (t, t.sorok[n + db]) <= h) x += SorMag (t, t.sorok[n + db++]); if (!db) { if (!m) db = 1; else { Uj (); continue; } } o[o.length - 1].push (Tabla (t, t.sorok.slice (n, n + db), n)); m = x; n += db; if (n < t.sorok.length) Uj (); } while (n < t.sorok.length);
-      });
-      return o;
-    }
-    var lapok = [[420, 297, 12], [594, 297, 10], [594, 420, 12], [841, 297, 10], [841, 594, 10], [1189, 841, 12]], lap = null, oszl = null;
-    lapok.some (function (l) { var bh = l[1] - 2 * l[2] - 1; oszl = Oszt (bh); lap = l; return mag <= bh && szel + oszl.length * (cw + 7) <= l[0] - 30; });
+    var MM = 72 / 25.4, P = 1000 / e.lep, d = PdfAlap (betu, T0.cim, []), nul = A ('nullaszint'), o = AvTordel (e, AvLapMeret (AvPapir (id))), lap = o.lap, db = o.oldalak.length;
     d.pageSize = { width: lap[0] * MM, height: lap[1] * MM }; d.pageMargins = [15 * MM, lap[2] * MM, 15 * MM, lap[2] * MM]; delete d.header; delete d.footer; d.defaultStyle.lineHeight = 1.05;
-    var rajz = [{ columns: [{ width: 'auto', text: T0.cim, fontSize: 17, bold: true, color: doc.stilus.szin }, { width: '*', text: 'M = 1:' + e.lep + (nul ? '     ±0,00 = ' + nul : ''), fontSize: 10, margin: [14, 7, 0, 0] }], margin: [0, 0, 0, 2] }].concat (sorok.map (function (s) { return s.length === 1 ? { image: s[0].src, width: s[0].L * P * MM } : { columns: s.map (function (k) { return { width: k.L * P * MM, image: k.src }; }), columnGap: 4 * MM }; }));
-    d.content = [{ columns: [{ width: '*', stack: rajz }].concat (oszl.map (function (o) { return { width: cw * MM, stack: o }; })), columnGap: 7 * MM }];
+    d.content = o.oldalak.map (function (q, i) {
+      var fej = { columns: [{ width: 'auto', text: T0.cim, fontSize: 17, bold: true, color: doc.stilus.szin }, { width: '*', text: 'M = 1:' + e.lep + (nul ? '     ±0,00 = ' + nul : '') + (db > 1 ? '     ' + (i + 1) + '/' + db + '. lap' : ''), fontSize: 10, margin: [14, 7, 0, 0] }], margin: [0, 0, 0, 2] };
+      var rajz = q.s.map (function (s) { return s.length === 1 ? { image: s[0].src, width: s[0].L * P * MM } : { columns: s.map (function (k) { return { width: k.L * P * MM, image: k.src }; }), columnGap: 4 * MM }; }), sav = q.oszl.map (function (x) { return { width: o.cw * MM, stack: x }; });
+      if (q.alul) rajz.push ({ columns: q.alul.map (function (x) { return { width: o.cw * MM, stack: x }; }), columnGap: 7 * MM, margin: [0, 4 * MM, 0, 0] });
+      var n = rajz.length ? { columns: [{ width: '*', stack: [fej].concat (rajz) }].concat (sav), columnGap: 7 * MM } : { stack: [fej, { columns: sav, columnGap: 7 * MM }] }; if (i) n.pageBreak = 'before'; return n;
+    });
     return pdfMake.createPdf (d).getBase64 ();
   });
 }
@@ -272,7 +337,7 @@ function AvRajzol (id) {
   if (!window.MLE.TerepRajz) return Promise.reject (new Error ('A bővítmény régebbi, frissítsd.'));
   var T0 = AV_TERV[id], st = AvAll (id);
   return (terepAdat ? Promise.resolve () : TrIndit ()).then (function () {
-    if (!terepAdat) throw new Error (trAll.uzenet || 'A modell nem olvasható.'); var t = T0.szamol (); if (t.baj) throw new Error (t.baj);
+    if (!terepAdat) throw new Error (trAll.uzenet || 'A modell nem olvasható.'); var t = AvSzamolLap (id); if (t.baj) throw new Error (t.baj);
     var r = t.r, b = r.reszek[0], jx = -Infinity; r.reszek.forEach (function (x) { jx = Math.max (jx, x.x1); });
     r.Sz (b.x0 + 4 * r.mm, b.y1 + 6 * r.mm, T0.cim, 5, { h: 'b', f: 1 }); r.Sz (b.x0 + 90 * r.mm, b.y1 + 6 * r.mm, 'M = 1:' + r.lep + (A ('nullaszint') ? '     ±0,00 = ' + A ('nullaszint') : ''), 2.5, { h: 'b' });
     AvOldal (r, t, jx + 10 * r.mm, b.y1 - 4 * r.mm);
@@ -583,7 +648,7 @@ AV_TERV.idom = { cim: 'Idomtervek', ref: 'ID', fajl: 'Idomtervek', beallTerv: 't
     l.forEach (function (s) { rajz.push ({ nev: s.nev, z: s.z, kont: s.kont, ter: s.ter, netto: s.netto, szerep: s.szerep, kul: terepAdat.zonak.filter (function (z) { return z.sz === s.sz && z.p && z.p.length > 2 && AV_KULSOZONA.test (z.nev || ''); }) }); });
     // egy rajz teljes kiterjedése: körvonal, kiemelkedő rész, külső terek
     function Pontok (x) { return [].concat.apply ([], x.kont.map (function (k) { return k.p; }).concat (x.kie ? x.kie.foltok.map (function (f) { return f.g[0]; }) : [], (x.kul || []).map (function (z) { return z.p; }))); }
-    var minden = [].concat.apply ([], rajz.map (Pontok)), b = Doboz (minden, 0), W = b[2] - b[0], H = b[3] - b[1], KER = 10.4, r = AvTabla (AvLeptek (W, H, 262, 190)), mm = r.mm, cw = W + (2 * KER + 6) * mm, oszl = Math.max (1, Math.min (rajz.length < 3 ? 1 : 2, Math.floor (590 * mm / cw))), y0 = b[3], sor = 0, sorok = [], megj = [];
+    var minden = [].concat.apply ([], rajz.map (Pontok)), b = Doboz (minden, 0), W = b[2] - b[0], H = b[3] - b[1], KER = 10.4, r = AvTabla (AvLeptek (W, H, 262, 190)), mm = r.mm, cw = W + (2 * KER + 6) * mm, oszl = Math.max (1, Math.min (rajz.length < 3 ? 1 : 2, Math.floor (590 * mm / cw))), y0 = b[3], sor = 0, sorok = [], megj = []; if (avKeny && avKeny.lap) { var hasz = avKeny.lap[0] - 30 + 4, egy = W / mm + 2 * KER + 4; oszl = Math.max (1, Math.min (rajz.length, 4, Math.floor ((hasz - 99) / egy) || Math.floor (hasz / egy))); }
     for (var i = 0; i < rajz.length; i += oszl) {
       var also = Infinity, rs = rajz.slice (i, i + oszl), mag = Math.max.apply (null, rs.map (function (x) { var d = Doboz (Pontok (x), 0); x.d = d; return d[3] - d[1]; }));
       rs.forEach (function (x, o) {

@@ -453,7 +453,8 @@ GS::UniString Rajzol (const GS::UniString& param)
 	}
 
 	double leptek = Num (d, "lep", 250.0);
-	if (uj && leptek > 1.0 && leptek < 30000.0)
+	// meglevo munkalapon is: a szovegek mm-merete csak a rajz sajat leptekeben jo
+	if (leptek > 1.0 && leptek < 30000.0)
 		ACAPI_Drawing_ChangeDrawingScale (&leptek);
 
 	int db = 0, hiba = 0, torolt = 0;
