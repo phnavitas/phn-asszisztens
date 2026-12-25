@@ -545,6 +545,9 @@ function Zold () {
 }
 // Kézi érték, annak híján a modellből számolt
 function BeepErtek (k) { var e = St ('beepites')[k]; if (e != null && e !== '') return e; var a = BeepAuto (k).v; return a == null ? '' : a; }
+// A terepszint alatti előírás mire vonatkozik: 'tul' = csak az épületen túlnyúló részre (ami fölött nincs épület), 'ossz' = a teljes alatti beépítésre.
+// Alapból túlnyúló, ha az előírt érték kisebb a terepszint felettinél: az épület alatt annyi lehet, mint fölötte.
+function AlattMod () { var m = ((doc.auto || {}).terulet || {}).alattmod, a = Szam (A ('e_alatt')), f = Szam (A ('e_felett')); return m === 'tul' || m === 'ossz' ? m : isFinite (a) && isFinite (f) && a < f ? 'tul' : 'ossz'; }
 function BeepSor (s) {
   var t = Szam (A ('telek')), eloSz = A (s[2]), elo = Szam (eloSz), be = BeepErtek (s[0]), n = Szam (be), ter = '', ossze = NaN;
   if (s[0] === 'telek') { n = t; be = isFinite (t) ? 'x' : ''; }
@@ -554,9 +557,11 @@ function BeepSor (s) {
     else if (s[5] === 2) { ossze = n / t; ter = F (n) + ' m²' + (isFinite (ossze) ? ' – ' + F (ossze) : ''); }
     else { ossze = n; ter = F (n) + ' ' + s[4]; }
   }
+  var tul = s[0] === 'alatt' && isFinite (elo) && AlattMod () === 'tul';
+  if (tul) { var tn = Szam (St ('beepites').alatttul); ossze = tn / t * 100; if (isFinite (ossze)) ter += (ter ? ', ebből ' : '') + 'az épületen túlnyúló rész ' + F (tn) + ' m² – ' + F (ossze) + ' %'; }
   var ok = null;
   if (isFinite (elo) && isFinite (ossze)) ok = s[3] === 'max' ? ossze <= elo + 1e-9 : ossze >= elo - 1e-9;
-  return { nev: s[1], elo: isFinite (elo) ? s[3] + '. ' + eloSz.replace (/\s*(m²|m2|m|%)$/, '') + (s[4] ? ' ' + s[4] : '') : '–', ter: ter, ok: ok, vanElo: isFinite (elo) };
+  return { nev: s[1], elo: isFinite (elo) ? s[3] + '. ' + eloSz.replace (/\s*(m²|m2|m|%)$/, '') + (s[4] ? ' ' + s[4] : '') + (tul ? ' az épületen túlnyúló részre' : '') : '–', ter: ter, ok: ok, vanElo: isFinite (elo) };
 }
 
 // Építményérték
@@ -1009,7 +1014,7 @@ function TipusSzerk (f, st) {
         Urlap ([['Telek területe (m²)', InfoBeK ('telek')], ['Tervezett beépítési mód', Be (e ('bmod'), A ('bmod'))]].concat (BEEP.slice (1).map (function (s) {
           var r = BeepSor (s);
           return [s[1] + ' (' + (s[5] ? 'm²' : s[4]) + ')', '<div style="display:flex;gap:8px;align-items:center">' + Be (e (s[0]), s[0] === 'zold' && isFinite (Zold ().zold) ? F (Zold ().zold) + ' (zöldfelületből)' : BeepAuto (s[0]).v ? F (BeepAuto (s[0]).v) + ' (modellből)' : '') + '<span class="halv" style="flex:none;width:130px">előírás: ' + Esc (r.elo) + '</span></div>'];
-        }))) + '<p class="halv">Ha a helyi szabályzat nem rendelkezik: előkert 5 m, hátsókert legalább 6 m, oldalkert szabadon álló és ikres beépítésnél a párkánymagasság fele, oldalhatáron állónál 4 m (TÉKA 46. §). A terepszint feletti beépítés és a szintterület a „SZÁMÍTÁSOK” tulajdonságú kitöltésekből jön, ha vannak a modellben.</p>' + SzovegSzerk (id, 'Kiegészítés');
+        })).concat (AlattMod () === 'tul' ? [['Terepszint alatt az épületen túlnyúló rész (m²)', Be (e ('alatttul'), 'Automatikus tervek / Terület és beépítés számolja')]] : [])) + '<p class="halv">Ha a helyi szabályzat nem rendelkezik: előkert 5 m, hátsókert legalább 6 m, oldalkert szabadon álló és ikres beépítésnél a párkánymagasság fele, oldalhatáron állónál 4 m (TÉKA 46. §). A terepszint feletti beépítés és a szintterület a „SZÁMÍTÁSOK” tulajdonságú kitöltésekből jön, ha vannak a modellben.</p>' + SzovegSzerk (id, 'Kiegészítés');
     }
     case 'szakkerdes': {
       var nyitott = SZAKKERDESEK.filter (function (s) { return SzakValasz (s[0]) == null; }).length;

@@ -107,3 +107,4 @@ Az ablak fülei: Projekt (adatlap, döntések, tervezők, Architools), Műleír�
   - Új modelllista: `hatarok` (`Src/Terv.cpp`, `HatarFolia`): a „telek”, „beépít”, „építési hely”, „zöldfel” szót tartalmazó nevű fóliák 2D vonalai és kitöltései, rejtett fóliáról is, valamint az északi irány.
   - `AvTomeg`: hézagos falakból és zónákból pontos körvonal (rácson zár, majd a valódi síkokra illeszt vissza); `AvGyuruk`: pontosan illeszkedő lemezek egyesített határa.
   - `AvEov`: két telekpontból EOV-illesztés, nyújtás nélkül. `AvGodor`: munkagödör felülete munkatérrel és rézsűvel.
+- 0.20.1: a terepszint alatti beépítés előírása alapból csak az épületen túlnyúló részre vonatkozik, ha kisebb a terepszint felettinél (`AlattMod`, átállítható); a műleírás táblázata és a hibalista is ezt követi.
