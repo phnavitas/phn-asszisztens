@@ -363,7 +363,7 @@ static GSErrCode Szoveg (const rapidjson::Value& v, const Keszlet& k)
 	e.text.faceBits = Num (v, "f", 0) > 0 ? APIFace_Bold : APIFace_Plain;
 	e.text.anchor = h == "k" ? APIAnc_MM : h == "j" ? APIAnc_RM : APIAnc_LM;
 	e.text.just = h == "k" ? APIJust_Center : h == "j" ? APIJust_Right : APIJust_Left;
-	e.text.angle = 0.0;
+	e.text.angle = Num (v, "r", 0.0) * 3.14159265358979 / 180.0;
 	e.text.widthFactor = 1.0;
 	e.text.charSpaceFactor = 1.0;
 	e.text.fixedSize = true;

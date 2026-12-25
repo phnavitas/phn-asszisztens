@@ -144,6 +144,7 @@ function TrSzamol (suru) {
   var r = { bb: bb, h: h, nx: nx, ny: ny, ez: new Float32Array (n).fill (NaN), pz: new Float32Array (n).fill (NaN), kat: new Uint8Array (n),
     ter: 0, be: 0, fel: 0, terBe: 0, terFel: 0, ter02: 0, ter05: 0, epTer: 0, epKi: 0, epFel: 0, hiany: 0, hianyFod: 0, hianyM3: 0, fodemen: 0, maxBe: null, maxFel: null, z0: Infinity, z1: -Infinity };
   var c = h * h, k;
+  r.alap = alap; r.meglevo = me.map (function (m) { return m.e; }); r.terv = te.map (function (m) { return m.e; }).concat (burk);
   r.terasz = 0; r.terTerasz = 0; r.teraszok = []; r.szerk = belso.concat (burk, A.falak || []);
   // egy pont: e meglévő, p tervezett szint; k: 1 terep, 2 épület, 3 nincs tervezett terep, 4 terasz alatti feltöltés
   r.pont = function (x, y) {
@@ -213,53 +214,6 @@ function TrMetszetVonal (r) {
   return hossz ? [['A', Viz (a)], ['B', Fugg (c)]] : [['A', Fugg (a)], ['B', Viz (c)]];
 }
 // Alaprajz: színezés, szintvonalak, magassági pontok; m = képpont méterenként, a keret 3 m
-function TrAbra (r, m) {
-  var ke = 3, b = r.bb, W = b[2] - b[0] + 2 * ke, H = b[3] - b[1] + 2 * ke, v = TrVaszon (W * m, H * m), c = v[0], g = v[1], bet = Math.max (9, m * 0.62);
-  function X (x) { return (x - b[0] + ke) * m; } function Y (y) { return (b[3] + ke - y) * m; }
-  var kep = document.createElement ('canvas'); kep.width = r.nx; kep.height = r.ny; var kg = kep.getContext ('2d'), id = kg.createImageData (r.nx, r.ny);
-  var sz = TR_OSZT.map (function (o) { return [1, 3, 5].map (function (i) { return parseInt (o[2].substr (i, 2), 16); }); });
-  for (var j = 0; j < r.ny; j++) for (var i = 0; i < r.nx; i++) {
-    var k = j * r.nx + i, q = ((r.ny - 1 - j) * r.nx + i) * 4, s = null; if (isNaN (r.ez[k])) continue;
-    if (r.kat[k] === 2) s = [205, 205, 205]; else if (r.kat[k] === 3) s = (i + j) % 6 < 2 ? [214, 206, 160] : [250, 246, 225];
-    else { var d = r.pz[k] - r.ez[k]; for (var o = 0; o < TR_OSZT.length; o++) if (d >= TR_OSZT[o][0] && d < TR_OSZT[o][1]) { s = sz[o]; break; } }
-    if (s) { id.data[q] = s[0]; id.data[q + 1] = s[1]; id.data[q + 2] = s[2]; id.data[q + 3] = 255; }
-  }
-  kg.putImageData (id, 0, 0); g.imageSmoothingEnabled = false; g.drawImage (kep, X (b[0]), Y (b[1] + r.ny * r.h), r.nx * r.h * m, r.ny * r.h * m);
-  // szintvonalak: meglévő szaggatott barna, tervezett folytonos fekete
-  var lep = TrLepes (r), nul = TrNulla () || 0, felirat = [];
-  [[r.ez, '#8a5a2b', [m * 0.5, m * 0.35], false], [r.pz, '#111111', [], true]].forEach (function (t) {
-    for (var z = Math.ceil ((r.z0 - nul) / lep) * lep + nul; z <= r.z1; z += lep) {
-      var egesz = Math.abs ((z - nul) - Math.round (z - nul)) < 1e-6; g.strokeStyle = t[1]; g.lineWidth = Math.max (0.7, m * (egesz ? 0.1 : 0.05)); g.setLineDash (t[2]);
-      TrSzintvonal (r, t[0], z + 1e-5, t[3]).forEach (function (l) {
-        g.beginPath (); l.forEach (function (p, n) { if (n) g.lineTo (X (p[0]), Y (p[1])); else g.moveTo (X (p[0]), Y (p[1])); }); g.stroke ();
-        if (VonalHossz (l) > 6) felirat.push ([l, z, t[1]]);
-      });
-    }
-  });
-  g.setLineDash ([]);
-  // feliratok a leghosszabbakkal kezdve, egymást nem takarva
-  var foglalt = []; g.font = bet + 'px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  function Szabad (x, y, w, h) { if (foglalt.some (function (f) { return Math.abs (f[0] - x) < (f[2] + w) / 2 && Math.abs (f[1] - y) < (f[3] + h) / 2; })) return false; foglalt.push ([x, y, w, h]); return true; }
-  function Ir (t, x, y, szin, vast) { g.font = (vast ? 'bold ' : '') + bet + 'px Arial, sans-serif'; g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = bet * 0.28; g.strokeText (t, x, y); g.fillStyle = szin; g.fillText (t, x, y); }
-  // magassági pontok 10 m-enként: fent a tervezett, alatta a meglévő szint
-  var tav = Math.max (5, Math.round (Math.sqrt ((b[2] - b[0]) * (b[3] - b[1]) / 40) / 5) * 5);
-  for (var y = b[1] + tav / 2; y < b[3]; y += tav) for (var x = b[0] + tav / 2; x < b[2]; x += tav) {
-    var kk = Math.floor ((y - b[1]) / r.h) * r.nx + Math.floor ((x - b[0]) / r.h); if (isNaN (r.ez[kk]) || r.kat[kk] !== 1) continue;
-    var px = X (x), py = Y (y); if (!Szabad (px, py, bet * 3.4, bet * 3)) continue;
-    g.strokeStyle = '#111'; g.lineWidth = Math.max (0.7, m * 0.05); g.beginPath (); g.moveTo (px - bet * 0.3, py); g.lineTo (px + bet * 0.3, py); g.moveTo (px, py - bet * 0.3); g.lineTo (px, py + bet * 0.3); g.stroke ();
-    Ir (TrJel (r.pz[kk]), px, py - bet * 0.95, '#111', true); Ir (TrJel (r.ez[kk]), px, py + bet * 0.95, '#8a5a2b');
-  }
-  felirat.sort (function (p, q) { return VonalHossz (q[0]) - VonalHossz (p[0]); }).slice (0, 60).forEach (function (f) { var p = f[0][Math.floor (f[0].length / 2)], t = TrJel (f[1]); if (Szabad (X (p[0]), Y (p[1]), bet * 3, bet * 1.3)) Ir (t, X (p[0]), Y (p[1]), f[2]); });
-  // metszetek helye
-  TrMetszetVonal (r).forEach (function (q) {
-    var a = q[1][0], e = q[1][1], viz = a[1] === e[1]; g.strokeStyle = '#c2185b'; g.lineWidth = Math.max (1, m * 0.09); g.setLineDash ([m * 1.6, m * 0.4, m * 0.2, m * 0.4]); g.beginPath (); g.moveTo (X (a[0]), Y (a[1])); g.lineTo (X (e[0]), Y (e[1])); g.stroke (); g.setLineDash ([]);
-    [[a, -1], [e, 1]].forEach (function (w) { g.font = 'bold ' + bet * 1.6 + 'px Arial, sans-serif'; g.fillStyle = '#c2185b'; g.fillText (q[0], X (w[0][0]) + (viz ? w[1] * m * 1.4 : 0), Y (w[0][1]) - (viz ? 0 : w[1] * m * 1.4)); });
-  });
-  // lépték
-  var lh = W > 60 ? 10 : 5, lx = ke * m, ly = (H - 0.9) * m; g.fillStyle = '#111'; g.fillRect (lx, ly, lh * m, m * 0.18); g.font = bet + 'px Arial, sans-serif'; g.fillText ('0', lx, ly - bet * 0.7); g.fillText (lh + ' m', lx + lh * m, ly - bet * 0.7);
-  return c;
-}
-// Terepmetszet: 1:1 arányban, barna szaggatott a meglévő, fekete a tervezett; piros a bevágás, kék a feltöltés
 // Szelvény: 5 cm-enként, az ugrásoknál (épület széle, támfal, rézsű nélküli lépcső) a pontos helyen törve, hogy a függőleges él függőleges legyen
 function TrSzelveny (r, a, c) {
   var L = Tav (a, c), db = Math.ceil (L / Math.max (0.05, L / 3000)), l = [];
@@ -296,13 +250,13 @@ function TrEgyesit (l) {
 }
 function TrKesz () {
   var r = TrSzamol (); if (r.baj) return r;
-  var f = TrSzamol (0.7), st = doc.tereprend = doc.tereprend || {}, pont = TrStilus () === 'muszaki' ? 3000 : 1900, m = Math.min (40, pont / (r.bb[2] - r.bb[0] + 6), pont / (r.bb[3] - r.bb[1] + 6)), e = {};
+  var f = TrSzamol (0.7), st = doc.tereprend = doc.tereprend || {}, e = {};
   ['ter', 'be', 'fel', 'terBe', 'terFel', 'ter02', 'ter05', 'epTer', 'epKi', 'epFel', 'hiany', 'hianyFod', 'hianyM3', 'fodemen', 'terasz', 'terTerasz'].forEach (function (k) { e[k] = Math.round (r[k] * 10) / 10; });
   e.elt = Math.max (Math.abs (f.be - r.be), Math.abs (f.fel - r.fel), Math.abs (f.epKi - r.epKi)); e.maxBe = r.maxBe ? r.maxBe.d : 0; e.maxFel = r.maxFel ? r.maxFel.d : 0;
-  e.lep = TrLepes (r); e.W = r.bb[2] - r.bb[0] + 6; e.H = r.bb[3] - r.bb[1] + 6; e.ideje = new Date ().toISOString (); e.nulla = TrNulla ();
+  e.lep = TrLepes (r); e.ideje = new Date ().toISOString (); e.nulla = TrNulla ();
   function Kep (c, s) { return { src: c.toDataURL ('image/png'), w: c.width, h: c.height, m: s }; }
   e.stilus = TrStilus ();
-  var a = TrRajzAdat (r, e), mm = a.lep / 1000; e.kep = Kep (e.stilus === 'muszaki' ? TrKirajzol (a.reszek[0], m, mm) : TrAbra (r, m), m);
+  var a = TrRajzAdat (r, e), mm = a.lep / 1000, al = a.reszek[0], m; e.W = al.x1 - al.x0; e.H = al.y1 - al.y0; m = Math.min (40, 3000 / e.W, 3000 / e.H); e.kep = Kep (TrKirajzol (al, m, mm), m);
   e.metszet = a.reszek.slice (1, -1).map (function (x) { var k = Kep (TrKirajzol (x, Math.min (40, 3000 / (x.x1 - x.x0)), mm), 0); k.L = x.x1 - x.x0; return k; });
   st.er = e; return e;
 }
@@ -316,6 +270,7 @@ function TrSorok (e) {
 }
 function TrMegj (e) {
   var l = ['A térfogatok tömör (bolygatatlan) földre értendők, lazulás nélkül.', 'Az épület alatti kiemelés az alaplemez aljáig, függőleges fallal számolva; a munkagödör rézsűje, az alapok és a szerelőbeton nincs benne.', 'A burkolatok tervezett felső síkjáig számol, a rétegrend alatti tükör kiemelése nincs benne.'];
+  if (e.epTer > 1) l.push ('Az alaprajz méretei méterben: a belső lánc a tervezett terep 30 cm-nél nagyobb szintugrásait, a középső az alaplemez töréseit, a külső a teljes méretét mutatja.');
   if (e.terTerasz > 1) l.push ('A terasz alatti feltöltés feltételezett: a modellben nincs alatta terep, de a terasz egy szinten van a mellette lévő tervezett tereppel.');
   if (e.hiany > 0.01 * e.ter) l.push (TrM2 (e.hiany) + ' területen nincs tervezett terep a modellben, ez kimaradt a számításból (az ábrán külön jelölve).' + (e.hianyFod > 5 ? ' Ebből ' + TrM2 (e.hianyFod) + ' fölött terasz vagy földszinti lemez van: ha alatta feltöltés készül, az további kb. ' + TrM3 (e.hianyM3) + '.' : ''));
   return l;
@@ -372,7 +327,7 @@ function TrPdf () {
     var MM = 72 / 25.4, LEP = [50, 100, 200, 250, 500, 1000, 2000, 5000], d = PdfAlap (betu, 'Tereprendezési terv', []), nul = A ('nullaszint');
     function Lep (w, h, W, H) { return LEP.filter (function (x) { return W * 1000 / x <= w && H * 1000 / x <= h; })[0] || 10000; }
     // az adatok az ábra mellé vagy alá kerülnek, amelyikkel nagyobb a méretarány
-    var mell = Lep (285, 240, e.W, e.H), alul = Lep (388, 200, e.W, e.H), alatta = alul < mell, lep = Math.min (mell, alul);
+    var mell = Lep (285, 240, e.W, e.H), alul = Lep (388.5, 205.5, e.W, e.H), alatta = alul < mell, lep = Math.min (mell, alul);
     function Sor (l) { return { table: { widths: [14, 'auto'], body: l }, layout: { hLineWidth: function () { return 0; }, vLineWidth: function () { return 0; }, paddingTop: function () { return 1.2; }, paddingBottom: function () { return 1.2; } } }; }
     function Sz (t) { return { text: t, fontSize: 7.5 }; } function Vn (szin, szagg) { return { canvas: [{ type: 'line', x1: 0, y1: 5, x2: 14, y2: 5, lineWidth: 1, lineColor: szin, dash: szagg ? { length: 3 } : undefined }] }; }
     function Vk (o) { var l = [{ type: 'rect', x: 0, y: 1, w: 14, h: 8, lineWidth: o === 3 ? 1.2 : 0.6, lineColor: o === 4 ? '#969696' : '#111111', dash: o === 4 ? { length: 2 } : undefined }], koz = o === 1 ? 2.6 : 4.6; if (o < 3) TrVonalka ([[[0, 1], [14, 1], [14, 9], [0, 9]]], o === 1 ? -1 : 1, koz).forEach (function (p) { l.push ({ type: 'line', x1: p[0][0], y1: p[0][1], x2: p[1][0], y2: p[1][1], lineWidth: 0.4 }); }); return { canvas: l }; }
@@ -487,16 +442,78 @@ function TrKirajzol (x, m, mm) {
   g.setLineDash ([]); g.textBaseline = 'middle';
   x.t.forEach (function (t) {
     var q = X ([t.x, t.y]), me = t.mm * pm * 1.35; g.font = (t.f ? 'bold ' : '') + me + 'px Arial, sans-serif'; g.textAlign = t.h === 'k' ? 'center' : t.h === 'j' ? 'right' : 'left';
+    if (t.r) { g.save (); g.translate (q[0], q[1]); g.rotate (-t.r * Math.PI / 180); q = [0, 0]; }
     if (t.hat) { var w = g.measureText (t.s).width; g.fillStyle = '#fff'; g.fillRect (q[0] - (t.h === 'k' ? w / 2 : 0) - pm * 0.3, q[1] - me * 0.55, w + pm * 0.6, me * 1.1); }
-    g.fillStyle = 'rgb(' + t.sz.join () + ')'; g.fillText (t.s, q[0], q[1]);
+    g.fillStyle = 'rgb(' + t.sz.join () + ')'; g.fillText (t.s, q[0], q[1]); if (t.r) g.restore ();
   });
   return v[0];
 }
 function TrStilus () { return (doc.tereprend || {}).stilus === 'szines' ? 'szines' : 'muszaki'; }
-function TrLeptek (W, H) { return [100, 200, 250, 500, 1000, 2000, 5000].filter (function (x) { return W * 1000 / x <= 388 && H * 1000 / x <= 200; })[0] || 10000; }
+var TR_KERET = 18.5; // a méretláncok és a metszetjelek sávja az ábra körül, mm a papíron
+function TrLeptek (W, H) { return [100, 200, 250, 500, 1000, 2000, 5000].filter (function (x) { return W * 1000 / x + 2 * TR_KERET <= 388 && H * 1000 / x + 2 * TR_KERET <= 205; })[0] || 10000; }
+// Sokszögek egyesített határának töréspontjai: ahol a pont körüli belső szög nem 180 fok
+function TrToresek (l) {
+  var j = [], el = [], ki = []; l = l.map (function (e) { return { p: e.p, ly: e.ly, tb: Doboz (e.p, 0.1) }; });
+  function Be (x, y) { return l.some (function (e) { return x >= e.tb[0] && x <= e.tb[2] && y >= e.tb[1] && y <= e.tb[3] && Benn ([x, y], e); }); }
+  l.forEach (function (e, n) { [e.p].concat (e.ly || []).forEach (function (g) { g.forEach (function (p, i) { j.push (p); el.push ([p, g[(i + 1) % g.length], n]); }); }); });
+  for (var a = 0; a < el.length; a++) for (var b = a + 1; b < el.length; b++) { if (el[a][2] === el[b][2]) continue; var p = el[a][0], q = el[a][1], u = el[b][0], w = el[b][1], d = (q[0] - p[0]) * (w[1] - u[1]) - (q[1] - p[1]) * (w[0] - u[0]); if (Math.abs (d) < 1e-6) continue; var f = ((u[0] - p[0]) * (w[1] - u[1]) - (u[1] - p[1]) * (w[0] - u[0])) / d, h = ((u[0] - p[0]) * (q[1] - p[1]) - (u[1] - p[1]) * (q[0] - p[0])) / d; if (f >= 0 && f <= 1 && h >= 0 && h <= 1) j.push ([p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]); }
+  j.forEach (function (p) { if (ki.some (function (q) { return Tav (p, q) < 0.05; })) return; var n = 0; for (var i = 0; i < 180; i++) { var sz = (i + 0.5) * Math.PI / 90; if (Be (p[0] + 0.05 * Math.cos (sz), p[1] + 0.05 * Math.sin (sz))) n++; } if (n > 2 && Math.abs (n - 90) > 2 && n < 178) ki.push (p); });
+  return ki;
+}
+// Sokszögek egyesített határa pontos szakaszokként
+function TrHatar (l) {
+  var el = [], ki = []; l = l.map (function (e) { return { p: e.p, ly: e.ly, tb: Doboz (e.p, 0.1) }; });
+  function Be (x, y) { return l.some (function (e) { return x >= e.tb[0] && x <= e.tb[2] && y >= e.tb[1] && y <= e.tb[3] && Benn ([x, y], e); }); }
+  l.forEach (function (e) { [e.p].concat (e.ly || []).forEach (function (g) { g.forEach (function (p, i) { var q = g[(i + 1) % g.length]; if (Tav (p, q) > 1e-3) el.push ([p, q]); }); }); });
+  el.forEach (function (e) {
+    var p = e[0], q = e[1], h = Tav (p, q), f = [0, 1], nx = -(q[1] - p[1]) / h * 0.02, ny = (q[0] - p[0]) / h * 0.02;
+    el.forEach (function (o) { var u = o[0], w = o[1], d = (q[0] - p[0]) * (w[1] - u[1]) - (q[1] - p[1]) * (w[0] - u[0]); if (Math.abs (d) > 1e-9) { var a = ((u[0] - p[0]) * (w[1] - u[1]) - (u[1] - p[1]) * (w[0] - u[0])) / d, b = ((u[0] - p[0]) * (q[1] - p[1]) - (u[1] - p[1]) * (q[0] - p[0])) / d; if (a > 0 && a < 1 && b > -1e-6 && b < 1 + 1e-6) f.push (a); } [u, w].forEach (function (r) { if (SzakaszTav (r, p, q) < 0.002) f.push (Math.max (0, Math.min (1, Tav (p, r) / h))); }); });
+    f.sort (function (a, b) { return a - b; }); for (var i = 1; i < f.length; i++) { if ((f[i] - f[i - 1]) * h < 0.002) continue; var m = (f[i] + f[i - 1]) / 2, x = p[0] + (q[0] - p[0]) * m, y = p[1] + (q[1] - p[1]) * m; if (Be (x + nx, y + ny) !== Be (x - nx, y - ny)) ki.push ([[p[0] + (q[0] - p[0]) * f[i - 1], p[1] + (q[1] - p[1]) * f[i - 1]], [p[0] + (q[0] - p[0]) * f[i], p[1] + (q[1] - p[1]) * f[i]]]); }
+  });
+  return ki;
+}
+// Az épület fő iránya: a leghosszabb összegzett élirány, 90 fokon belül
+function TrIrany (l) {
+  var o = {}, jo = 0; l.forEach (function (e) { e.p.forEach (function (p, i) { var q = e.p[(i + 1) % e.p.length], h = Tav (p, q); if (h < 0.05) return; var sz = Math.atan2 (q[1] - p[1], q[0] - p[0]) * 180 / Math.PI, k = ((Math.round (sz * 10) / 10) % 90 + 90) % 90; if (k > 45) k -= 90; k = Math.round (k * 10) / 10; o[k] = (o[k] || 0) + h; }); });
+  Object.keys (o).forEach (function (k) { if (o[k] > (o[jo] || 0)) jo = Number (k); }); return jo * Math.PI / 180;
+}
+// Méretláncok az ábra négy oldalán: belül a tereplépcsők, középen az épület törései, kívül a teljes méret. Vissza: { v: vonalak, t: szövegek }
+function TrMeretek (r, mm) {
+  var ki = { v: [], t: [] }, ir = TrIrany (r.alap), co = Math.cos (ir), si = Math.sin (ir);
+  function Be (p) { return [p[0] * co + p[1] * si, -p[0] * si + p[1] * co]; } function Vi (p) { return [p[0] * co - p[1] * si, p[0] * si + p[1] * co]; }
+  var kor = Doboz ([].concat.apply ([], r.meglevo.map (function (e) { return e.p.map (Be); })), 0), ep = TrToresek (r.alap).map (Be), eel = [].concat.apply ([], r.alap.map (function (e) { return e.p.map (function (p, i) { return [Be (p), Be (e.p[(i + 1) % e.p.length])]; }); }));
+  // tereplépcső: a tervezett felületek töréspontja, amely körül legalább 30 cm a szintkülönbség
+  var te = TrToresek (r.terv.filter (function (e) { return e.p.some (function (p) { return p[0] > r.bb[0] && p[0] < r.bb[2] && p[1] > r.bb[1] && p[1] < r.bb[3]; }); })).filter (function (p) {
+    var a = Infinity, f = -Infinity; for (var i = 0; i < 16; i++) { var o = r.pont (p[0] + 0.45 * Math.cos (i * Math.PI / 8), p[1] + 0.45 * Math.sin (i * Math.PI / 8)); if (o && (o.k === 1 || o.k === 4)) { a = Math.min (a, o.p); f = Math.max (f, o.p); } } return f - a >= 0.3;
+  }).map (Be);
+  // a papíron 3,5 mm-nél közelebbi tereplépcsők (támfal két síkja, szegély) egy pontnak számítanak
+  var koz = 3.5 * mm;
+  // takarás: az oldal felé induló sugár nem érinthet épületet
+  function Lathato (p, t, elo) { var m = 1 - t; return !eel.some (function (e) { var a = e[0], b = e[1]; if (Math.abs (a[m] - b[m]) < 1e-6) return false; return [-0.02, 0.02].every (function (d) { var u = p[m] + d; if ((a[m] > u) === (b[m] > u)) return false; return elo * (a[t] + (b[t] - a[t]) * (u - a[m]) / (b[m] - a[m]) - p[t]) > 0.03; }); }); }
+  function Vo (p, m, sz) { ki.v.push ({ p: p.map (Vi), sz: sz || [60, 60, 60], mm: m, szagg: 0 }); }
+  function Lanc (l, t, elo, tav, teljes, min) {
+    // t: a kifelé mutató tengely (0: bal-jobb, 1: lent-fent), m: a mérés tengelye
+    var m = 1 - t, s = (elo > 0 ? kor[2 + t] : kor[t]) + elo * tav * mm, k = []; function P (u, w) { return m ? [w, u] : [u, w]; }
+    l.map (function (p) { return p[m]; }).sort (function (a, b) { return a - b; }).forEach (function (u) { if (!k.length || u - k[k.length - 1] > (min || 0.05)) k.push (u); }); if (k.length < 2) return;
+    if (teljes) k = [k[0], k[k.length - 1]];
+    Vo ([P (k[0] - mm, s), P (k[k.length - 1] + mm, s)], 0.1); var elozo = -Infinity, fent = false;
+    k.forEach (function (u, i) {
+      Vo ([P (u, s - 1.1 * mm), P (u, s + 1.1 * mm)], 0.1); Vo ([P (u - 0.7 * mm, s - 0.7 * mm), P (u + 0.7 * mm, s + 0.7 * mm)], 0.25);
+      if (!i) return; var h = u - k[i - 1], sz = F (h), w = sz.length * 1.05 * mm, x = (u + k[i - 1]) / 2; fent = x - w / 2 < elozo && !fent ? true : false; if (!fent) elozo = x + w / 2 + 0.2 * mm;
+      var q = Vi (P (x, s + (m ? -1 : 1) * (fent ? -1.35 : 1.35) * mm)); ki.t.push ({ x: q[0], y: q[1], s: sz, mm: 1.6, h: 'k', sz: [17, 17, 17], f: 0, hat: 1, r: Math.round ((ir * 180 / Math.PI + (m ? 90 : 0)) * 100) / 100 });
+    });
+  }
+  [[1, 1], [1, -1], [0, 1], [0, -1]].forEach (function (o) {
+    var t = o[0], elo = o[1]; function Kozel (p) { return elo > 0 ? kor[2 + t] - p[t] : p[t] - kor[t]; }
+    // egy pont csak a közelebbi oldalon kap méretet, ha mindkettőről látszik
+    function Valogat (l) { return l.filter (function (p) { return Lathato (p, t, elo) && (!Lathato (p, t, -elo) || Kozel (p) <= (kor[2 + t] - kor[t]) / 2); }); }
+    Lanc (Valogat (te), t, elo, 3.5, false, koz); Lanc (Valogat (ep), t, elo, 8); if (ep.length) Lanc (ep, t, elo, 12.5, true);
+  });
+  ki.te = te.length; ki.ep = ep.length; return ki;
+}
 // A munkalap teljes tartalma: az alaprajz a modell helyén, alatta a metszetek, jobbra a jelmagyarázat és a földtömeg
 function TrRajzAdat (r, e) {
-  var b = r.bb, lep = TrLeptek (b[2] - b[0] + 6, b[3] - b[1] + 6), mm = lep / 1000, k = [], v = [], t = [], FEK = [17, 17, 17], BAR = [138, 90, 43], PIR = [194, 24, 91], SZU = [205, 205, 205], SAR = [245, 238, 205], musz = TrStilus () === 'muszaki', reszek = [], nul = TrNulla () || 0, zl = TrLepes (r);
+  var b = r.bb, lep = TrLeptek (b[2] - b[0], b[3] - b[1]), mm = lep / 1000, meret = TrMeretek (r, mm), kr = [b[0] - TR_KERET * mm, b[1] - TR_KERET * mm, b[2] + TR_KERET * mm, b[3] + TR_KERET * mm], k = [], v = [], t = [], FEK = [17, 17, 17], BAR = [138, 90, 43], PIR = [194, 24, 91], SZU = [205, 205, 205], SAR = [245, 238, 205], musz = TrStilus () === 'muszaki', reszek = [], nul = TrNulla () || 0, zl = TrLepes (r);
   function Sz (x, y, s, m, h, szin, f, hat) { t.push ({ x: x, y: y, s: s, mm: m, h: h || 'b', sz: szin || FEK, f: f ? 1 : 0, hat: hat ? 1 : 0 }); }
   function Vo (p, szin, m, szagg) { v.push ({ p: p, sz: szin, mm: m, szagg: szagg ? 1 : 0 }); }
   function Szin (o) { return o === 20 ? SZU : o === 21 ? SAR : TrSzinRgb (TR_OSZT[o][2]); }
@@ -509,8 +526,9 @@ function TrRajzAdat (r, e) {
   if (!musz) TrFoltok (r).forEach (function (f) { if (f.g.length) k.push ({ sz: Szin (f.o), g: f.g }); });
   else TrFoltok (r, function (d) { return d < -0.2 ? 1 : d > 0.2 ? 2 : 0; }).forEach (function (f) {
     if (!f.g.length || !f.o) return;
-    if (f.o === 20) { Kontur (f.g, FEK, 0.35); if (!epulet || SokTer (f.g[0]) > SokTer (epulet)) epulet = f.g[0]; } else if (f.o === 21) Kontur (f.g, [150, 150, 150], 0.1, true); else { Vonalka (f.g, f.o); Kontur (f.g, FEK, 0.18); }
+    if (f.o === 20) { if (!epulet || SokTer (f.g[0]) > SokTer (epulet)) epulet = f.g[0]; } else if (f.o === 21) Kontur (f.g, [150, 150, 150], 0.1, true); else { Vonalka (f.g, f.o); Kontur (f.g, FEK, 0.18); }
   });
+  if (musz) TrHatar (r.alap).forEach (function (p) { Vo (p, FEK, 0.35); });
   var foglalt = []; function Szabad (x, y, w, h) { if (foglalt.some (function (f) { return Math.abs (f[0] - x) < (f[2] + w) / 2 && Math.abs (f[1] - y) < (f[3] + h) / 2; })) return false; foglalt.push ([x, y, w, h]); return true; }
   if (epulet) { var ek = Kozep (epulet), sik = {}, al = null; for (var qi = 0; qi < r.kat.length; qi++) if (r.kat[qi] === 2) { var sk = r.pz[qi].toFixed (2); sik[sk] = (sik[sk] || 0) + 1; if (al == null || sik[sk] > sik[al]) al = sk; } if (Szabad (ek[0], ek[1], 40 * mm, 9 * mm)) { Sz (ek[0], ek[1] + 2 * mm, 'Épület', 3, 'k', FEK, true, true); Sz (ek[0], ek[1] - 2.2 * mm, 'kiemelés jellemző alsó síkja ' + TrJel (Number (al)), 1.8, 'k', FEK, false, true); } }
   // magassági pontok
@@ -526,16 +544,17 @@ function TrRajzAdat (r, e) {
   });
   fel.sort (function (p, w) { return VonalHossz (w[0]) - VonalHossz (p[0]); }).slice (0, 60).forEach (function (f) { var p = f[0][Math.floor (f[0].length / 2)]; if (f[0].length === 2) p = [(f[0][0][0] + f[0][1][0]) / 2, (f[0][0][1] + f[0][1][1]) / 2]; if (Szabad (p[0], p[1], 8 * mm, 3.5 * mm)) Sz (p[0], p[1], TrJel (f[1]), 1.6, 'k', f[2], false, true); });
   // metszetvonalak és a metszetek az alaprajz alatt
-  var also = b[1] - 12 * mm, metsz = [];
+  meret.v.forEach (function (l) { v.push (l); l.p.forEach (function (p) { kr = [Math.min (kr[0], p[0] - 4 * mm), Math.min (kr[1], p[1] - 4 * mm), Math.max (kr[2], p[0] + 4 * mm), Math.max (kr[3], p[1] + 4 * mm)]; }); }); t = t.concat (meret.t);
+  var also = kr[1] - 6 * mm, metsz = [];
   TrMetszetVonal (r).forEach (function (m) {
-    var a = m[1][0], c = m[1][1], viz = a[1] === c[1], n = 4 * mm; Vo (viz ? [[a[0] - n, a[1]], [c[0] + n, c[1]]] : [[a[0], a[1] - n], [c[0], c[1] + n]], PIR, 0.25, true);
-    [[a, -1], [c, 1]].forEach (function (w) { Sz (w[0][0] + (viz ? w[1] * 6 * mm : 0), w[0][1] + (viz ? 0 : w[1] * 6 * mm), m[0], 3.5, 'k', PIR, true); });
+    var a = m[1][0], c = m[1][1], viz = a[1] === c[1], n = 14.5 * mm; Vo (viz ? [[a[0] - n, a[1]], [c[0] + n, c[1]]] : [[a[0], a[1] - n], [c[0], c[1] + n]], PIR, 0.25, true);
+    [[a, -1], [c, 1]].forEach (function (w) { Sz (w[0][0] + (viz ? w[1] * 16.3 * mm : 0), w[0][1] + (viz ? 0 : w[1] * 16.3 * mm), m[0], 3.5, 'k', PIR, true); });
     var L = Tav (a, c), l = TrSzelveny (r, a, c), lo = Infinity, hi = -Infinity;
     l.forEach (function (p) { [p[1], p[2]].forEach (function (z) { if (!isNaN (z)) { lo = Math.min (lo, z); hi = Math.max (hi, z); } }); });
     if (!(hi > -Infinity)) return;
     metsz.push ([a, c, m, L, l, lo, hi]);
   });
-  Resz (b[0] - 3, b[1] - 3, b[2] + 3, b[3] + 3);
+  Resz (kr[0], kr[1], kr[2], kr[3]);
   metsz.forEach (function (me) {
     var a = me[0], c = me[1], m = me[2], L = me[3], l = me[4], lo = me[5], hi = me[6], fent = also;
     var z0 = Math.ceil (lo - nul - 1) + nul, z1 = Math.ceil (hi - nul + 0.6) + nul, X = b[0], Y0 = also - 8 * mm - (z1 - z0); function Y (z) { return Y0 + z - z0; }
@@ -554,7 +573,7 @@ function TrRajzAdat (r, e) {
     Resz (X - 12 * mm, Y0 - 2 * mm, X + L + 2 * mm, fent + 1 * mm); also = Y0 - 10 * mm;
   });
   // cím, jelmagyarázat, földtömeg
-  var jx = b[2] + 16 * mm, jy = b[3], S = 4.2 * mm; Sz (b[0], b[3] + 14 * mm, 'Tereprendezési terv', 5, 'b', FEK, true); Sz (b[0] + 75 * mm, b[3] + 14 * mm, 'M = 1:' + lep + (A ('nullaszint') ? '     ±0,00 = ' + A ('nullaszint') : ''), 2.5);
+  var jx = kr[2] + 10 * mm, jy = b[3], S = 4.2 * mm; Sz (b[0], kr[3] + 6 * mm, 'Tereprendezési terv', 5, 'b', FEK, true); Sz (b[0] + 75 * mm, kr[3] + 6 * mm, 'M = 1:' + lep + (A ('nullaszint') ? '     ±0,00 = ' + A ('nullaszint') : ''), 2.5);
   Sz (jx, jy, 'Jelmagyarázat', 3, 'b', FEK, true); jy -= 6 * mm;
   function Jel (szin, s) { k.push ({ sz: szin, g: [[[jx, jy - 1.4 * mm], [jx + 7 * mm, jy - 1.4 * mm], [jx + 7 * mm, jy + 1.4 * mm], [jx, jy + 1.4 * mm]]] }); Sz (jx + 9 * mm, jy, s, 2); jy -= S; }
   function JelV (szin, szagg, s) { Vo ([[jx, jy], [jx + 7 * mm, jy]], szin, 0.25, szagg); Sz (jx + 9 * mm, jy, s, 2); jy -= S; }
