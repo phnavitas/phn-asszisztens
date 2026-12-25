@@ -197,6 +197,11 @@ static GSErrCode Letrehoz (API_Element& e, API_ElementMemo& memo, const Keszlet&
 	if (err == NoError) {
 		const GS::UniString id (Jel);
 		err = ACAPI_Element_ChangeElementInfoString (&e.header.guid, &id);
+		if (err != NoError) {			// jelölés nélkül a következő frissítés nem találná meg
+			GS::Array<API_Guid> ez;
+			ez.Push (e.header.guid);
+			ACAPI_Element_Delete (ez);
+		}
 	}
 	return err;
 }
