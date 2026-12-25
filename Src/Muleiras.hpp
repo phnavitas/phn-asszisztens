@@ -33,6 +33,8 @@ GS::UniString	AblakKep ();
 GS::UniString	FajlMentes (const GS::UniString& param);
 
 // Betűkészlet a Windows Fonts mappájából, base64 (csak előre megadott fájlnevek)
+// A megnyitott projekt sorszáma: ezzel szűrjük ki az előző projekthez tartozó, megkésett írásokat
+int			ProjektSorszam ();
 // Jogszabály megnyitása a böngészőben; csak a Nemzeti Jogszabálytár és a MÉK oldala engedett
 GS::UniString	Megnyit (const GS::UniString& cim);
 GS::UniString	Betu (const GS::UniString& fajlnev);

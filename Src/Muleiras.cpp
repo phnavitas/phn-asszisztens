@@ -1062,6 +1062,11 @@ GS::UniString FajlMentes (const GS::UniString& param)
 	return GS::UniString ();
 }
 
+int ProjektSorszam ()
+{
+	return projektSorszam;
+}
+
 GS::UniString Megnyit (const GS::UniString& cim)
 {
 	const std::string u = Utf8 (cim);
