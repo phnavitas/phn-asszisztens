@@ -251,7 +251,7 @@ function AvUjra (id) {
   avAll.uzenet[id] = ''; avAll.rajz[id] = ''; if (!terepAdat) return;
   var t; try { t = AvSzamolLap (id); } catch (e) { t = { baj: 'A számítás nem futott le: ' + e.message }; if (window.console) console.error (e); }
   if (t.baj) { avAll.uzenet[id] = t.baj; return; }
-  function Kep (x, m) { var c = TrKirajzol (x, m, t.r.mm); return { src: c.toDataURL ('image/png'), w: c.width, h: c.height, L: x.x1 - x.x0, H: x.y1 - x.y0, sor: x.sor, x0: x.x0, y0: x.y0 }; }
+  function Kep (x, m) { x.hatter = t.r.hatter; var c = TrKirajzol (x, m, t.r.mm); return { src: c.toDataURL ('image/png'), w: c.width, h: c.height, L: x.x1 - x.x0, H: x.y1 - x.y0, sor: x.sor, x0: x.x0, y0: x.y0 }; }
   var jr = AvTabla (1000), jelek = t.jelek.map (function (j) { var x = AvTabla (1000); AvJel (x, 0, 0, j[0]); x.Resz ([-0.3, -2, 8.3, 2]); var c = TrKirajzol (x.reszek[0], 14, 1); return [c.toDataURL ('image/png'), j[1]]; });
   avAll.er[id] = { ideje: new Date ().toISOString (), lep: t.r.lep, kepek: t.r.reszek.map (function (x) { return Kep (x, Math.min (60, 3000 / Math.max (x.x1 - x.x0, x.y1 - x.y0))); }), jelek: jelek, tablak: t.tablak, megj: t.megj, adat: t.adat || {} };
   var o = AvTordel (avAll.er[id], AvLapMeret (AvPapir (id))); avAll.er[id].papir = { lep: t.r.lep, lap: o.lap, oldal: o.oldalak.length, baj: o.baj };

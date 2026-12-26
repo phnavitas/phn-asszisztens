@@ -460,6 +460,7 @@ function TrVonalka (g, irany, koz) {
 // A munkalap egy részének képe; m = képpont méterenként, mm = 1 papír-mm méterben
 function TrKirajzol (x, m, mm) {
   var v = TrVaszon ((x.x1 - x.x0) * m, (x.y1 - x.y0) * m), g = v[1], pm = mm * m; function X (p) { return [(p[0] - x.x0) * m, (x.y1 - p[1]) * m]; }
+  if (x.hatter) x.hatter (g, X);
   x.k.forEach (function (f) { g.beginPath (); f.g.forEach (function (l) { l.forEach (function (p, i) { var q = X (p); if (i) g.lineTo (q[0], q[1]); else g.moveTo (q[0], q[1]); }); g.closePath (); }); g.fillStyle = 'rgb(' + f.sz.join () + ')'; g.fill ('evenodd'); });
   x.v.forEach (function (l) { g.beginPath (); l.p.forEach (function (p, i) { var q = X (p); if (i) g.lineTo (q[0], q[1]); else g.moveTo (q[0], q[1]); }); g.strokeStyle = 'rgb(' + l.sz.join () + ')'; g.lineWidth = Math.max (0.6, l.mm * pm); g.setLineDash (l.szagg ? [1.6 * pm, 0.9 * pm] : []); g.stroke (); });
   g.setLineDash ([]); g.textBaseline = 'middle';
