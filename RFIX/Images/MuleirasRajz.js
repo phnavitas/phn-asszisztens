@@ -269,23 +269,27 @@ function RjIndit () {
 function RjSor (x) {
   var szem = x.pont === 'szem';
   return '<div class="ell' + (szem ? ' szem' : '') + '">' + (szem || (x.kezi && x.eredeti === 'szem') ? '<input type="checkbox" data-m="rjok" data-k="' + Esc (x.kulcs) + '"' + (x.kezi ? ' checked' : '') + ' aria-label="Megnéztem: ' + Esc (x.cim) + '">' : '<span class="pont ' + x.pont + '"></span>') +
-    '<div class="b">' + (szem || x.eredeti === 'szem' ? Esc (x.cim) : '<b>' + Esc (x.cim) + '</b>') + ' <span class="halv">' + Esc (x.jog) + '</span>' + (x.megj ? '<div>' + Esc (x.megj) + '</div>' : '') + (x.lapok ? '<div class="halv">' + Esc (x.lapok.join ('; ')) + '</div>' : '') + '</div>' +
+    '<div class="b">' + (szem || x.eredeti === 'szem' ? Esc (x.cim) : '<b>' + Esc (x.cim) + '</b>') + (x.megj ? ' ' + Esc (x.megj) : '') + ' <span class="halv">' + Esc (x.jog) + '</span>' + (x.lapok ? '<div class="halv">' + Esc (x.lapok.join ('; ')) + '</div>' : '') + '</div>' +
     (szem || x.eredeti === 'szem' ? '' : x.kezi ? '<button class="link" data-m="rjvissza" data-k="' + Esc (x.kulcs) + '">elfogadva, visszavonás</button>' : x.pont === 'ok' ? '' : '<button data-m="rjelfogad" data-k="' + Esc (x.kulcs) + '">Rendben van</button>') + '</div>';
 }
 function RjCsoport (cim, l, kulcs) {
   var baj = l.filter (function (x) { return x.pont === 'hiany' || x.pont === 'figy'; }).sort (function (a, b) { return (b.pont === 'hiany') - (a.pont === 'hiany'); }), szem = l.filter (function (x) { return x.pont === 'szem'; }), jo = l.filter (function (x) { return x.pont === 'ok'; });
   function Resz (n, r) { return r.length ? '<details' + (rjAll.nyit[kulcs + n] ? ' open' : '') + ' data-rj="' + Esc (kulcs + n) + '"><summary>' + n + ' (' + r.length + ')</summary>' + r.map (RjSor).join ('') + '</details>' : ''; }
-  return '<section class="doboz rj"><h2>' + Esc (cim) + '</h2>' + (baj.map (RjSor).join ('') || '<div class="halv">Gépi vizsgálatnál nincs eltérés.</div>') + Resz ('Szemmel nézd meg', szem) + Resz ('Rendben', jo) + '</section>';
+  // egy lap egy sor: eltérés, szemmel nézendő, rendben; az eltéréses nyitva indul
+  var hi = baj.filter (function (x) { return x.pont === 'hiany'; }).length, db = [baj.length ? '<span class="valassz">' + baj.length + ' eltérés</span>' : '', szem.length ? szem.length + ' szemmel nézendő' : '', jo.length + ' rendben'].filter (Boolean).join (' · ');
+  return [baj.length, '<div class="rj">' + Nyilo ('rj' + kulcs, '<span class="pont ' + (hi ? 'hiany' : baj.length ? 'figy' : 'ok') + '" style="display:inline-block;margin-right:7px"></span>' + Esc (cim), db, baj.map (RjSor).join ('') + Resz ('Szemmel nézd meg', szem) + Resz ('Rendben', jo), !!baj.length) + '</div>'];
 }
 function RjSzerk () {
-  var m = TervMappa (), f = RjFazis (), h = '<h1>Tervlapok</h1><div class="jog">A Magyar Építész Kamara szabályzata szerint: A tervdokumentációk tartalmi és formai követelményei I. (hatályos 2025. június 1-től). Csak olvas, a terven nem módosít. Segédlet, a tervező felelősségét nem váltja ki.</div>' +
+  var m = TervMappa (), f = RjFazis (), h = Fejlec ('Tervlapok', 'A rajzok tartalma és a pecsét a kamarai szabályzat szerint.', 'Alapja: Magyar Építész Kamara, A tervdokumentációk tartalmi és formai követelményei I., hatályos 2025. június 1-től. Csak olvas, a terven nem módosít. Segédlet, a tervező felelősségét nem váltja ki.') +
     '<div class="gsor"><span class="vag"><button data-m="rjfazis" data-k="e" class="' + (f === 'e' ? 'akt' : '') + '">Engedélyezési terv</button><button data-m="rjfazis" data-k="k" class="' + (f === 'k' ? 'akt' : '') + '">Kiviteli terv</button></span><button data-m="rjujra">Újrafuttatás</button><span class="halv">' + (m ? 'Vizsgált mappa: ' + Esc (m.nev) + ', ' + RjLapok ().length + ' lap. ' : '') + '</span><button class="link" data-m="lap" data-l="tervjegyzek">Másik mappa, lapok kihagyása</button></div>' + (rjAll.uzenet ? '<div class="uzi figy">' + Esc (rjAll.uzenet) + '</div>' : '');
   if (!RjLapok ().length) return h + '<div class="uzi">Nincs vizsgálható tervlap. A Műleírás „Tervlapok jegyzéke” fejezetében válaszd ki a tervlapok mappáját.</div>';
   if (!window.MLE.Rajzlapok) return h;
   if (rjAll.fut || !rajzAdat) return h + (rjAll.uzenet ? '' : '<p>A tervlapok olvasása: <span id="rjHalad">' + Esc (rjAll.halad) + '</span></p>');
   var l = RjVizsgal (), C = function (cs) { return l.filter (function (x) { return x.cs === cs; }); };
-  h += RjCsoport ('Megvan-e minden rajz', C ('kor'), 'kor') + RjCsoport ('Tervpecsét', C ('pecset'), 'pecset');
-  RjKeszlet ().forEach (function (x) { var r = C ('l:' + x.kulcs); if (r.length) h += RjCsoport (x.cim, r, x.kulcs); });
+  var g = [RjCsoport ('Megvan-e minden rajz', C ('kor'), 'kor'), RjCsoport ('Tervpecsét', C ('pecset'), 'pecset')];
+  RjKeszlet ().forEach (function (x) { var r = C ('l:' + x.kulcs); if (r.length) g.push (RjCsoport (x.cim, r, x.kulcs)); });
+  var ba = g.filter (function (x) { return x[0]; }), jo = g.filter (function (x) { return !x[0]; }), T = function (x) { return x[1]; };
+  h += (ba.length ? '<h2>Eltérés · ' + ba.length + '</h2>' + ba.map (T).join ('') : '') + (jo.length ? '<h2>Gépi vizsgálatnál nincs eltérés · ' + jo.length + '</h2>' + jo.map (T).join ('') : '');
   return h + '<div class="halv" style="margin-top:12px">Piros: hiányzik vagy eltér. Sárga: nem találom, nézd meg. A program a látható fóliákon lévő méretvonalakat, szintkótákat, zónákat, feliratokat és a tárgyak nevét keresi. A PDF-ként vagy képként betett rajzba nem lát bele.</div>';
 }
 function RjElfogad (kulcs, be) {

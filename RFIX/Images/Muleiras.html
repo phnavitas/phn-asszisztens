@@ -17,59 +17,62 @@
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
-  body { display: grid; grid-template-rows: auto auto 1fr; font: 13px/1.45 "Segoe UI", system-ui, sans-serif; background: var(--hatter); color: var(--szoveg); }
+  body { display: grid; grid-template-rows: auto auto 1fr; font: 13px/1.35 "Segoe UI", system-ui, sans-serif; background: var(--hatter); color: var(--szoveg); }
   button, select, input, textarea { font: inherit; color: inherit; }
-  button { border: 1px solid var(--vonal); background: var(--kartya); border-radius: 6px; padding: 5px 11px; cursor: pointer; }
+  button { border: 1px solid var(--vonal); background: var(--kartya); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
   button:hover:not(:disabled) { border-color: var(--kiemelt); }
   button:disabled { opacity: .45; cursor: default; }
   button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--kiemelt); outline-offset: 1px; }
   .fo { background: var(--kiemelt); border-color: var(--kiemelt); color: #fff; }
   @media (prefers-color-scheme: dark) { .fo { color: #10241a; } }
   .link { border: 0; background: none; padding: 0; color: var(--kiemelt); text-decoration: underline; }
-  input[type=text], input[type=email], input[type=password], input[type=number], select, textarea { border: 1px solid var(--vonal); border-radius: 6px; background: var(--kartya); padding: 5px 8px; width: 100%; }
+  input[type=text], input[type=email], input[type=password], input[type=number], select, textarea { border: 1px solid var(--vonal); border-radius: 6px; background: var(--kartya); padding: 3px 8px; width: 100%; }
+  input:not([type]) { border: 1px solid var(--vonal); border-radius: 6px; background: var(--kartya); padding: 2px 6px; }
   input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--kiemelt); flex: none; }
   textarea { resize: vertical; line-height: 1.5; min-height: 90px; }
 
-  #sav { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--kartya); border-bottom: 1px solid var(--vonal); flex-wrap: wrap; }
+  #sav { display: flex; align-items: center; gap: 6px; padding: 5px 12px; background: var(--kartya); border-bottom: 1px solid var(--vonal); flex-wrap: wrap; }
   .ful { border-color: transparent; background: none; font-weight: 600; }
   .ful[aria-current=true] { background: var(--kiemelt); color: #fff; }
   @media (prefers-color-scheme: dark) { .ful[aria-current=true] { color: #10241a; } }
-  #alsav { display: flex; gap: 18px; padding: 0 22px; background: var(--kartya); border-bottom: 1px solid var(--vonal); flex-wrap: wrap; }
-  #alsav .cs { width: 1px; background: var(--vonal); margin: 8px 0; }
-  #alsav button { border: 0; border-radius: 0; background: none; padding: 7px 0 5px; border-bottom: 2px solid transparent; color: var(--halvany); }
+  #alsav { display: flex; gap: 0 16px; padding: 0 18px; background: var(--kartya); border-bottom: 1px solid var(--vonal); flex-wrap: wrap; }
+  #alsav .cs { width: 1px; background: var(--vonal); margin: 6px 0; }
+  #alsav button { border: 0; border-radius: 0; background: none; padding: 4px 0 3px; border-bottom: 2px solid transparent; color: var(--halvany); }
   #alsav button[aria-current=true] { border-bottom-color: var(--kiemelt); color: inherit; font-weight: 600; }
   #sav .nev { font-weight: 600; margin-right: 4px; }
-  #allapot { color: var(--halvany); font-size: 12px; flex: 1; min-width: 140px; }
+  #allapot { color: var(--halvany); font-size: 12px; flex: 1; min-width: 60px; } #allapot:not(.hiba) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #allapot.hiba { color: var(--hiba); }
 
-  #fo { display: grid; grid-template-columns: 250px minmax(340px, 1fr) minmax(320px, 1fr); min-height: 0; }
-  #fo.keskeny { grid-template-columns: 250px 1fr; }
+  #fo { display: grid; grid-template-columns: 262px minmax(340px, 1fr) minmax(320px, 1fr); min-height: 0; }
+  #fo.keskeny { grid-template-columns: 262px 1fr; }
   #fo.keskeny #nezet { display: none; }
   #fo.adatlap { grid-template-columns: 1fr; }
   #fo.adatlap #lista, #fo.adatlap #nezet { display: none; }
   #piSav { display: inline-flex; gap: 6px; align-items: center; }
-  .egylap { max-width: 1180px; margin: 0 auto; }
+  .egylap { max-width: 1180px; margin: 0 auto; } #szerk p { margin: 4px 0; }
+  #fo.adatlap .egylap > .urlap, #fo.adatlap .egylap > .doboz > .urlap { max-width: 760px; grid-template-columns: 270px 1fr; }
+  .mut .jo { color: var(--kiemelt); } .mut .nem { color: var(--hiba); font-weight: 600; }
   .lapfej, .csopok { max-width: 1180px; margin: 0 auto; }
   .csopok { columns: 2 420px; column-gap: 12px; }
-  .csopok .doboz { break-inside: avoid; margin: 0 0 12px; }
-  .csopok h2 { margin: 0 0 6px; }
+  .csopok .doboz { break-inside: avoid; margin: 0 0 8px; }
+  .csopok h2 { margin: 0 0 4px; }
   .csopok summary { cursor: pointer; }
-  .csopok .urlap { margin-top: 8px; }
+  .csopok .urlap { margin-top: 4px; }
   .ket { display: grid; grid-template-columns: 1fr minmax(90px, 34%) 30px; gap: 6px; }
   .nyil { width: 30px !important; padding: 5px 4px !important; }
-  .tervt { table-layout: fixed; } .tervt th:last-child { width: 58px; } .tervt td { overflow-wrap: anywhere; }
+  .tervt { table-layout: fixed; } .tervt th:last-child { width: 108px; } .tervt button { white-space: nowrap; font-weight: 400; } .tervt td { overflow-wrap: anywhere; }
   .ket .halv { grid-column: 1 / -1; }
   #lista, #szerk, #nezet { overflow: auto; min-height: 0; }
-  #lista { border-right: 1px solid var(--vonal); padding: 8px; }
-  #szerk { padding: 16px 18px 60px; }
+  #lista { border-right: 1px solid var(--vonal); padding: 6px; }
+  #szerk { padding: 10px 18px 40px; }
   #nezet { background: var(--asztal); padding: 16px; border-left: 1px solid var(--vonal); }
 
-  .csop { font-size: 11px; color: var(--halvany); margin: 12px 6px 4px; font-weight: 600; }
-  .tetel { user-select: none; display: flex; align-items: center; gap: 7px; padding: 5px 6px; border-radius: 6px; cursor: pointer; border-top: 2px solid transparent; }
+  .csop { font-size: 12px; color: var(--halvany); margin: 9px 6px 2px; font-weight: 600; }
+  .tetel { user-select: none; display: flex; align-items: center; gap: 7px; padding: 2px 6px; border-radius: 5px; cursor: pointer; border-top: 2px solid transparent; }
   .tetel:hover { background: var(--folt); }
   .tetel.akt { background: var(--folt); font-weight: 600; }
   .tetel.ki .c { color: var(--halvany); }
-  .tetel .c { flex: 1; min-width: 0; line-height: 1.3; }
+  .tetel .c { flex: 1; min-width: 0; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tetel .sz { color: var(--halvany); font-variant-numeric: tabular-nums; margin-right: 3px; }
   .tetel.cel { border-top-color: var(--kiemelt); }
   .tetel.cel2 { box-shadow: 0 2px 0 var(--kiemelt); }
@@ -79,51 +82,66 @@
   .pont { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--vonal); }
   .pont.ok { background: #2fa36b; } .pont.figy { background: #e09a2b; } .pont.hiany { background: #c94040; }
 
-  h1 { font-size: 18px; margin: 0; font-weight: 600; }
-  h2 { font-size: 14px; margin: 20px 0 6px; font-weight: 600; }
+  h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  h2 { font-size: 13px; margin: 14px 0 3px; font-weight: 600; }
   .fejsor { display: flex; gap: 8px; align-items: center; }
   .fejsor h1 { flex: 1; }
-  .jog { color: var(--halvany); font-size: 12px; margin: 3px 0 12px; }
+  .jog { color: var(--halvany); font-size: 12px; margin: 1px 0 6px; }
+  .fej1 { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; margin: 0 0 6px; }
+  .fej1 .halv { flex: 0 1 auto; }
+  .fej1 details { flex: 0 0 auto; font-size: 12px; color: var(--halvany); } .fej1 details[open] { flex: 1 1 100%; } .fej1 summary { cursor: pointer; }
+  details.ny { margin: 2px 0; } details.ny > summary { cursor: pointer; padding: 3px 4px; border-radius: 5px; line-height: 1.4; } details.ny > summary:hover { background: var(--folt); }
+  details.ny > summary .halv { margin-left: 6px; } details.ny[open] { margin-bottom: 10px; } details.ny > .be { padding: 0 0 2px 16px; }
+  .mut { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 6px 0; } .mut span { white-space: nowrap; } .mut i { font-style: normal; color: var(--halvany); font-size: 12px; } .mut b { font-variant-numeric: tabular-nums; }
+  .avtabl { display: flex; flex-wrap: wrap; gap: 0 32px; align-items: flex-start; } .avtabl > div { flex: 0 1 auto; min-width: 0; }
   .halv { color: var(--halvany); font-size: 12px; }
-  .gsor { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
-  .urlap { display: grid; grid-template-columns: minmax(130px, 38%) 1fr; gap: 6px 10px; align-items: center; }
+  .gsor { display: flex; gap: 4px 6px; flex-wrap: wrap; align-items: center; margin: 5px 0; }
+  .urlap { display: grid; grid-template-columns: minmax(130px, 38%) 1fr; gap: 3px 10px; align-items: center; }
+  .ujm { color: var(--halvany); font-size: 12px; }
   .urlap label { color: var(--halvany); }
   .felul { border-color: var(--kiemelt) !important; }
-  .uzi { padding: 8px 10px; border-radius: 6px; background: var(--folt); margin: 8px 0; }
+  .uzi { padding: 4px 10px; border-radius: 6px; background: var(--folt); margin: 5px 0; }
   .uzi.hiba { color: var(--hiba); } .uzi.figy { color: var(--figy); }
 
-  table.t { width: 100%; border-collapse: collapse; margin: 6px 0; }
-  table.t th { text-align: left; font-weight: 500; color: var(--halvany); font-size: 12px; padding: 4px; border-bottom: 1px solid var(--vonal); }
-  table.t td { padding: 3px 4px; border-bottom: 1px solid var(--vonal); vertical-align: middle; }
+  table.t { border-collapse: collapse; margin: 3px 0; max-width: 100%; line-height: 1.3; } table.t.sz { width: 100%; }
+  table.t th { text-align: left; font-weight: 500; color: var(--halvany); font-size: 12px; padding: 2px 8px; border-bottom: 1px solid var(--vonal); }
+  table.t tr.cs th { padding-top: 7px; color: inherit; font-weight: 600; font-size: 13px; } table.t tr:hover td { background: var(--folt); }
+  table.t td { padding: 2px 8px; border-bottom: 1px solid var(--vonal); vertical-align: middle; }
   table.t .j { text-align: right; font-variant-numeric: tabular-nums; }
-  table.t input[type=text], table.t select { padding: 3px 6px; }
+  table.t input[type=text], table.t select { padding: 1px 6px; } table.t button:not(.link) { padding: 1px 8px; } table.t .x { padding: 0 6px; }
   .x { border: 0; background: none; padding: 2px 6px; color: var(--halvany); }
   .x:hover { color: var(--hiba); }
-  .doboz { border: 1px solid var(--vonal); border-radius: 8px; background: var(--kartya); margin: 8px 0; padding: 10px 12px; }
+  .doboz { border: 1px solid var(--vonal); border-radius: 8px; background: var(--kartya); margin: 6px 0; padding: 7px 12px; }
   .doboz.ki { opacity: .6; }
   .doboz .fejsor { margin-bottom: 4px; }
   .jel { width: 62px !important; font-weight: 600; }
   .vag { display: inline-flex; border: 1px solid var(--vonal); border-radius: 6px; overflow: hidden; }
-  .vag button { border: 0; border-radius: 0; padding: 3px 9px; }
+  .vag button { border: 0; border-radius: 0; padding: 2px 9px; }
   .vag button + button { border-left: 1px solid var(--vonal); }
   .vag button.akt { background: var(--kiemelt); color: #fff; }
   @media (prefers-color-scheme: dark) { .vag button.akt:not(.aut) { color: #10241a; } }
   .vag button.aut { background: transparent; color: var(--kiemelt); font-weight: 600; box-shadow: inset 0 0 0 1px var(--kiemelt); }
-  .kerd { display: grid; grid-template-columns: 1fr minmax(170px, 46%); gap: 4px 14px; padding: 7px 0; border-bottom: 1px solid var(--vonal); align-items: start; }
-  .kerd input[type=text] { margin-top: 5px; }
+  .kerd { display: grid; grid-template-columns: 1fr minmax(170px, 50%); gap: 2px 14px; padding: 2px 0; border-bottom: 1px solid var(--vonal); align-items: center; }
+  .kerd > div > div { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: center; } .kerd .halv { display: inline; } .kerd > div:first-child > .halv { margin-left: 8px; }
+  .kerd input[type=text] { margin-top: 3px; }
   .valassz { color: var(--figy); }
   .kepek { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
   .kepek img, .bor { width: 100%; border: 1px solid var(--vonal); border-radius: 6px; display: block; background: #fff; }
   .bor { max-height: 220px; object-fit: contain; }
-  .ell { display: flex; gap: 9px; padding: 7px 0; border-bottom: 1px solid var(--vonal); align-items: baseline; }
+  .ell { display: flex; gap: 8px; padding: 2px 0; border-bottom: 1px solid var(--vonal); align-items: baseline; }
   .ell .pont { position: relative; top: -1px; }
   .ell .b { flex: 1; }
-  .rj { margin: 12px 0; } .rj h2 { margin-top: 0; } .rj summary { cursor: pointer; padding: 6px 0; color: var(--halvany); } .rj .ell input { margin-top: 2px; }
+  .rj { margin: 0; } .ell > button:not(.link) { padding: 1px 8px; } .rj h2 { margin-top: 0; } .rj summary { cursor: pointer; padding: 3px 0; color: var(--halvany); } .rj .ell input { margin-top: 2px; }
   .tvlap { max-width: 1180px; margin: 0 auto; }
   .tvkod { margin: 14px 0; }
   .tvkod h3 { margin: 0 0 2px; font-size: 14px; }
   .tvkod h3 .halv { font-weight: 400; font-size: 12px; margin-left: 6px; }
-  .tvsor { display: flex; gap: 9px; padding: 7px 0; border-bottom: 1px solid var(--vonal); align-items: baseline; }
+  .tvsor { display: flex; gap: 8px; padding: 1px 4px; border-bottom: 1px solid var(--vonal); align-items: baseline; }
+  .tvsor:hover, .esor:hover { background: var(--folt); }
+  .tvsor > .b, .esor > .b { cursor: pointer; } .tvsor .egy { display: flex; gap: 10px; } .tvsor .egy b { flex: 0 0 auto; max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tvsor .egy span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tvsor .tobb { display: none; padding: 2px 0 4px; } .tvsor.nyitva .tobb { display: block; } .tvsor.nyitva .egy span { display: none; } .tvsor.nyitva .egy b { white-space: normal; max-width: none; }
+  .tvsor button:not(.link) { padding: 1px 8px; }
+  .esor { display: flex; gap: 8px; padding: 2px 4px; border-bottom: 1px solid var(--vonal); align-items: baseline; } .esor .b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .esor.nyitva .b { white-space: normal; } .esor .halv { margin-left: 8px; } .esor > button { padding: 1px 8px; flex: none; } .esor .pont { position: relative; top: -1px; }
   .tvsor .pont { flex: none; }
   .tvsor .b { flex: 1; min-width: 0; line-height: 1.45; }
   .tvsor .tvjav { color: var(--kiemelt); }
