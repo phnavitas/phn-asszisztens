@@ -104,8 +104,8 @@ function GdTipp (lay, tip) {
 function GdSzer (e) { return Gd ().szerep[e.lay] || GdTipp (e.lay, e.tip); }
 function GdElemek () { return [].concat.apply ([], Gd ().fajlok.map (function (f) { return (gdAll.adat[f.ut] || { el: [] }).el; })); }
 // Zárt telkek a határvonalak hálójából. A vonalak metszéspontnál, ráfutásnál is összekapcsolódnak; tűrés 3 cm
-function GdLapok (szak) {
-  var TUR = 0.03, C = 10, racs = {}, pont = [], prac = {};
+function GdLapok (szak, tur, kicsi) {
+  var TUR = tur || 0.03, C = 10, racs = {}, pont = [], prac = {};
   function Pt (x, y) { var a = Math.floor (x / 0.1), b = Math.floor (y / 0.1); for (var i = -1; i < 2; i++) for (var j = -1; j < 2; j++) { var l = prac[(a + i) + '|' + (b + j)]; if (l) for (var k = 0; k < l.length; k++) if (Tav (pont[l[k]], [x, y]) < TUR) return l[k]; } pont.push ([x, y]); (prac[a + '|' + b] = prac[a + '|' + b] || []).push (pont.length - 1); return pont.length - 1; }
   var S = []; szak.forEach (function (s) { if (Tav (s[0], s[1]) < TUR) return; S.push ({ a: s[0], b: s[1], v: [] }); }); S.forEach (function (s, i) { var x0 = Math.floor (Math.min (s.a[0], s.b[0]) / C - 0.01), x1 = Math.floor (Math.max (s.a[0], s.b[0]) / C + 0.01), y0 = Math.floor (Math.min (s.a[1], s.b[1]) / C - 0.01), y1 = Math.floor (Math.max (s.a[1], s.b[1]) / C + 0.01); s.c = [x0, x1, y0, y1]; for (var x = x0; x <= x1; x++) for (var y = y0; y <= y1; y++) (racs[x + '|' + y] = racs[x + '|' + y] || []).push (i); });
   S.forEach (function (s, i) {
@@ -120,7 +120,7 @@ function GdLapok (szak) {
   // zsákutcák le, különben a kerületbe ki-be futó vonal kerülne
   var sor = []; sz.forEach (function (l, i) { if (l && l.length === 1) sor.push (i); }); while (sor.length) { var i = sor.pop (); if (!sz[i] || sz[i].length !== 1) continue; var j = sz[i][0]; sz[i] = []; sz[j] = sz[j].filter (function (x) { return x !== i; }); if (sz[j].length === 1) sor.push (j); }
   sz.forEach (function (l, a) { if (l) l.sort (function (x, y) { return Math.atan2 (pont[x][1] - pont[a][1], pont[x][0] - pont[a][0]) - Math.atan2 (pont[y][1] - pont[a][1], pont[y][0] - pont[a][0]); }); });
-  var lap = []; sz.forEach (function (l, a) { (l || []).forEach (function (b) { if (el[a + '|' + b]) return; var g = [], p = a, q = b, or = 0; do { el[p + '|' + q] = 1; g.push (pont[p]); var m = sz[q], k = m.indexOf (p), r = m[(k + m.length - 1) % m.length]; p = q; q = r; } while ((p !== a || q !== b) && ++or < 100000); var t = AvTer (g); if (t > 5) lap.push ({ p: g, ter: t }); }); });
+  var lap = []; sz.forEach (function (l, a) { (l || []).forEach (function (b) { if (el[a + '|' + b]) return; var g = [], p = a, q = b, or = 0; do { el[p + '|' + q] = 1; g.push (pont[p]); var m = sz[q], k = m.indexOf (p), r = m[(k + m.length - 1) % m.length]; p = q; q = r; } while ((p !== a || q !== b) && ++or < 100000); var t = AvTer (g); if (t > (kicsi || 5)) lap.push ({ p: g, ter: t }); }); });
   return lap.sort (function (x, y) { return x.ter - y.ter; });
 }
 function GdHrszE (s) { return /^\(?\s*0?\d{1,6}(\s*\/\s*\d{1,5}){0,2}(\s*\/\s*[A-Z])?\s*\)?$/.test (s); }
@@ -157,6 +157,7 @@ function GdIlleszt (E, M) {
 }
 function GdKozos (par) { var n = par.length, a = [0, 0], b = [0, 0]; par.forEach (function (p) { a[0] += p[0][0] / n; a[1] += p[0][1] / n; b[0] += p[1][0] / n; b[1] += p[1][1] / n; }); var s = 0, c = 0; par.forEach (function (p) { var x = p[1][0] - b[0], y = p[1][1] - b[1], X = p[0][0] - a[0], Y = p[0][1] - a[1]; c += x * X + y * Y; s += x * Y - y * X; }); return { fi: Math.atan2 (s, c), E: a, M: b }; }
 function GdFriss () {
+  TtFriss ();
   var st = Gd (), t = GdTelek (), mt = GdModellTelek (); gdAll.ill = null; gdAll.kep = null; if (!t) { st.telek = null; return; }
   st.telek = AvSorrend (AvTisztit (t.p), 0); st.ter = t.ter; st.hrsz = t.hrsz || (st.kereso ? st.kereso.telek.hrsz : ''); if (!st.mag) st.mag = AvBelso ({ p: t.p, ly: [] });
   // szomszédok: amelyik teleknek van közös, legalább 0,5 m-es határa vagy sarka a telekkel
@@ -214,6 +215,7 @@ function GdRajz (lep, kepre) {
     if (e.t === 'v') { var p = e.p.map (T), n = p.length, l = null; if (e.zart) p.push (p[0]), n++; for (var i = 0; i < n - 1; i++) { var v = Vag (p[i], p[i + 1]); if (!v) { if (l) { r.Vo (l, GD_MM[s], { sz: sz }); l = null; } continue; } if (!l || v[0] > 0) { if (l) r.Vo (l, GD_MM[s], { sz: sz }); l = [v[2]]; } l.push (v[3]); if (v[1] < 1) { r.Vo (l, GD_MM[s], { sz: sz }); l = null; } } if (l) r.Vo (l, GD_MM[s], { sz: sz }); }
     else { var q = T ([e.x, e.y]); if (q[0] < b[0] || q[0] > b[2] || q[1] < b[1] || q[1] > b[3]) return; if (e.t === 'p') { if (!e.blk) { var d = 0.5 * mm; r.Vo ([[q[0] - d, q[1]], [q[0] + d, q[1]]], 0.1, { sz: sz }); r.Vo ([[q[0], q[1] - d], [q[0], q[1] + d]], 0.1, { sz: sz }); } } else { var f = (e.r - (st.tr ? st.tr.fi : 0)) * 180 / Math.PI; f = ((f + 180) % 360 + 360) % 360 - 180; r.Sz (q[0] - Math.sin (f * Math.PI / 180) * e.m / 2, q[1] + Math.cos (f * Math.PI / 180) * e.m / 2, e.s, Math.max (kepre ? 0.1 : 1, Math.min (4, e.m / mm)), { sz: sz, h: e.ig || 'b', r: Math.round (f * 100) / 100 }); } }
   });
+  TtRajz (r, b);
   if (tl) { r.Zart (tl, 0.5); if (kepre) { tl.forEach (function (p, i) { r.Kor (p, 0.5, 0.18, { tele: 1 }); r.Cimke (p, 'T' + (i + 1), 2.4, AvIranyKi (tl, i), { f: 1 }); }); } }
   AvEszak (r, b[2] - 12 * mm, b[3] - 12 * mm, Math.PI / 2 - (st.tr && tl ? st.tr.fi : 0));
   r.Resz (b); r.b = b; return r;
@@ -237,6 +239,7 @@ function GdTerv () { // a modellből rajzolt tartalom, modellkoordinátában: [f
   if (a.hely) Be ('PHN_EPITESI_HELY', 30, [a.hely]);
   if (l.length) { var lg = AvLoggias (a, l), f = l.filter (function (s) { return s.szerep === 'felett'; }); Be ('PHN_BEEPITETT_TERULET', 1, Gy (lg.fel)); if (f[0]) Be ('PHN_EPULET_FOLDSZINT', 3, Gy (f[0].kont)); l.filter (function (s) { return s.szerep === 'alatt'; }).forEach (function (s) { Be ('PHN_TEREPSZINT_ALATT', 8, Gy (s.kont)); }); f.slice (1).forEach (function (s, i) { Be ('PHN_SZINT_' + (i + 1), 9, Gy (s.kont)); }); }
   AvFeluletek ().forEach (function (x) { if (x.szerep !== 'nem') Be (x.szerep === 'zold' ? 'PHN_ZOLDFELULET' : 'PHN_BURKOLAT', x.szerep === 'zold' ? 94 : 252, [].concat.apply ([], x.l.map (function (e) { return [e.p].concat (e.ly || []); }))); });
+  TtKesz ().forEach (function (o) { if (!o.T.baj) ki.push ({ lay: o.a.jova ? 'PHN_TETOIDOM' : 'PHN_TETOIDOM_BECSULT', szin: o.a.jova ? 12 : 252, gy: [], v: o.T.von.concat (o.T.P.map (function (p, i) { return [p, o.T.P[(i + 1) % o.T.P.length]]; })) }); });
   var kz = AvKituzKontur (AvAll ('kituzes').mi === 'fal' ? 'fal' : 'alap'), n = 0, pt = []; kz.forEach (function (k) { [k.p].concat (k.ly).forEach (function (g) { g.forEach (function (p) { pt.push ({ p: p, s: String (++n) }); }); }); }); if (pt.length) ki.push ({ lay: 'PHN_KITUZES', szin: 6, pt: pt }); return ki;
 }
 function GdDxf () {
@@ -249,7 +252,7 @@ function GdDxf () {
   function Poli (p, zart, ln) { p.forEach (K); if (p.length === 2 && !zart) { C (0, 'LINE'); C (8, ln); C (10, N (p[0][0])); C (20, N (p[0][1])); C (30, N (p[0][2] || 0)); C (11, N (p[1][0])); C (21, N (p[1][1])); C (31, N (p[1][2] || 0)); return; } var z0 = p[0][2] || 0, d3 = p.some (function (q) { return Math.abs ((q[2] || 0) - z0) > 1e-6; }); C (0, 'POLYLINE'); C (8, ln); C (66, 1); C (10, '0.0'); C (20, '0.0'); C (30, d3 ? '0.0' : N (z0)); C (70, (zart ? 1 : 0) + (d3 ? 8 : 0)); p.forEach (function (q) { C (0, 'VERTEX'); C (8, ln); C (10, N (q[0])); C (20, N (q[1])); C (30, N (q[2] || 0)); if (d3) C (70, 32); }); C (0, 'SEQEND'); C (8, ln); }
   function Szov (x, y, z, s, m, r, ig, ln) { K ([x, y]); C (0, 'TEXT'); C (8, ln); C (10, N (x)); C (20, N (y)); C (30, N (z || 0)); C (40, N (m)); C (1, S (s)); C (50, N (r * 180 / Math.PI)); if (ig === 'k' || ig === 'j') { C (72, ig === 'k' ? 1 : 2); C (11, N (x)); C (21, N (y)); C (31, N (z || 0)); } }
   el.forEach (function (e) { var ln = L (e.lay); if (e.t === 'v') Poli (e.p, e.zart, ln); else if (e.t === 's') Szov (e.x, e.y, e.z, e.s, e.m, e.r, e.ig, ln); else if (!e.blk) { K ([e.x, e.y]); C (0, 'POINT'); C (8, ln); C (10, N (e.x)); C (20, N (e.y)); C (30, N (e.z || 0)); } });
-  terv.forEach (function (t) { (t.gy || []).forEach (function (g) { if (g.length > 2) Poli (g.map (function (p) { return GdKi (p); }), true, t.lay); }); (t.pt || []).forEach (function (q) { var p = GdKi (q.p); K (p); C (0, 'POINT'); C (8, t.lay); C (10, N (p[0])); C (20, N (p[1])); C (30, '0.0'); Szov (p[0] + 0.3, p[1] + 0.3, 0, q.s, 0.6, 0, 'b', t.lay); }); });
+  terv.forEach (function (t) { (t.v || []).forEach (function (v) { Poli ([GdKi (v[0]), GdKi (v[1])], false, t.lay); }); (t.gy || []).forEach (function (g) { if (g.length > 2) Poli (g.map (function (p) { return GdKi (p); }), true, t.lay); }); (t.pt || []).forEach (function (q) { var p = GdKi (q.p); K (p); C (0, 'POINT'); C (8, t.lay); C (10, N (p[0])); C (20, N (p[1])); C (30, '0.0'); Szov (p[0] + 0.3, p[1] + 0.3, 0, q.s, 0.6, 0, 'b', t.lay); }); });
   var test = o; o = fej; if (!isFinite (b[0])) b = [0, 0, 1, 1];
   C (0, 'SECTION'); C (2, 'HEADER'); C (9, '$ACADVER'); C (1, 'AC1009'); C (9, '$INSBASE'); C (10, '0.0'); C (20, '0.0'); C (30, '0.0'); C (9, '$EXTMIN'); C (10, N (b[0])); C (20, N (b[1])); C (30, '0.0'); C (9, '$EXTMAX'); C (10, N (b[2])); C (20, N (b[3])); C (30, '0.0'); C (0, 'ENDSEC');
   C (0, 'SECTION'); C (2, 'TABLES'); C (0, 'TABLE'); C (2, 'LTYPE'); C (70, 1); C (0, 'LTYPE'); C (2, 'CONTINUOUS'); C (70, 64); C (3, 'Solid line'); C (72, 65); C (73, 0); C (40, '0.0'); C (0, 'ENDTAB'); var ln2 = Object.keys (lay); C (0, 'TABLE'); C (2, 'LAYER'); C (70, ln2.length + 1); if (ln2.indexOf ('0') < 0) { C (0, 'LAYER'); C (2, '0'); C (70, 0); C (62, 7); C (6, 'CONTINUOUS'); } ln2.forEach (function (n) { C (0, 'LAYER'); C (2, L (n)); C (70, 0); C (62, lay[n]); C (6, 'CONTINUOUS'); }); C (0, 'ENDTAB'); C (0, 'ENDSEC');

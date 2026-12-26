@@ -307,14 +307,14 @@ function TrBlokkok () {
 // --- Felület ------------------------------------------------------------------------------------------------------------------------------
 var TR_METSZJEL = 'Halvány szürke: elmetszett födém és fal, a nyílások jelölése nélkül. Szaggatott: meglévő terep. Folytonos: tervezett terep, vékonyabban az épület alatt a kiemelés alsó síkja.';
 var TR_LISTAK = [['terepmind', 'terep'], ['zonak', 'zónák'], ['fodemek', 'födémek'], ['falak', 'falak'], ['hatarok', 'telekhatár'], ['szintkotak', 'szintkóták']];
-function TrLatszik () { return akt === 'tereprend' || akt === 'geod' || !!AV_TERV[akt]; }
+function TrLatszik () { return akt === 'tereprend' || akt === 'geod' || akt === 'kornyezo' || !!AV_TERV[akt]; }
 function TrIndit () {
   if (!window.MLE.GeometriaResz) return Promise.resolve ();
   var futas = ++trAll.futas, uj = {}, i = 0; trAll.fut = true; trAll.uzenet = ''; trAll.halad = ''; if (TrLatszik ()) SzerkRajz ();
   function Halad (s) { trAll.halad = s; if ($ ('trHalad')) $ ('trHalad').textContent = s; }
   function Adag (k, cim, tol) { return futas !== trAll.futas ? Promise.resolve () : window.MLE.GeometriaResz (k + '|' + tol).then (function (j) { j = JSON.parse (j); uj[k] = (uj[k] || []).concat (j.elemek); if (j.eszak != null) uj.eszak = j.eszak; Halad (cim + (j.kov < 0 ? '' : ' ' + j.kov + ' / ' + j.ossz)); return Szunet ().then (function () { return j.kov < 0 ? null : Adag (k, cim, j.kov); }); }); }
   function Kov () { if (futas !== trAll.futas || i >= TR_LISTAK.length) return Promise.resolve (); var x = TR_LISTAK[i++]; return Adag (x[0], x[1], 0).then (Kov); }
-  return Kov ().then (function () { if (futas !== trAll.futas) return; uj.terepmind = uj.terepmind.filter (function (t) { return t.p3 && t.p3.length > 2; }); terepAdat = uj; Halad ('számolás'); return Szunet ().then (Szunet).then (function () { if (futas === trAll.futas) AV_TERV[akt] ? AvUjra (akt) : akt === 'geod' ? null : TrUjra (); }); })
+  return Kov ().then (function () { if (futas !== trAll.futas) return; uj.terepmind = uj.terepmind.filter (function (t) { return t.p3 && t.p3.length > 2; }); terepAdat = uj; Halad ('számolás'); return Szunet ().then (Szunet).then (function () { if (futas === trAll.futas) AV_TERV[akt] ? AvUjra (akt) : akt === 'geod' || akt === 'kornyezo' ? null : TrUjra (); }); })
     .catch (function () { if (futas === trAll.futas) { terepAdat = null; trAll.uzenet = 'A terep adatai nem olvashatók a modellből.'; } }).then (function () { if (futas !== trAll.futas) return; trAll.fut = false; if (TrLatszik ()) SzerkRajz (); });
 }
 // Szerep vagy metszethely változása után; a mentett eredmény csak jó számításnál cserélődik

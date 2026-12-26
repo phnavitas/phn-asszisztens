@@ -11,6 +11,7 @@ namespace TerepRajz {
 // param: projekt sorszáma, sortörés, JSON: { lap, nev, lep, k: kitöltések, v: vonalak, t: szövegek } (lásd MuleirasTerep.js, TrRajzAdat)
 // vissza: { lap, uj, db, hiba, torolt, retegnev } vagy "#kód|adat"
 GS::UniString Rajzol (const GS::UniString& param);
+GS::UniString Tomegek (const GS::UniString& param);
 
 }
 

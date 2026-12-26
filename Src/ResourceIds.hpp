@@ -20,5 +20,6 @@
 #define ID_TEREP_JS			121
 #define ID_AUTO_JS			122
 #define ID_GEOD_JS			123
+#define ID_TETO_JS			124
 
 #endif

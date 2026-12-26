@@ -61,6 +61,10 @@
 	"MuleirasGeod.js"
 }
 
+'DATA' ID_TETO_JS "Kornyezo epuletek" {
+	"MuleirasTeto.js"
+}
+
 'DATA' ID_JOG_JS "Jogszabalyi hivatkozasok" {
 	"MuleirasJog.js"
 }

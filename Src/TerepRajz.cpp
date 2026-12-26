@@ -4,7 +4,9 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "document.h"
@@ -511,6 +513,216 @@ GS::UniString Rajzol (const GS::UniString& param)
 	w.Int (torolt);
 	w.Key ("reteg");
 	w.String (k.retegNev.c_str (), (rapidjson::SizeType) k.retegNev.size ());
+	w.EndObject ();
+	return GS::UniString (sb.GetString (), CC_UTF8);
+}
+
+// --- Környező épületek: egyszerű morph tömegek az alaprajzra ------------------------------------------------------------------------
+// A Morph eszköz alapbeállítású fóliájára kerülnek; csak a saját, felhasználói adattal jelölt morphokat cseréli.
+
+static const char* const TomegJel = "PHN-TOMEG";
+
+static GSErrCode Jelol (const API_Guid& g, const char* jel)
+{
+	API_Elem_Head fej = {};
+	fej.guid = g;
+	API_ElementUserData u = {};
+	const GSSize n = (GSSize) std::strlen (jel) + 1;
+	u.dataVersion = 1;
+	u.platformSign = GS::Act_Platform_Sign;
+	u.dataHdl = BMhAllClear (n);
+	if (u.dataHdl == nullptr)
+		return APIERR_MEMFULL;
+	std::memcpy (*u.dataHdl, jel, (size_t) n);
+	const GSErrCode err = ACAPI_Element_SetUserData (&fej, &u);
+	BMKillHandle (&u.dataHdl);
+	return err;
+}
+
+static bool Jelolt (const API_Guid& g, const char* jel)
+{
+	API_Elem_Head fej = {};
+	fej.guid = g;
+	API_ElementUserData u = {};
+	const GSErrCode err = ACAPI_Element_GetUserData (&fej, &u);
+	const GSSize n = (GSSize) std::strlen (jel) + 1;
+	const bool ez = err == NoError && u.dataHdl != nullptr && BMGetHandleSize (u.dataHdl) >= n && std::memcmp (*u.dataHdl, jel, (size_t) n) == 0;
+	if (u.dataHdl != nullptr)
+		BMKillHandle (&u.dataHdl);
+	return ez;
+}
+
+// Test a csúcsokból és a lapokból; a közös él mindkét lapban ugyanaz, ellentétes irányban
+static bool TestEpit (const rapidjson::Value& v, bool vanFelulet, API_AttributeIndex felulet, API_ElementMemo& memo)
+{
+	const rapidjson::Value* cs = Tomb (v, "cs");
+	const rapidjson::Value* lap = Tomb (v, "lap");
+	if (cs == nullptr || lap == nullptr || cs->Size () < 4 || lap->Size () < 4)
+		return false;
+	void* test = nullptr;
+	if (ACAPI_Body_Create (nullptr, nullptr, &test) != NoError || test == nullptr)
+		return false;
+	bool ok = true;
+	std::vector<UInt32> csucs;
+	for (rapidjson::SizeType i = 0; ok && i < cs->Size (); ++i) {
+		const rapidjson::Value& p = (*cs)[i];
+		UInt32 ix = 0;
+		ok = p.IsArray () && p.Size () == 3 && p[0u].IsNumber () && p[1u].IsNumber () && p[2u].IsNumber ();
+		if (ok) {
+			const API_Coord3D c = { p[0u].GetDouble (), p[1u].GetDouble (), p[2u].GetDouble () };
+			ok = ACAPI_Body_AddVertex (test, c, ix) == NoError;
+			csucs.push_back (ix);
+		}
+	}
+	std::map<std::pair<UInt32, UInt32>, Int32> elek;
+	API_OverriddenAttribute anyag = {};
+	if (vanFelulet)
+		anyag = felulet;
+	for (rapidjson::SizeType i = 0; ok && i < lap->Size (); ++i) {
+		const rapidjson::Value& l = (*lap)[i];
+		ok = l.IsArray () && l.Size () >= 3;
+		GS::Array<Int32> sor;
+		for (rapidjson::SizeType j = 0; ok && j < l.Size (); ++j) {
+			const rapidjson::Value& a = l[j];
+			const rapidjson::Value& b = l[(j + 1) % l.Size ()];
+			ok = a.IsUint () && b.IsUint () && a.GetUint () < csucs.size () && b.GetUint () < csucs.size ();
+			if (!ok)
+				break;
+			const UInt32 x = csucs[a.GetUint ()], y = csucs[b.GetUint ()];
+			const auto van = elek.find ({ y, x });
+			if (van != elek.end ()) {
+				sor.Push (-van->second);
+				continue;
+			}
+			Int32 e = 0;
+			ok = ACAPI_Body_AddEdge (test, x, y, e) == NoError;
+			elek[{ x, y }] = e;
+			sor.Push (e);
+		}
+		UInt32 ix = 0;
+		ok = ok && ACAPI_Body_AddPolygon (test, sor, 0, anyag, ix) == NoError;
+	}
+	ok = ok && ACAPI_Body_Finish (test, &memo.morphBody, &memo.morphMaterialMapTable) == NoError;
+	ACAPI_Body_Dispose (&test);
+	return ok;
+}
+
+GS::UniString Tomegek (const GS::UniString& param)
+{
+	const std::string s = Utf8 (param);
+	const size_t jel = s.find ('\n');
+	if (jel == std::string::npos)
+		return GS::UniString ("#hibas");
+	if (std::atoi (s.substr (0, jel).c_str ()) != Muleiras::ProjektSorszam ())
+		return GS::UniString ("#masik_projekt");
+	rapidjson::Document d;
+	d.Parse (s.c_str () + jel + 1);
+	const rapidjson::Value* l = !d.HasParseError () && d.IsObject () ? Tomb (d, "l") : nullptr;
+	if (l == nullptr || l->Size () == 0)
+		return GS::UniString ("#hibas");
+
+	API_WindowInfo ablak = {};
+	ablak.typeID = APIWind_FloorPlanID;
+	const GSErrCode valt = ACAPI_Window_ChangeWindow (&ablak);
+	API_DatabaseInfo most = {};
+	if (ACAPI_Database_GetCurrentDatabase (&most) != NoError || most.typeID != APIWind_FloorPlanID)
+		return Hiba ("#valtas", valt);
+
+	API_Element alap = {};
+	alap.header.type = API_MorphID;
+	GSErrCode err = ACAPI_Element_GetDefaults (&alap, nullptr);
+	if (err != NoError)
+		return Hiba ("#rajz", err);
+	GS::UniString retegNev;
+	API_Attribute reteg = {};
+	reteg.header.typeID = API_LayerID;
+	reteg.header.index = alap.header.layer;
+	reteg.header.uniStringNamePtr = &retegNev;
+	if (ACAPI_Attribute_Get (&reteg) != NoError || (reteg.header.flags & (APILay_Hidden | APILay_Locked)) != 0)
+		return GS::UniString ("#reteg");
+
+	// fehér felület a meglévők közül; ha nincs, az építőanyagé marad
+	bool vanFelulet = false;
+	API_AttributeIndex felulet = {};
+	ACAPI_Attribute_EnumerateAttributesByType (API_MaterialID, [&] (API_Attribute& a) {
+		if (vanFelulet)
+			return;
+		GS::UniString nev;
+		API_Attribute b = {};
+		b.header.typeID = API_MaterialID;
+		b.header.index = a.header.index;
+		b.header.uniStringNamePtr = &nev;
+		if (ACAPI_Attribute_Get (&b) == NoError && b.material.transpPc == 0 && b.material.texture.status == 0 && (Tartalmaz (nev, "feh\xC3\xA9r") || Tartalmaz (nev, "white"))) {
+			felulet = a.header.index;
+			vanFelulet = true;
+		}
+	});
+
+	int db = 0, hiba = 0, torolt = 0;
+	GSErrCode elsoHiba = NoError;
+	err = ACAPI_CallUndoableCommand (GS::UniString ("PHN Asszisztens: k\xC3\xB6rnyez\xC5\x91 \xC3\xA9p\xC3\xBCletek", CC_UTF8), [&] () -> GSErrCode {
+		GS::Array<API_Guid> osszes, regi;
+		ACAPI_Element_GetElemList (API_MorphID, &osszes);
+		for (const API_Guid& g : osszes) {
+			if (Jelolt (g, TomegJel))
+				regi.Push (g);
+		}
+		if (!regi.IsEmpty ()) {
+			const GSErrCode e = ACAPI_Element_Delete (regi);
+			if (e != NoError)
+				return e;
+			torolt = (int) regi.GetSize ();
+		}
+		for (rapidjson::SizeType i = 0; i < l->Size (); ++i) {
+			API_Element e = alap;
+			API_ElementMemo memo = {};
+			GSErrCode h = (*l)[i].IsObject () && TestEpit ((*l)[i], vanFelulet, felulet, memo) ? NoError : APIERR_BADPARS;
+			if (h == NoError) {
+				for (double& t : e.morph.tranmat.tmx)
+					t = 0.0;
+				e.morph.tranmat.tmx[0] = e.morph.tranmat.tmx[5] = e.morph.tranmat.tmx[10] = 1.0;		// a csúcsok abszolút helyzetben vannak
+				e.morph.bodyType = APIMorphBodyType_SolidBody;
+				e.morph.edgeType = APIMorphEdgeType_HardVisibleEdge;
+				if (vanFelulet)
+					e.morph.material = felulet;
+				h = ACAPI_Element_Create (&e, &memo);
+				if (h == NoError) {
+					h = Jelol (e.header.guid, TomegJel);
+					if (h != NoError) {
+						GS::Array<API_Guid> ez;
+						ez.Push (e.header.guid);
+						ACAPI_Element_Delete (ez);
+					}
+				}
+			}
+			ACAPI_DisposeElemMemoHdls (&memo);
+			if (h == NoError)
+				++db;
+			else {
+				++hiba;
+				if (elsoHiba == NoError)
+					elsoHiba = h;
+			}
+		}
+		return db == 0 ? (elsoHiba != NoError ? elsoHiba : APIERR_GENERAL) : NoError;		// hiba esetén az előző tömegek is megmaradnak
+	});
+	if (err != NoError)
+		return Hiba ("#rajz", err);
+
+	rapidjson::StringBuffer sb;
+	rapidjson::Writer<rapidjson::StringBuffer> w (sb);
+	const std::string rn = Utf8 (retegNev);
+	w.StartObject ();
+	w.Key ("db");
+	w.Int (db);
+	w.Key ("torolt");
+	w.Int (torolt);
+	w.Key ("hiba");
+	w.Int (hiba);
+	w.Key ("kod");
+	w.Int ((int) elsoHiba);
+	w.Key ("reteg");
+	w.String (rn.c_str (), (rapidjson::SizeType) rn.size ());
 	w.EndObject ();
 	return GS::UniString (sb.GetString (), CC_UTF8);
 }
