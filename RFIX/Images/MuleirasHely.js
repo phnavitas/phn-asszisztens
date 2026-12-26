@@ -9,8 +9,10 @@ function EhUtE (t) { return !t || !!t.ut || /^\(/.test (t.hrsz || ''); }
 function EhLap (p) { return GdTelkek ().filter (function (t) { return p[0] >= t.tb[0] && p[0] <= t.tb[2] && p[1] >= t.tb[1] && p[1] <= t.tb[3] && BelulVan (p, t.p); })[0] || null; }
 // Egy telek utcai élei: a kifelé 0,7 m-re lévő pont közterületre esik; ha út is van felmérve, a felmérés széle nem számít
 function EhElek (P) { P = AvTisztit (AvTer (P) > 0 ? P : P.slice ().reverse ()); var van = GdTelkek ().some (function (t) { return EhUtE (t); }); return P.map (function (a, i) { var b = P[(i + 1) % P.length], h = Tav (a, b), k = [(b[1] - a[1]) / h, -(b[0] - a[0]) / h], m = [(a[0] + b[0]) / 2 + k[0] * 0.7, (a[1] + b[1]) / 2 + k[1] * 0.7], t = EhLap (m); return { a: a, b: b, h: h, k: k, i: i, ut: h > 0.3 && (t ? EhUtE (t) : !van), ut2: h > 0.3 && (!t || EhUtE (t) || !t.hrsz) }; }); }
+// Saroktelken az a főhomlokzat, amelyik utcával összesen hosszabb a közös határ; annak a leghosszabb szakasza
+function EhFo (l) { return l.map (function (x) { return [l.reduce (function (s, y) { return s + (x.k[0] * y.k[0] + x.k[1] * y.k[1] > 0.85 ? y.h : 0); }, 0), x]; }).sort (function (a, b) { return Math.abs (b[0] - a[0]) > 0.5 ? b[0] - a[0] : b[1].h - a[1].h; }).map (function (x) { return x[1]; })[0] || null; }
 function EhUtca () { // a telek utcai oldala: a leghosszabb összefüggő utcai szakasz, vagy amit a felhasználó választott
-  var st = EhSt (), g = Gd (); if (!g.telek) return null; var e = EhElek (g.telek), v = st.utca != null && st.utca !== '' ? e[Number (st.utca)] : null; if (v) return v; return e.filter (function (x) { return x.ut; }).sort (function (x, y) { return y.h - x.h; })[0] || null;
+  var st = EhSt (), g = Gd (); if (!g.telek) return null; var e = EhElek (g.telek), v = st.utca != null && st.utca !== '' ? e[Number (st.utca)] : null; if (v) return v; return EhFo (e.filter (function (x) { return x.ut; }));
 }
 function EhSor () { // { bal: [telek…], jobb: […] } az utcáról nézve, a telekhez legközelebbi elöl
   var ki = { bal: [], jobb: [] }, u = EhUtca (), g = Gd (), sajat = GdSajat (); if (!u || !sajat.length) return ki;

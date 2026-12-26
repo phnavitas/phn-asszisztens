@@ -7,7 +7,7 @@ function TkPk () { var v = Szam (AvAll ('ephely').pk); return isFinite (v) && v 
 function TkOldalak (a) {
   var st = AvAll ('ephely'), T = a.telek, n = T.length, mod = TkMod (), pk = TkPk (), ut = GdJo () ? (Gd ().utcai || []).map (GdBe) : [], kp = Kozep (T), H = { elo: Szam (A ('e_elo')), oldal: Szam (A ('e_oldal')), hatso: Szam (A ('e_hatso')) };
   var l = T.map (function (p, i) { var q = T[(i + 1) % n], h = Tav (p, q), k = [-(q[1] - p[1]) / h, (q[0] - p[0]) / h], m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; if (BelulVan ([m[0] + k[0] * 0.05, m[1] + k[1] * 0.05], T)) k = [-k[0], -k[1]]; return { i: i, a: p, b: q, h: h, k: k, m: m, nev: 'T' + (i + 1) + '–T' + ((i + 1) % n + 1), kezi: (st.el || {})[i] || {}, utca: ut.some (function (u) { return Tav (u, m) < 0.3; }) }; });
-  l.forEach (function (e) { e.t = e.kezi.t || (e.utca ? 'elo' : ''); }); var fo = l.filter (function (e) { return e.t === 'elo'; }).sort (function (x, y) { return y.h - x.h; })[0];
+  l.forEach (function (e) { e.t = e.kezi.t || (e.utca ? 'elo' : ''); }); var fo = EhFo (l.filter (function (e) { return e.t === 'elo'; }));
   l.forEach (function (e) { if (!e.t) e.t = fo && e.k[0] * fo.k[0] + e.k[1] * fo.k[1] < -0.7 ? 'hatso' : 'oldal'; e.jobb = fo ? (e.m[0] - kp[0]) * -fo.k[1] + (e.m[1] - kp[1]) * fo.k[0] > 0 : false; });
   // a 3 m-nél rövidebb törés a hosszabbik szomszédos oldallal egy kerthez tartozik
   l.forEach (function (e, i) { if (e.h >= 3 || e.kezi.t || e.utca) return; var x = l[(i + n - 1) % n], y = l[(i + 1) % n]; e.t = (x.h > y.h ? x : y).t; });
