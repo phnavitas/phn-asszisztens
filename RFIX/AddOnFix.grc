@@ -77,6 +77,10 @@
 	"MuleirasKozmu.js"
 }
 
+'DATA' ID_KEPFEL_JS "Kozmuterkep felismerese" {
+	"MuleirasKepfel.js"
+}
+
 'DATA' ID_JOG_JS "Jogszabalyi hivatkozasok" {
 	"MuleirasJog.js"
 }
