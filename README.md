@@ -114,3 +114,4 @@ Az ablak fülei: Projekt (adatlap, döntések, tervezők, Architools), Műleír�
 - 0.20.5: Méretarány és papírlap (A4–A0, csíklap, egyedi, fekvő vagy álló) minden automatikus terven, több lapra tördeléssel; a meglévő munkalap léptéke is követi.
 - 0.21.0: Geodézia nézet: a földmérő és az e-közmű DXF-je EOV-ból a terv rendszerébe forgatva, telek azonosítása, jóváhagyás, zárolt munkalap, helyszínrajz visszaírása EOV-ba (DXF).
 - 0.21.1: A helyrajzi számot és a szomszédokat közvetlenül a Lechner nyilvános keresője adja, Architools-belépés nélkül.
+- 0.21.2: A szomszéd helyrajzi számok lekérdezése telekoldalanként (a kereső a hosszabb vonalat visszautasítja).
