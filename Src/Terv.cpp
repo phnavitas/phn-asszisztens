@@ -412,8 +412,24 @@ static void Lepcso (Iro& w, const API_Element& e)
 		if (memo.stairTreads != nullptr) {
 			const UInt32 n = (UInt32) (BMGetPtrSize (reinterpret_cast<GSPtr> (memo.stairTreads)) / sizeof (API_StairTreadType));
 			int piheno = 0;
-			for (UInt32 i = 0; i < n; ++i)
-				piheno += memo.stairTreads[i].role == APISR_Landing ? 1 : 0;
+			// járólaponként a közepe, a szerepe (1 pihenő) és a sorszáma: ebből jönnek a karok és a pihenők
+			w.Key ("jl");
+			w.StartArray ();
+			for (UInt32 i = 0; i < n; ++i) {
+				const bool pih = memo.stairTreads[i].role == APISR_Landing;
+				piheno += pih ? 1 : 0;
+				API_Elem_Head fej = memo.stairTreads[i].head;
+				API_Box3D b = {};
+				if (ACAPI_Element_CalcBounds (&fej, &b) != NoError || b.xMax <= b.xMin || b.yMax <= b.yMin)
+					continue;
+				w.StartArray ();
+				w.Double (std::round ((b.xMin + b.xMax) * 500.0) / 1000.0);
+				w.Double (std::round ((b.yMin + b.yMax) * 500.0) / 1000.0);
+				w.Int (pih ? 1 : 0);
+				w.Int ((int) memo.stairTreads[i].sequenceNumber);
+				w.EndArray ();
+			}
+			w.EndArray ();
 			Egesz (w, "pihdb", piheno);
 		}
 		for (int o = 0; o < 2; ++o) {

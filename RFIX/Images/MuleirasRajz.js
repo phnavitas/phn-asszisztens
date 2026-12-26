@@ -277,7 +277,7 @@ function RjCsoport (cim, l, kulcs) {
   function Resz (n, r) { return r.length ? '<details' + (rjAll.nyit[kulcs + n] ? ' open' : '') + ' data-rj="' + Esc (kulcs + n) + '"><summary>' + n + ' (' + r.length + ')</summary>' + r.map (RjSor).join ('') + '</details>' : ''; }
   // egy lap egy sor: eltérés, szemmel nézendő, rendben; az eltéréses nyitva indul
   var hi = baj.filter (function (x) { return x.pont === 'hiany'; }).length, db = [baj.length ? '<span class="valassz">' + baj.length + ' eltérés</span>' : '', szem.length ? szem.length + ' szemmel nézendő' : '', jo.length + ' rendben'].filter (Boolean).join (' · ');
-  return [baj.length, '<div class="rj">' + Nyilo ('rj' + kulcs, '<span class="pont ' + (hi ? 'hiany' : baj.length ? 'figy' : 'ok') + '" style="display:inline-block;margin-right:7px"></span>' + Esc (cim), db, baj.map (RjSor).join ('') + Resz ('Szemmel nézd meg', szem) + Resz ('Rendben', jo), !!baj.length) + '</div>'];
+  return [baj.length, '<div class="rj">' + Nyilo ('rj' + kulcs, '<span class="pont ' + (hi ? 'hiany' : baj.length ? 'figy' : 'ok') + '" style="display:inline-block;margin-right:7px"></span>' + Esc (cim), db, baj.map (RjSor).join ('') + Resz ('Szemmel nézd meg', szem) + (keszRejt () ? '' : Resz ('Rendben', jo)), !!baj.length) + '</div>', szem.length];
 }
 function RjSzerk () {
   var m = TervMappa (), f = RjFazis (), h = Fejlec ('Tervlapok', 'A rajzok tartalma és a pecsét a kamarai szabályzat szerint.', 'Alapja: Magyar Építész Kamara, A tervdokumentációk tartalmi és formai követelményei I., hatályos 2025. június 1-től. Csak olvas, a terven nem módosít. Segédlet, a tervező felelősségét nem váltja ki.') +
@@ -289,7 +289,9 @@ function RjSzerk () {
   var g = [RjCsoport ('Megvan-e minden rajz', C ('kor'), 'kor'), RjCsoport ('Tervpecsét', C ('pecset'), 'pecset')];
   RjKeszlet ().forEach (function (x) { var r = C ('l:' + x.kulcs); if (r.length) g.push (RjCsoport (x.cim, r, x.kulcs)); });
   var ba = g.filter (function (x) { return x[0]; }), jo = g.filter (function (x) { return !x[0]; }), T = function (x) { return x[1]; };
-  h += (ba.length ? '<h2>Eltérés · ' + ba.length + '</h2>' + ba.map (T).join ('') : '') + (jo.length ? '<h2>Gépi vizsgálatnál nincs eltérés · ' + jo.length + '</h2>' + jo.map (T).join ('') : '');
+  h = h.replace ('<!--kesz-->', KeszKapcs (l.filter (function (x) { return x.pont === 'ok'; }).length));
+  if (keszRejt ()) jo = jo.filter (function (x) { return x[2]; });
+  h += (ba.length ? '<h2>Eltérés · ' + ba.length + '</h2>' + ba.map (T).join ('') : '') + (jo.length ? '<h2>' + (keszRejt () ? 'Szemmel nézendő · ' : 'Gépi vizsgálatnál nincs eltérés · ') + jo.length + '</h2>' + jo.map (T).join ('') : '');
   return h + '<div class="halv" style="margin-top:12px">Piros: hiányzik vagy eltér. Sárga: nem találom, nézd meg. A program a látható fóliákon lévő méretvonalakat, szintkótákat, zónákat, feliratokat és a tárgyak nevét keresi. A PDF-ként vagy képként betett rajzba nem lát bele.</div>';
 }
 function RjElfogad (kulcs, be) {

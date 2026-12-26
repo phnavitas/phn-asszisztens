@@ -308,7 +308,7 @@ function AvBeallNyilo (id, T0, st, e) {
   return h;
 }
 function AvSzerk (id) {
-  var T0 = AV_TERV[id], st = AvAll (id), e = avAll.er[id], h = '<div class="lapfej">' + Fejlec (T0.cim, T0.leiras, RAJZTUDNI) + '</div>';
+  var T0 = AV_TERV[id], st = AvAll (id), e = avAll.er[id], h = '<div class="lapfej">' + Fejlec (T0.cim, T0.leiras, RAJZTUDNI, T0.kesz ? T0.kesz (st, e) : null) + '</div>';
   if (trAll.fut) return h + '<p>A modell olvasása: <span id="trHalad">' + Esc (trAll.halad) + '</span></p><p class="halv">Közben dolgozhatsz az Archicadben.</p>';
   if (avAll.rajz[id]) h += '<div class="uzi">' + Esc (avAll.rajz[id]) + '</div>'; h += GdEltoltSzerk (); if (T0.fent) h += T0.fent (st, e);
   if (avAll.uzenet[id] || trAll.uzenet && !terepAdat) h += '<div class="uzi figy">' + Esc (avAll.uzenet[id] || trAll.uzenet) + '</div>';
