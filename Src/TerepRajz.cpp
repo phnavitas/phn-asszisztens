@@ -735,7 +735,7 @@ GS::UniString Tomegek (const GS::UniString& param)
 static const char* const KozmuJel = "PHN-KOZMU";
 static const char* const KozmuTargyNev = "PHN Kozmu mero 1";
 
-static bool Szakasz (API_LibPartSectionID mi, const char* szov)
+static bool Szakasz (decltype (API_LibPartSection::sectType) mi, const char* szov)
 {
 	API_LibPartSection s = {};
 	s.sectType = mi;
