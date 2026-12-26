@@ -142,6 +142,7 @@ function AvAlap () {
     return z.map (AvTisztit).filter (function (p) { return p.length > 2 && SokTer (p) > 20 && kp && BelulVan (kp, p); }).sort (function (a, b) { return SokTer (a) - SokTer (b); })[0] || null;
   }
   var a = { lent: lent, alap: alap, belso: belso, telek: Zart (/telek/i, /srafoz|felirat|méret/i), hely: Zart (/beépíthet|építési hely/i) }; a.ir = TrIrany (alap); if (a.telek) a.telek = AvSorrend (a.telek, 0);
+  a.mtelek = a.telek; if (A0.eszak0 === undefined) A0.eszak0 = A0.eszak == null ? null : A0.eszak; GdAlkalmaz (a); // jóváhagyott geodézia: onnan jön a telekhatár és az észak
   return A0.av = a;
 }
 function AvBalti () { var m = /(\d{2,4}(?:[.,]\d+)?)/.exec (A ('nullaszint') || ''); return m ? parseFloat (m[1].replace (',', '.')) : NaN; }
@@ -369,6 +370,7 @@ function AvTavolsagok (telek, epul) {
 // === Kitűzési terv ================================================================================================================
 // Két pontból (telek sarka ↔ EOV) eltolás és elforgatás, nyújtás nélkül. Vissza: { f (p) → [Y, X], ir: elforgatás, elt: méteres ellentmondás } vagy { baj }
 function AvEov (e, telek) {
+  if (GdJo ()) return { ir: Gd ().tr.fi, elt: 0, geod: true, f: GdKi };
   if (!e || !telek) return null; var a = telek[Number (e.a) - 1], b = telek[Number (e.b) - 1], A1 = [Szam (e.ay), Szam (e.ax)], B1 = [Szam (e.by), Szam (e.bx)]; if (![A1[0], A1[1], B1[0], B1[1]].every (isFinite)) return null;
   if (!a || !b || a === b) return { baj: 'Két különböző telekpontot válassz.' };
   if ([A1, B1].some (function (q) { return q[0] < 400000 || q[0] > 960000 || q[1] < 40000 || q[1] > 370000; })) return { baj: 'Az EOV Y 400 000 – 960 000, az X 40 000 – 370 000 közé esik. Nem cserélted fel a kettőt?' };
@@ -423,7 +425,7 @@ AV_TERV.kituzes = { cim: 'Kitűzési terv', ref: 'KT', fajl: 'Kituzesi_terv', le
     Object.keys (sik).filter (function (q) { return q !== legn; }).map (Number).sort (function (x, y) { return y - x; }).forEach (function (q) { szi.push (['Mélyítés alsó síkja', TrJel (q), AvMbf (q)]); }); tablak.push ({ cim: 'Szintek', sorok: szi, sz: [50, 20, 30] });
     var ter = k.reduce (function (s, x) { return s + x.ter; }, 0);
     megj.push ('Méretek méterben. A pontok számozása a bal felső saroktól, az óramutató járása szerint halad.');
-    megj.push (eov ? 'Az EOV-koordináták a T' + st.eov.a + ' és T' + st.eov.b + ' telekpontra illesztve; a két pont távolsága a modellben és az EOV-ban ' + F (eov.elt * 100, 1) + ' cm-rel tér el.' : 'A koordináták a modell saját rendszerében értendők. EOV-koordinátához a telek két töréspontjának EOV-értékét kell megadni.');
+    megj.push (eov && eov.geod ? 'Az EOV-koordináták a jóváhagyott geodéziai fájlból (' + Gd ().fajlok.filter (function (f) { return f.tip !== 'kozmu'; }).map (function (f) { return f.nev; }).join (', ') + ').' : eov ? 'Az EOV-koordináták a T' + st.eov.a + ' és T' + st.eov.b + ' telekpontra illesztve; a két pont távolsága a modellben és az EOV-ban ' + F (eov.elt * 100, 1) + ' cm-rel tér el.' : 'A koordináták a modell saját rendszerében értendők. EOV-koordinátához a telek két töréspontjának EOV-értékét kell megadni.');
     if (!eov && es != null) megj.push ('Az északjel a projekt beállításából jön.');
     if (TrNulla () == null) megj.push ('A modell szintkótáiból a ±0,00 helye nem egyértelmű, a szintek a modell nullájához értendők.');
     if (!tl) megj.push ('A modellben nincs zárt telekhatár. Rajzold meg vonallánccal egy „telek” szót tartalmazó nevű fólián, és a telekhatártól mért távolságok is megjelennek.');
@@ -435,7 +437,7 @@ AV_TERV.kituzes = { cim: 'Kitűzési terv', ref: 'KT', fajl: 'Kituzesi_terv', le
     var a = AvAlap (), e = st.eov || {}, h = '<div class="gsor"><span>Kitűzendő</span>' + AvVag ('mi', [['alap', 'Alaplemez széle'], ['fal', 'Legalsó szint falsíkja']], st.mi === 'fal' ? 'fal' : 'alap') + '</div>';
     if (!a.telek) return h;
     function Val (k) { return '<select data-av="eov.' + k + '" style="width:auto"><option value="">T…</option>' + a.telek.map (function (p, i) { return '<option value="' + (i + 1) + '"' + (String (e[k]) === String (i + 1) ? ' selected' : '') + '>T' + (i + 1) + '</option>'; }).join ('') + '</select>'; }
-    return h + '<h2>EOV-illesztés</h2><p class="halv">A telek két, egymástól távoli töréspontjának EOV-koordinátája a földmérőtől vagy az E-közmű / földhivatali térképről. Enélkül a jegyzék a modell saját koordinátáit adja.</p><div class="gsor">' + Val ('a') + ' Y ' + AvBe ('eov.ay', e.ay, { ph: '6xx xxx,xx', w: 110 }) + ' X ' + AvBe ('eov.ax', e.ax, { ph: '2xx xxx,xx', w: 110 }) + '</div><div class="gsor">' + Val ('b') + ' Y ' + AvBe ('eov.by', e.by, { ph: '6xx xxx,xx', w: 110 }) + ' X ' + AvBe ('eov.bx', e.bx, { ph: '2xx xxx,xx', w: 110 }) + '</div>' + (avAll.eov ? '<div class="uzi figy">' + Esc (avAll.eov) + '</div>' : '');
+    if (GdJo ()) return h + '<p class="halv">Az EOV-koordináták a jóváhagyott geodéziából jönnek (Geodézia nézet).</p>'; return h + '<h2>EOV-illesztés</h2><p class="halv">A telek két, egymástól távoli töréspontjának EOV-koordinátája a földmérőtől vagy az E-közmű / földhivatali térképről. Enélkül a jegyzék a modell saját koordinátáit adja.</p><div class="gsor">' + Val ('a') + ' Y ' + AvBe ('eov.ay', e.ay, { ph: '6xx xxx,xx', w: 110 }) + ' X ' + AvBe ('eov.ax', e.ax, { ph: '2xx xxx,xx', w: 110 }) + '</div><div class="gsor">' + Val ('b') + ' Y ' + AvBe ('eov.by', e.by, { ph: '6xx xxx,xx', w: 110 }) + ' X ' + AvBe ('eov.bx', e.bx, { ph: '2xx xxx,xx', w: 110 }) + '</div>' + (avAll.eov ? '<div class="uzi figy">' + Esc (avAll.eov) + '</div>' : '');
   } };
 
 // Beállítás módosítása: „a.b” útvonal is lehet; utána újraszámol a már beolvasott modellből

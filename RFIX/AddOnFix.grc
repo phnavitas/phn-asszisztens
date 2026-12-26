@@ -57,6 +57,10 @@
 	"MuleirasAuto.js"
 }
 
+'DATA' ID_GEOD_JS "Geodezia" {
+	"MuleirasGeod.js"
+}
+
 'DATA' ID_JOG_JS "Jogszabalyi hivatkozasok" {
 	"MuleirasJog.js"
 }

@@ -31,6 +31,7 @@ GS::UniString	AblakKep ();
 
 // Paraméter: "fájlnév\n<base64>"; mentés párbeszéddel, majd megnyitás. "" = siker, "#megse" = mégse
 GS::UniString	FajlMentes (const GS::UniString& param);
+GS::UniString	DxfBe (const GS::UniString& param);
 
 // Betűkészlet a Windows Fonts mappájából, base64 (csak előre megadott fájlnevek)
 // A megnyitott projekt sorszáma: ezzel szűrjük ki az előző projekthez tartozó, megkésett írásokat

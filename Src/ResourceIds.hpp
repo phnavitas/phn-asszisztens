@@ -19,5 +19,6 @@
 #define ID_JOG_JS			120
 #define ID_TEREP_JS			121
 #define ID_AUTO_JS			122
+#define ID_GEOD_JS			123
 
 #endif

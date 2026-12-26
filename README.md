@@ -112,3 +112,4 @@ Az ablak fülei: Projekt (adatlap, döntések, tervezők, Architools), Műleír�
 - 0.20.3: Zöldfelület nézet (`AV_TERV.zold`): a talajon a földszint körvonalán kívüli felület és az épület zöldtetői két külön rétegben (`AvZoldRacs`), foltonként számozva, a helyszínrajz koordinátáin; a beállításai közösek a Terület és beépítés nézettel (`beallTerv`).
 - 0.20.4: Idomtervek nézet (`AV_TERV.idom`): a beépített terület és minden szint körvonala teljes méretezéssel, bruttó és nettó területtel; a kis szintrajzok kikerültek a beépítésszámításból.
 - 0.20.5: Méretarány és papírlap (A4–A0, csíklap, egyedi, fekvő vagy álló) minden automatikus terven, több lapra tördeléssel; a meglévő munkalap léptéke is követi.
+- 0.21.0: Geodézia nézet: a földmérő és az e-közmű DXF-je EOV-ból a terv rendszerébe forgatva, telek azonosítása, jóváhagyás, zárolt munkalap, helyszínrajz visszaírása EOV-ba (DXF).

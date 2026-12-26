@@ -1018,7 +1018,7 @@ GS::UniString FajlMentes (const GS::UniString& param)
 	}
 	size_t pont = nev.rfind (L'.');
 	std::wstring kit = pont == std::wstring::npos ? std::wstring () : nev.substr (pont + 1);
-	if (kit != L"docx" && kit != L"pdf" && kit != L"json")
+	if (kit != L"docx" && kit != L"pdf" && kit != L"json" && kit != L"dxf")
 		return GS::UniString ("#hibas");
 
 	wchar_t ut[2048] = {};
@@ -1057,9 +1057,40 @@ GS::UniString FajlMentes (const GS::UniString& param)
 	std::string adat = Base64Vissza (s, jel + 1);
 	if (!FajlIr (ut, adat.data (), adat.size ()))
 		return GS::UniString ("#fajl_iras");
-	if (kit != L"json")
+	if (kit != L"json" && kit != L"dxf")
 		ShellExecuteW (nullptr, L"open", ut, nullptr, nullptr, SW_SHOWNORMAL);
 	return GS::UniString ();
+}
+
+// DXF beolvasása: üres paraméterrel fájlválasztó, különben a megadott útvonal. Vissza: "útvonal\nbase64" vagy #kód
+GS::UniString DxfBe (const GS::UniString& param)
+{
+	std::wstring ut = Szeles (Utf8 (param));
+	if (ut.empty ()) {
+		wchar_t buf[2048] = {};
+		OPENFILENAMEW ofn = {};
+		ofn.lStructSize = sizeof (ofn);
+		ofn.hwndOwner = GetActiveWindow ();
+		ofn.lpstrFilter = L"DXF\0*.dxf\0\0";
+		ofn.lpstrFile = buf;
+		ofn.nMaxFile = 2048;
+		ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR | OFN_EXPLORER;
+		if (!GetOpenFileNameW (&ofn))
+			return GS::UniString ("#megse");
+		ut = buf;
+	}
+	const size_t pont = ut.rfind (L'.');
+	if (pont == std::wstring::npos || _wcsicmp (ut.c_str () + pont, L".dxf") != 0)
+		return GS::UniString ("#nem_dxf");
+	WIN32_FILE_ATTRIBUTE_DATA info = {};
+	if (!GetFileAttributesExW (ut.c_str (), GetFileExInfoStandard, &info))
+		return GS::UniString ("#fajl_nincs");
+	if (info.nFileSizeHigh != 0 || info.nFileSizeLow > 80u * 1024u * 1024u)
+		return GS::UniString ("#nagy");
+	std::string adat;
+	if (!FajlOlvas (ut, adat) || adat.empty ())
+		return GS::UniString ("#fajl_olvasas");
+	return Uni (Utf8 (ut.c_str ()) + "\n" + Base64 (adat));
 }
 
 int ProjektSorszam ()
@@ -1070,7 +1101,7 @@ int ProjektSorszam ()
 GS::UniString Megnyit (const GS::UniString& cim)
 {
 	const std::string u = Utf8 (cim);
-	if (u.rfind ("https://njt.jog.gov.hu/jogszabaly/", 0) != 0 && u.rfind ("https://mek.hu/FILES/", 0) != 0)
+	if (u.rfind ("https://njt.jog.gov.hu/jogszabaly/", 0) != 0 && u.rfind ("https://mek.hu/FILES/", 0) != 0 && u.rfind ("https://www.google.com/maps/", 0) != 0)
 		return GS::UniString ("#cim");
 	const HINSTANCE h = ShellExecuteW (nullptr, L"open", Szeles (u).c_str (), nullptr, nullptr, SW_SHOWNORMAL);
 	return reinterpret_cast<INT_PTR> (h) > 32 ? GS::UniString () : GS::UniString ("#bongeszo");
@@ -1120,7 +1151,7 @@ GS::UniString OldalCime ()
 	CreateDirectoryW (mappa.c_str (), nullptr);
 	static const struct { short id; const wchar_t* nev; } fajlok[] = {
 		{ ID_MULEIRAS_HTML, L"Muleiras.html" }, { ID_MULEIRAS_JS, L"Muleiras.js" }, { ID_MULEIRAS_SABLON, L"MuleirasSablon.js" }, { ID_MULEIRAS_SZABALY, L"MuleirasSzabaly.js" },
-		{ ID_TERVELL_LISTA, L"TervellLista.js" }, { ID_TERVELL_JS, L"MuleirasTervell.js" }, { ID_RAJZ_JS, L"MuleirasRajz.js" }, { ID_JOG_JS, L"MuleirasJog.js" }, { ID_TEREP_JS, L"MuleirasTerep.js" }, { ID_AUTO_JS, L"MuleirasAuto.js" },
+		{ ID_TERVELL_LISTA, L"TervellLista.js" }, { ID_TERVELL_JS, L"MuleirasTervell.js" }, { ID_RAJZ_JS, L"MuleirasRajz.js" }, { ID_JOG_JS, L"MuleirasJog.js" }, { ID_TEREP_JS, L"MuleirasTerep.js" }, { ID_AUTO_JS, L"MuleirasAuto.js" }, { ID_GEOD_JS, L"MuleirasGeod.js" },
 		{ ID_DOCX_JS, L"docx.js" }, { ID_PDFMAKE_JS, L"pdfmake.js" }, { ID_VFS_JS, L"vfs_fonts.js" }
 	};
 	for (const auto& f : fajlok) {

@@ -464,6 +464,7 @@ GS::UniString Rajzol (const GS::UniString& param)
 			return APIERR_BADDATABASE;
 		const GS::Array<API_Guid> regi = Sajatok ();
 		if (!regi.IsEmpty ()) {
+			ACAPI_Grouping_Tool (regi, APITool_Unlock, nullptr);		// a zárolt (geodéziai) rajz csak így cserélhető
 			const GSErrCode e = ACAPI_Element_Delete (regi);
 			if (e != NoError)
 				return e;
@@ -485,6 +486,8 @@ GS::UniString Rajzol (const GS::UniString& param)
 		lista ("k", Kitoltes);
 		lista ("v", Vonal);
 		lista ("t", Szoveg);
+		if (Num (d, "zar", 0) > 0 && db > 0)
+			ACAPI_Grouping_Tool (Sajatok (), APITool_Lock, nullptr);		// ha nem zárolható, a rajz attól még jó
 		return db == 0 ? (elsoHiba != NoError ? elsoHiba : APIERR_GENERAL) : NoError;		// hiba esetén az előző rajz is megmarad
 	});
 	if (err != NoError)

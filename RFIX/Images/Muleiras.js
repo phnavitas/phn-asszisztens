@@ -823,7 +823,7 @@ function Ellenorzes () {
 
 // --- Bal oldali lista ---------------------------------------------------------------------
 // Négy főfül, alattuk a nézetek. A Műleírás „fejezetek” nézete a bal oldali listából nyíló bármelyik fejezet.
-var FULEK = { projekt: [['adatlap', 'Adatlap'], ['dontesek', 'Döntések'], ['tervezok', 'Tervezők'], ['architools', 'Architools']], muleiras: [['fejezetek', 'Fejezetek'], ['stilus', 'Stílus']], ellenorzes: [['ellenorzes', 'Műleírás és jogszabály'], ['tervell', 'Tervek a modellből'], ['rajz', 'Tervlapok']], autoterv: [['kituzes', 'Kitűzés'], ['terulet', 'Terület és beépítés'], ['idom', 'Idomtervek'], ['zold', 'Zöldfelület'], ['kiemeles', 'Földkiemelés'], ['tereprend', 'Tereprendezés']] };
+var FULEK = { projekt: [['adatlap', 'Adatlap'], ['dontesek', 'Döntések'], ['tervezok', 'Tervezők'], ['architools', 'Architools']], muleiras: [['fejezetek', 'Fejezetek'], ['stilus', 'Stílus']], ellenorzes: [['ellenorzes', 'Műleírás és jogszabály'], ['tervell', 'Tervek a modellből'], ['rajz', 'Tervlapok']], autoterv: [['geod', 'Geodézia'], ['kituzes', 'Kitűzés'], ['terulet', 'Terület és beépítés'], ['idom', 'Idomtervek'], ['zold', 'Zöldfelület'], ['kiemeles', 'Földkiemelés'], ['tereprend', 'Tereprendezés']] };
 var fulUtolso = {}, fejUtolso = 'bevezetes';
 function FulNeve (id) { return Object.keys (FULEK).filter (function (f) { return FULEK[f].some (function (n) { return n[0] === id; }); })[0] || 'muleiras'; }
 function NezetE (id) { return FULEK[FulNeve (id)].some (function (n) { return n[0] === id; }); }
@@ -941,6 +941,7 @@ function SzerkRajz () {
   else if (akt === 'architools') h = '<div class="egylap">' + AtSzerk () + '</div>';
   else if (AV_TERV[akt]) { h = '<div class="egylap">' + AvSzerk (akt) + '</div>'; if (!avAll.er[akt] && !trAll.fut && !avAll.uzenet[akt] && !trAll.uzenet) setTimeout (terepAdat ? function () { AvUjra (akt); SzerkRajz (); } : TrIndit, 0); }
   else if (akt === 'tereprend') { h = '<div class="egylap">' + TrSzerk () + '</div>'; if (!terepAdat && !(doc.tereprend || {}).er && !trAll.fut && !trAll.uzenet) setTimeout (TrIndit, 0); }
+  else if (akt === 'geod') { h = '<div class="egylap">' + GdSzerk () + '</div>'; if (!gdAll.proba && !gdAll.fut && Gd ().fajlok.length && !GdElemek ().length) setTimeout (GdUjra, 0); }
   else if (akt === 'dontesek') h = '<div class="egylap">' + DontesekSzerk () + '</div>';
   else if (akt === 'stilus') h = StilusSzerk ();
   else if (akt === 'ellenorzes') h = '<div class="egylap">' + EllSzerk () + '</div>';
@@ -1221,7 +1222,7 @@ function Indul () {
   });
 }
 // C++ hívja projektnyitáskor, -záráskor: a másik projekt műleírását tölti be
-window.ProjektValtozott = function () { avAll = { uzenet: {}, rajz: {}, er: {} }; trAll.futas++; trAll.fut = false; trAll.uzenet = ''; trAll.rajz = ''; terepAdat = null; tvAll.futas++; rjAll.futas++; tvAll.fut = rjAll.fut = false; tvNyers = null; rajzAdat = null; rjAll.uzenet = ''; geo = null; tvAll.uzenet = ''; tvAll.felul = ''; elozoDoc = null; torlesKerd = ''; tlKihagy = {}; at.id = ''; at.adat = null; at.ki = {}; at.uzenet = ''; akt = 'adatlap'; fulUtolso = {}; fejUtolso = 'bevezetes'; Indul (); };
+window.ProjektValtozott = function () { gdAll = { adat: {}, uzenet: '', jo: '', fut: false, lapok: null, kep: null, proba: false }; avAll = { uzenet: {}, rajz: {}, er: {} }; trAll.futas++; trAll.fut = false; trAll.uzenet = ''; trAll.rajz = ''; terepAdat = null; tvAll.futas++; rjAll.futas++; tvAll.fut = rjAll.fut = false; tvNyers = null; rajzAdat = null; rjAll.uzenet = ''; geo = null; tvAll.uzenet = ''; tvAll.felul = ''; elozoDoc = null; torlesKerd = ''; tlKihagy = {}; at.id = ''; at.adat = null; at.ki = {}; at.uzenet = ''; akt = 'adatlap'; fulUtolso = {}; fejUtolso = 'bevezetes'; Indul (); };
 
 // Az összecsukott részek állapota újrarajzoláskor megmarad
 document.addEventListener ('toggle', function (ev) { if (ev.target.dataset && ev.target.dataset.rj) rjAll.nyit[ev.target.dataset.rj] = ev.target.open; }, true);
@@ -1514,6 +1515,17 @@ var MUVELET = {
   avrajz: function (g) { var id = akt; g.disabled = true; Allapot ('Rajz készül az Archicadben…'); Ment ().then (function () { return AvRajzol (id); }).then (function () { Allapot (avAll.rajz[id]); }).catch (function (e) { Allapot (e.message, true); g.disabled = false; }); },
   avtaj: function (g) { AvPapirBe (akt, 'allo', g.dataset.s); },
   avlapmind: function () { AvPapirBe (akt, 'mind'); },
+  gdbe: function (g) { GdHozza (g.dataset.s); },
+  gdujra: function () { gdAll.jo = ''; GdUjra (); },
+  gdle: function (g) { var st = Gd (), f = st.fajlok.splice (+g.dataset.i, 1)[0]; if (f) delete gdAll.adat[f.ut]; gdAll.lapok = null; if (!st.jova) GdFriss (); gdAll.kep = null; Valtozas (true); },
+  gdmod: function (g) { Gd ().mod = g.dataset.s; GdFriss (); Valtozas (true); },
+  gdfordit: function () { var st = Gd (); st.negyed = ((st.negyed || 0) + 1) % 4; GdFriss (); Valtozas (true); },
+  gdjova: function (g) { GdJova (!!g.dataset.s); if (!g.dataset.s) { GdFriss (); SzerkRajz (); } },
+  gdmodell: function () { GdModellBe (); },
+  gdrajz: function () { GdHivas ('A geodézia rajza készül az Archicadben…', function () { return Ment ().then (GdRajzol); }); },
+  gdexport: function () { GdHivas ('A DXF készül…', GdExport); },
+  gdhrsz: function () { GdHivas ('Helyrajzi szám keresése…', GdHrsz); },
+  gdgoogle: function (g) { var w = GdWgs (Gd ().mag).map (function (x) { return x.toFixed (6); }).join (','); window.MLE.Megnyit ('https://www.google.com/maps/' + (g.dataset.s === 'pano' ? '@?api=1&map_action=pano&viewpoint=' + w : 'search/?api=1&query=' + w)); },
   avmle: function () { AvMuleirasba (); },
   avall: function (g) { AvBeir (akt, g.dataset.k, g.dataset.s); },
   trterasz: function (g) { (doc.tereprend = doc.tereprend || {}).terasz = g.dataset.s; if (terepAdat) { TrUjra (); SzerkRajz (); } else TrIndit (); },
@@ -1611,6 +1623,7 @@ document.addEventListener ('input', function (ev) {
 });
 document.addEventListener ('change', function (ev) {
   if (ev.target.dataset && ev.target.dataset.tr) { (doc.tereprend = doc.tereprend || {})[ev.target.dataset.tr] = Number (ev.target.value); TrUjra (); SzerkRajz (); return; }
+  if (ev.target.dataset && ev.target.dataset.gd) { GdBeir (ev.target); return; }
   if (ev.target.dataset && ev.target.dataset.ap) { AvPapirBe (akt, ev.target.dataset.ap, ev.target.value.trim ()); return; }
   if (ev.target.dataset && ev.target.dataset.av) { AvBeir (akt, ev.target.dataset.av, ev.target.value.trim ()); return; }
   var e = ev.target, d = e.dataset;
