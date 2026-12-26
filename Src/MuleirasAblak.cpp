@@ -4,6 +4,7 @@
 #include "Muleiras.hpp"
 #include "Rajz.hpp"
 #include "TerepRajz.hpp"
+#include "Kepek.hpp"
 #include "Terv.hpp"
 #include "Tervlog.hpp"
 #include "ProjektKod.hpp"
@@ -115,6 +116,9 @@ void MuleirasAblak::JSObjektumRegisztralasa ()
 	mle->AddItem (new JS::Function ("FajlMentes", [] (GS::Ref<JS::Base> p) { return JSErtek (Muleiras::FajlMentes (JSSzoveg (p))); }));
 	mle->AddItem (new JS::Function ("DxfBe", [] (GS::Ref<JS::Base> p) { return JSErtek (Muleiras::DxfBe (JSSzoveg (p))); }));
 	mle->AddItem (new JS::Function ("HrszKeres", [] (GS::Ref<JS::Base> p) { return JSErtek (Muleiras::HrszKeres (JSSzoveg (p))); }));
+	mle->AddItem (new JS::Function ("Foto", [] (GS::Ref<JS::Base> p) { return JSErtek (Kepek::Foto (JSSzoveg (p))); }));
+	mle->AddItem (new JS::Function ("Orto", [] (GS::Ref<JS::Base> p) { return JSErtek (Kepek::Orto (JSSzoveg (p))); }));
+	mle->AddItem (new JS::Function ("Csempe", [] (GS::Ref<JS::Base> p) { return JSErtek (Kepek::Csempe (JSSzoveg (p))); }));
 	mle->AddItem (new JS::Function ("Betu", [] (GS::Ref<JS::Base> p) { return JSErtek (Muleiras::Betu (JSSzoveg (p))); }));
 	mle->AddItem (new JS::Function ("Sablonok", [] (GS::Ref<JS::Base>) { return JSErtek (Muleiras::Sablonok ()); }));
 	mle->AddItem (new JS::Function ("SablonMentes", [] (GS::Ref<JS::Base> p) { return JSErtek (Muleiras::SablonMentes (JSSzoveg (p))); }));

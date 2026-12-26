@@ -1141,7 +1141,7 @@ int ProjektSorszam ()
 GS::UniString Megnyit (const GS::UniString& cim)
 {
 	const std::string u = Utf8 (cim);
-	if (u.rfind ("https://njt.jog.gov.hu/jogszabaly/", 0) != 0 && u.rfind ("https://mek.hu/FILES/", 0) != 0 && u.rfind ("https://www.google.com/maps/", 0) != 0)
+	if (u.rfind ("https://njt.jog.gov.hu/jogszabaly/", 0) != 0 && u.rfind ("https://mek.hu/FILES/", 0) != 0 && u.rfind ("https://www.google.com/maps/", 0) != 0 && u != "https://geoshop.hu/")
 		return GS::UniString ("#cim");
 	const HINSTANCE h = ShellExecuteW (nullptr, L"open", Szeles (u).c_str (), nullptr, nullptr, SW_SHOWNORMAL);
 	return reinterpret_cast<INT_PTR> (h) > 32 ? GS::UniString () : GS::UniString ("#bongeszo");
