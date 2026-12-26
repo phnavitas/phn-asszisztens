@@ -128,20 +128,43 @@ function AvMetszi (p, q, u, w) { function O (a, b, c) { return (b[0] - a[0]) * (
 
 // --- Modelladat ------------------------------------------------------------------------------------------------------------
 // Az épület: a legalsó padlószint alatti lemezek (ugyanaz, mint a tereprendezésnél), a hozzá tartozó telek és építési hely
+// --- Fóliák: a rejtett fólia elemei is számítanak, a felhasználó fóliánként ki- és bekapcsolhatja. doc.auto.fol = { ki: { fólia: 0 | 1 }, telek, hely }; minden rajzra közös, így a területek egyeznek
+var AV_FOLKI = /bontand|régi|elavult|archív|archiv|másol|variáns|variáció|segéd|szerkeszt|teszt|próba|nem kell|töröl|(^|[^a-z])old([^a-z]|$)/i;
+var AV_FOLLISTA = [['zonak', 'zóna'], ['falak', 'fal'], ['fodemek', 'födém'], ['terepmind', 'terepháló'], ['hatarok', 'határvonal']];
+function AvFol () { var a = doc.auto = doc.auto || {}; return a.fol = a.fol || {}; }
+function AvFolSzamit (lay, lat) { var k = (AvFol ().ki || {})[lay]; return k === 0 || k === 1 ? !!k : lat !== false || !AV_FOLKI.test (lay || ''); }
+function AvFoliaSzur (ny) { // a nyers modellből a számító fóliák elemei; az eredményeket a hívó üríti
+  var o = {}; Object.keys (ny).forEach (function (k) { o[k] = AV_FOLLISTA.some (function (x) { return x[0] === k; }) ? ny[k].filter (function (e) { return e.fol == null || AvFolSzamit (e.fol, e.lt); }) : ny[k]; }); return o;
+}
+function AvFoliak () { // [{ lay, lat, n: { zóna: 3 … }, szamit }]
+  var o = {}; if (!trAll.nyers) return []; AV_FOLLISTA.forEach (function (x) { (trAll.nyers[x[0]] || []).forEach (function (e) { if (e.fol == null) return; if (x[0] === 'hatarok' && !/telek|beép|építési hely|zöldfel/i.test (e.fol)) return; var f = o[e.fol] = o[e.fol] || { lay: e.fol, lat: false, n: {} }; if (e.lt !== false) f.lat = true; f.n[x[1]] = (f.n[x[1]] || 0) + 1; }); });
+  return Object.keys (o).sort ().map (function (k) { o[k].szamit = AvFolSzamit (k, o[k].lat); return o[k]; });
+}
+function AvFolHatar () { var o = {}; ((trAll.nyers || {}).hatarok || []).forEach (function (e) { var l = e.fol || e.lay; if (l && e.p && e.p.length > 3) o[l] = 1; }); return Object.keys (o).sort (); }
+function AvFoliaSzerk () {
+  var l = AvFoliak (), st = AvFol (); if (!l.length) return ''; var ki = l.filter (function (x) { return !x.szamit; }).length, rej = l.filter (function (x) { return x.szamit && !x.lat; }).length, hat = AvFolHatar ();
+  function Val (k, cim) { return '<label>' + cim + ' <select data-avfol="' + k + '" style="width:auto"><option value="">Automatikus, név alapján</option>' + hat.map (function (x) { return '<option' + (st[k] === x ? ' selected' : '') + '>' + Esc (x) + '</option>'; }).join ('') + '</select></label>'; }
+  return '<details data-rj="avfol"' + (rjAll.nyit.avfol ? ' open' : '') + '><summary>Fóliák: ' + (l.length - ki) + ' számít' + (rej ? ', ebből ' + rej + ' rejtett' : '') + (ki ? ', ' + ki + ' kikapcsolva' : '') + '</summary><p class="halv">Az Archicadben rejtett fólia elemei is számítanak. A választás minden automatikus rajzra érvényes, az Archicad fóliáihoz nem nyúl.</p><div class="gsor">' + Val ('telek', 'Telekhatár') + Val ('hely', 'Építési hely') + (Object.keys (st.ki || {}).length || st.telek || st.hely ? '<button data-m="avfolalap">Alapértelmezés</button>' : '') + '</div><table class="t"><tr><th>Számít</th><th>Fólia</th><th>Mi van rajta</th></tr>' + l.map (function (x) { return '<tr><td><input type="checkbox" data-avfol="ki" data-k="' + Esc (x.lay) + '"' + (x.szamit ? ' checked' : '') + '></td><td>' + Esc (x.lay) + (x.lat ? '' : ' <span class="halv">rejtett</span>') + '</td><td class="halv">' + Object.keys (x.n).map (function (k) { return x.n[k] + ' ' + k; }).join (', ') + '</td></tr>'; }).join ('') + '</table></details>';
+}
+function AvFolUjra () { // a fóliaválasztás után: minden rajz újra, a modell ismételt beolvasása nélkül
+  if (!trAll.nyers) return; (trAll.nyers.terepmind || []).forEach (function (t) { delete t.fel; }); terepAdat = AvFoliaSzur (trAll.nyers); avAll.er = {}; avAll.uzenet = {}; avAll.rajz = {}; if (Gd ().fajlok.length) GdFriss (); if (akt === 'tereprend') TrUjra (); Valtozas (true); SzerkRajz ();
+}
+document.addEventListener ('change', function (ev) { var d = ev.target.dataset, st; if (!d || !d.avfol) return; st = AvFol (); if (d.avfol === 'ki') (st.ki = st.ki || {})[d.k] = ev.target.checked ? 1 : 0; else if (ev.target.value) st[d.avfol] = ev.target.value; else delete st[d.avfol]; AvFolUjra (); });
+
 function AvAlap () {
   var A0 = terepAdat; if (A0.av) return A0.av;
   var lent = A0.zonak.length ? Math.min.apply (null, A0.zonak.map (function (z) { return z.z; })) : null, belso = A0.fodemek.filter (function (s) { return s.p && s.p.length > 2 && !TrKulteri (s.lay); });
   if (lent == null && belso.length) lent = Math.min.apply (null, belso.map (function (s) { return s.z1; }));
   var alap = lent == null ? [] : belso.filter (function (s) { return s.z1 <= lent + 0.35; });
   var kp = alap.length ? Kozep ([].concat.apply ([], alap.map (function (s) { return s.p; }))) : null;
-  function Zart (re, nem) {
-    var l = (A0.hatarok || []).filter (function (x) { return re.test (x.lay || '') && !(nem && nem.test (x.lay || '')) && x.p && x.p.length > 1; }), z = [];
+  function Zart (re, nem, kell) {
+    var l = (kell && trAll.nyers || A0).hatarok || []; l = l.filter (function (x) { return kell ? x.lay === kell && x.p && x.p.length > 1 : re.test (x.lay || '') && !(nem && nem.test (x.lay || '')) && x.p && x.p.length > 1; }), z = [];
     l.forEach (function (x) { var n = x.p.length; if (x.tip === 'folt') z.push (x.p); else if (n > 3 && Tav (x.p[0], x.p[n - 1]) < 0.02) z.push (x.p.slice (0, -1)); });
     AvFuz (l.filter (function (x) { return x.tip !== 'folt' && !(x.p.length > 3 && Tav (x.p[0], x.p[x.p.length - 1]) < 0.02); }).map (function (x) { return x.p; })).forEach (function (p) { z.push (p); });
     // szintenként ismétlődő példányok közül egy; a legkisebb, amelyik az épület közepét tartalmazza
     return z.map (AvTisztit).filter (function (p) { return p.length > 2 && SokTer (p) > 20 && kp && BelulVan (kp, p); }).sort (function (a, b) { return SokTer (a) - SokTer (b); })[0] || null;
   }
-  var a = { lent: lent, alap: alap, belso: belso, telek: Zart (/telek/i, /srafoz|felirat|méret/i), hely: Zart (/beépíthet|építési hely/i) }; a.ir = TrIrany (alap); if (a.telek) a.telek = AvSorrend (a.telek, 0);
+  var a = { lent: lent, alap: alap, belso: belso, telek: Zart (/telek/i, /srafoz|felirat|méret/i, AvFol ().telek), hely: Zart (/beépíthet|építési hely/i, null, AvFol ().hely) }; a.ir = TrIrany (alap); if (a.telek) a.telek = AvSorrend (a.telek, 0);
   a.mtelek = a.telek; if (A0.eszak0 === undefined) A0.eszak0 = A0.eszak == null ? null : A0.eszak; a.mhely = a.hely; GdAlkalmaz (a); if (TkJovaE ()) a.hely = AvAll ('ephely').P; // jóváhagyott geodézia: onnan jön a telekhatár és az észak
   return A0.av = a;
 }
@@ -248,7 +271,7 @@ function AvOldal (r, t, x, y) {
 
 // --- Számítás és tárolás ----------------------------------------------------------------------------------------------------
 function AvUjra (id) {
-  avAll.uzenet[id] = ''; avAll.rajz[id] = ''; if (!terepAdat) return;
+  avAll.uzenet[id] = ''; avAll.rajz[id] = ''; if (!terepAdat) return; if (GdJo () && GdEltolt ()) { delete avAll.er[id]; return; }
   var t; try { t = AvSzamolLap (id); } catch (e) { t = { baj: 'A számítás nem futott le: ' + e.message }; if (window.console) console.error (e); }
   if (t.baj) { avAll.uzenet[id] = t.baj; return; }
   function Kep (x, m) { x.hatter = t.r.hatter; var c = TrKirajzol (x, m, t.r.mm); return { src: c.toDataURL ('image/png'), w: c.width, h: c.height, L: x.x1 - x.x0, H: x.y1 - x.y0, sor: x.sor, x0: x.x0, y0: x.y0 }; }
@@ -260,16 +283,18 @@ function AvUjra (id) {
 function AvSorTabla (b) { if (b.bal) return '<table class="t">' + b.sorok.map (function (s) { return '<tr>' + s.map (function (c) { return '<td>' + Esc (c) + '</td>'; }).join ('') + '</tr>'; }).join ('') + '</table>'; return '<table class="t">' + (b.fej ? '<tr>' + b.fej.map (function (c, i) { return '<th' + (i || b.jobb0 ? ' class="j"' : '') + '>' + Esc (c) + '</th>'; }).join ('') + '</tr>' : '') + b.sorok.map (function (s) { return '<tr>' + s.map (function (c, i) { return '<td' + (i || b.jobb0 ? ' class="j"' : '') + '>' + (s.f ? '<b>' + Esc (c) + '</b>' : Esc (c)) + '</td>'; }).join ('') + '</tr>'; }).join ('') + '</table>'; }
 function AvVag (k, l, most) { return '<span class="vag">' + l.map (function (x) { return '<button data-m="avall" data-k="' + k + '" data-s="' + x[0] + '" class="' + (String (most) === String (x[0]) ? 'akt' : '') + '">' + Esc (x[1]) + '</button>'; }).join ('') + '</span>'; }
 function AvBe (k, ert, o) { o = o || {}; return '<input data-av="' + k + '" value="' + Esc (ert == null ? '' : String (ert)) + '" placeholder="' + Esc (o.ph || '') + '" style="width:' + (o.w || 90) + 'px">'; }
+// Az egymás alatti rajzok a képernyőn is azonos léptékűek
+function AvKepSzel (e, k) { var h = Math.max.apply (null, e.kepek.map (function (q) { return q.L; })); return Math.round (Math.max (25, k.L / h * 100) * 10) / 10; }
 function AvSzerk (id) {
   var T0 = AV_TERV[id], st = AvAll (id), e = avAll.er[id], h = '<div class="lapfej"><h1>' + Esc (T0.cim) + '</h1><div class="jog">' + JogHtml (T0.leiras + ' A modellhez nem nyúl, a rajz külön munkalapra kerül. Segédlet, a tervező felelősségét nem váltja ki.') + '</div></div>';
   if (trAll.fut) return h + '<p>A modell olvasása: <span id="trHalad">' + Esc (trAll.halad) + '</span></p><p class="halv">Közben dolgozhatsz az Archicadben.</p>';
-  if (avAll.rajz[id]) h += '<div class="uzi">' + Esc (avAll.rajz[id]) + '</div>';
+  if (avAll.rajz[id]) h += '<div class="uzi">' + Esc (avAll.rajz[id]) + '</div>'; h += GdEltoltSzerk (); if (T0.fent) h += T0.fent (st, e);
   if (avAll.uzenet[id] || trAll.uzenet && !terepAdat) h += '<div class="uzi figy">' + Esc (avAll.uzenet[id] || trAll.uzenet) + '</div>';
   h += '<div class="gsor"><button class="' + (e ? '' : 'fo') + '" data-m="avujra">' + (e || terepAdat ? 'Újraszámolás a modellből' : 'Számítás indítása') + '</button>' + (e ? '<button class="fo" data-m="avpdf">Terv, PDF…</button><button data-m="avrajz" title="Külön munkalapra rajzol. Frissítéskor csak a saját elemeit cseréli.">' + (st.lap ? 'Rajz frissítése az Archicadben' : 'Rajz az Archicadbe') + '</button>' + (T0.gombok ? T0.gombok (st, e) : '') + '<span class="halv">' + new Date (e.ideje).toLocaleString ('hu-HU', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</span>' : '') + '</div>';
-  if (e || terepAdat) h += AvPapirSzerk (id, e && e.papir);
+  if (e || terepAdat) h += AvPapirSzerk (id, e && e.papir) + AvFoliaSzerk ();
   if (e && T0.katt) h += AvKattKep (T0, st, e); if (terepAdat && T0.beall) h += T0.beall (st, e);
   if (e) {
-    if (!T0.katt) h += e.kepek.map (function (k) { return '<img alt="' + Esc (T0.cim) + '" style="width:' + (e.kepek.filter (function (q) { return q.sor === k.sor; }).length > 1 ? 49 : 100) + '%;border:1px solid var(--vonal);margin-bottom:8px" src="' + k.src + '">'; }).join (' ');
+    if (!T0.katt) h += e.kepek.map (function (k) { return '<img alt="' + Esc (T0.cim) + '" style="width:' + (e.kepek.filter (function (q) { return q.sor === k.sor; }).length > 1 ? 49 : AvKepSzel (e, k)) + '%;border:1px solid var(--vonal);margin-bottom:8px" src="' + k.src + '">'; }).join (' ');
     h += '<div class="gsor">' + e.jelek.map (function (j) { return '<span class="halv"><img alt="" style="height:14px;vertical-align:middle" src="' + j[0] + '"> ' + Esc (j[1]) + '</span>'; }).join ('') + '</div>';
     h += e.tablak.filter (function (b) { return !(T0.katt && b.bal); }).map (function (b) { return '<h2>' + Esc (b.cim) + '</h2>' + AvSorTabla (b); }).join ('') + '<ul class="halv">' + e.megj.map (function (x) { return '<li>' + Esc (x) + '</li>'; }).join ('') + '</ul>';
   }
@@ -691,7 +716,7 @@ AV_TERV.zold = { cim: 'Zöldfelületi terv', ref: 'ZF', fajl: 'Zoldfeluleti_terv
     z.foltok.forEach (function (f) { f.b = f.ter * f.szaz / 100; if (f.ter < 3 || !f.szaz) { if (f.szaz) { apro += f.ter; aproB += f.b; } return; } f.n = (f.hol === 'teto' ? 'T' : 'Z') + (++sorsz[f.hol]); sorok.push ([f.n + '   ' + (f.hol === 'teto' ? 'zöldtető' : f.kl === 1 ? 'teljes értékű' : f.kl === 2 ? 'épületrész alatt' : 'mélygarázs fölött'), F (f.ter), f.szaz + ' %', F (f.b)]); });
     z.foltok.filter (function (f) { return f.n; }).sort (function (x, y) { return y.ter - x.ter; }).forEach (function (f) { var nagy = f.ter > 12000 * mm * mm * 0.01, w = 11 * mm; if (f.ter > 14 * mm * 8 * mm && r.Szabad (f.p[0], f.p[1], w, 6.5 * mm)) { r.Sz (f.p[0], f.p[1] + 1.3 * mm, f.n, 2.1, { f: 1, hat: 1 }); r.Sz (f.p[0], f.p[1] - 1.7 * mm, F (f.ter, 1) + ' m²', 1.7, { hat: 1 }); } else r.Cimke (f.p, f.n, 1.9, Math.PI / 4, { f: 1 }); });
     var kf = AvBelso (fszt[0]); if (r.Szabad (kf[0], kf[1], 34 * mm, 8 * mm)) { r.Sz (kf[0], kf[1] + 1.8 * mm, 'Földszint', 2.6, { f: 1, hat: 1 }); r.Sz (kf[0], kf[1] - 1.9 * mm, F (o.epulet) + ' m²', 2, { hat: 1 }); }
-    var kr = [b[0] - KER * mm, b[1] - KER * mm, b[2] + KER * mm, b[3] + KER * mm]; if (terepAdat.eszak != null) AvEszak (r, kr[2] - 6 * mm, kr[3] - 10 * mm, terepAdat.eszak); r.Resz (kr);
+    var kr = [b[0] - KER * mm, b[1] - KER * mm, b[2] + KER * mm, b[3] + KER * mm]; if (terepAdat.eszak != null) { kr[2] += 4 * mm; AvEszak (r, kr[2] - 9.5 * mm, kr[3] - 10 * mm, terepAdat.eszak); } r.Resz (kr);
     if (apro > 0.05) sorok.push (['3 m²-nél kisebb foltok', F (apro), '', F (aproB)]); var os = ['Összesen', '', '', F (o.besz)]; os.f = 1; sorok.push (os);
     var e = Szam (A ('e_zold')), sz = o.besz / T1 * 100, tablak = [{ cim: 'Zöldfelület (m²)', fej: ['', 'terület', 'számít', 'beszámítva'], sz: [46, 18, 16, 20], sorok: AvZoldSorok (o) }, { cim: 'Megfelelés', sz: [60, 40], sorok: [['Telek területe', F (T1) + ' m²'], ['Beszámítható zöldfelület', F (sz) + ' %'], ['Teljes értékű a telekből', F (o.teljes / T1 * 100) + ' %']].concat (isFinite (e) ? [['Előírás, legalább', F (e, e % 1 ? 2 : 0) + ' %'], ['', sz >= e - 0.005 ? 'megfelel' : 'nem felel meg']] : []) }, { cim: 'Foltonként (m²)', fej: ['Folt', 'terület', 'számít', 'beszámítva'], sz: [44, 19, 15, 22], sorok: sorok }];
     var jel = AvZoldJel (o).concat ([[{ t: 'mezo', sz: [246, 246, 246], keret: 0.35 }, 'Földszint'], [{ t: 'vonal', szagg: 1, mm: 0.13, sz: [90, 90, 90] }, 'Felső szintek vetülete, loggiákkal'], [{ t: 'vonal', mm: 0.5 }, 'Telekhatár']]); if (a.hely) jel.push ([{ t: 'vonal', szagg: 1, mm: 0.13, sz: AV_SZU }, 'Építési hely']);
@@ -736,7 +761,7 @@ AV_TERV.kiemeles = { cim: 'Földkiemelési terv', ref: 'FK', fajl: 'Foldkiemeles
     }
     if (o.V < 0.5) return { baj: 'A terep az alaplemez alatt van, nincs mit kiemelni.' };
     // keret: a gödör és a telek
-    var tl = a.telek, minden = [].concat.apply (tl || [], a.alap.map (function (s) { return s.p; })), felso = TrSzintvonal (r0, f, -1e-4, false).map (function (v) { return TrRitkit (v, 0.05); }); felso.forEach (function (v) { minden = minden.concat (v); });
+    var tl = a.telek && a.alap.some (function (s) { return BelulVan (Kozep (s.p), a.telek); }) ? a.telek : null, minden = [].concat.apply (tl || [], a.alap.map (function (s) { return s.p; })), felso = TrSzintvonal (r0, f, -1e-4, false).map (function (v) { return TrRitkit (v, 0.05); }); felso.forEach (function (v) { minden = minden.concat (v); });
     var b = Doboz (minden, 0), W = b[2] - b[0], H = b[3] - b[1], KER = 19, r = AvTabla (AvLeptek (W, H, 388 - 2 * KER, 230 - 2 * KER)), mm = r.mm, megj = [], k0 = AvKituzKontur ('alap'), LV = [105, 105, 105];
     // meglévő szintvonalak
     var nul = TrNulla () || 0, zl = TrLepes (t0), fel = []; function Kereten (v) { var l = [[]]; v.forEach (function (p) { if (p[0] > b[0] - 2 * mm && p[0] < b[2] + 2 * mm && p[1] > b[1] - 2 * mm && p[1] < b[3] + 2 * mm) l[l.length - 1].push (p); else if (l[l.length - 1].length) l.push ([]); }); return l.filter (function (x) { return x.length > 1; }); }
@@ -770,7 +795,7 @@ AV_TERV.kiemeles = { cim: 'Földkiemelési terv', ref: 'FK', fajl: 'Foldkiemeles
       function Q (s) { var p = [m[1][0] + ux * s, m[1][1] + uy * s], t = r0.E (p), q = g.z (p); return t != null ? { s: s, e: t, z: q && q.z < t ? q.z : t } : null; }
       for (s = 0; s <= L; s += 0.05) { var u = Q (s); if (u && elo && Math.abs (u.z - elo.z) > 0.12) { var x = elo.s, y = s; for (var j = 0; j < 8; j++) { var w = Q ((x + y) / 2); if (w && Math.abs (w.z - elo.z) < Math.abs (w.z - u.z)) x = (x + y) / 2; else y = (x + y) / 2; } l.push ({ s: x, e: elo.e, z: elo.z }, { s: x, e: u.e, z: u.z }); } l.push (u || { s: s, e: NaN, z: NaN }); if (u) { lo = Math.min (lo, u.z); hi = Math.max (hi, u.e); } elo = u; }
       if (!isFinite (lo)) return; var z0 = Math.floor (lo - nul - 0.4) + nul, z1 = Math.ceil (hi - nul + 0.6) + nul, X = b[0], Y0 = ay - 8 * mm - (z1 - z0); function Y (z) { return Y0 + z - z0; }
-      r.Sz (X, ay - 3 * mm, m[0] + '–' + m[0] + ' metszet', 3, { h: 'b', f: 1 }); for (var zz = z0; zz <= z1 + 1e-6; zz++) { r.Vo ([[X, Y (zz)], [X + L, Y (zz)]], 0.1, { sz: [190, 190, 190] }); r.Sz (X - 1.5 * mm, Y (zz), TrJel (zz), 1.6, { h: 'j' }); }
+      r.Sz (X, ay - 3 * mm, m[0] + '–' + m[0] + ' metszet', 3, { h: 'b', f: 1 }); for (var zz = z0; zz <= z1 + 1e-6; zz++) { r.Vo ([[X, Y (zz)], [X + L, Y (zz)]], 0.1, { sz: [190, 190, 190] }); if (Math.round (zz - nul) % Math.max (1, Math.ceil (2.4 * mm)) === 0) r.Sz (X - 1.5 * mm, Y (zz), TrJel (zz), 1.6, { h: 'j' }); }
       var tet = z1 - 0.2, sze = TrEgyesit (TrElmetszett (t0, m[1], m[2]).map (function (q) { return [q[0], q[1], Math.max (q[2], z0), Math.min (q[3], tet)]; })); sze.folt.forEach (function (q) { r.Folt ([[[X + q[0], Y (q[2])], [X + q[1], Y (q[2])], [X + q[1], Y (q[3])], [X + q[0], Y (q[3])]]], [240, 240, 240]); }); sze.el.forEach (function (q) { if (q[1] === q[3] && Math.abs (q[1] - tet) < 0.02) return; r.Vo ([[X + q[0], Y (q[1])], [X + q[2], Y (q[3])]], 0.1, { sz: AV_SZU }); });
       // kiemelt föld
       var po = null; function Zar () { if (po && po.a.length > 1) { var g2 = TrRitkit (po.a, 0.01).concat (TrRitkit (po.b, 0.01).reverse ()).filter (function (p, j, w) { return Tav (p, w[(j + 1) % w.length]) > 1e-3; }); if (g2.length > 2 && SokTer (g2) > 0.02) r.Vonalka ([g2], 1, 2.2, 0.08, { sz: LV }); } po = null; }

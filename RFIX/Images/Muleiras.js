@@ -939,11 +939,11 @@ function SzerkRajz () {
   if (akt === 'adatlap') h = '<div class="egylap">' + AdatlapSzerk () + '</div>';
   else if (akt === 'tervezok') h = '<div class="egylap">' + TervezokSzerk () + '</div>';
   else if (akt === 'architools') h = '<div class="egylap">' + AtSzerk () + '</div>';
-  else if (AV_TERV[akt]) { h = '<div class="egylap">' + AvSzerk (akt) + '</div>'; if (!avAll.er[akt] && !trAll.fut && !avAll.uzenet[akt] && !trAll.uzenet) setTimeout (terepAdat ? function () { AvUjra (akt); SzerkRajz (); } : TrIndit, 0); }
+  else if (AV_TERV[akt]) { h = '<div class="egylap">' + AvSzerk (akt) + '</div>'; if (!avAll.er[akt] && !trAll.fut && !avAll.uzenet[akt] && !trAll.uzenet && !(GdJo () && GdEltolt ())) setTimeout (terepAdat ? function () { AvUjra (akt); SzerkRajz (); } : TrIndit, 0); }
   else if (akt === 'tereprend') { h = '<div class="egylap">' + TrSzerk () + '</div>'; if (!terepAdat && !(doc.tereprend || {}).er && !trAll.fut && !trAll.uzenet) setTimeout (TrIndit, 0); }
   else if (akt === 'elhely') { h = '<div class="egylap">' + EhSzerk () + '</div>'; if (!gdAll.proba && !gdAll.fut && Gd ().fajlok.length && !GdElemek ().length) setTimeout (GdUjra, 0); }
-  else if (akt === 'kornyezo') { h = '<div class="egylap">' + TtSzerk () + '</div>'; if (!gdAll.proba && !gdAll.fut && Gd ().fajlok.length && !GdElemek ().length) setTimeout (GdUjra, 0); }
-  else if (akt === 'geod') { h = '<div class="egylap">' + GdSzerk () + '</div>'; if (!gdAll.proba && !gdAll.fut && Gd ().fajlok.length && !GdElemek ().length) setTimeout (GdUjra, 0); }
+  else if (akt === 'kornyezo') { GdModellKell (); h = '<div class="egylap">' + TtSzerk () + '</div>'; if (!gdAll.proba && !gdAll.fut && Gd ().fajlok.length && !GdElemek ().length) setTimeout (GdUjra, 0); }
+  else if (akt === 'geod') { GdModellKell (); h = '<div class="egylap">' + GdSzerk () + '</div>'; if (!gdAll.proba && !gdAll.fut && Gd ().fajlok.length && !GdElemek ().length) setTimeout (GdUjra, 0); }
   else if (akt === 'dontesek') h = '<div class="egylap">' + DontesekSzerk () + '</div>';
   else if (akt === 'stilus') h = StilusSzerk ();
   else if (akt === 'ellenorzes') h = '<div class="egylap">' + EllSzerk () + '</div>';
@@ -1224,7 +1224,7 @@ function Indul () {
   });
 }
 // C++ hívja projektnyitáskor, -záráskor: a másik projekt műleírását tölti be
-window.ProjektValtozott = function () { gdAll = { adat: {}, uzenet: '', jo: '', fut: false, lapok: null, kep: null, proba: false }; TtFriss (); ttAll.nez = null; ttAll.orto = {}; ehAll = { csempe: ehAll.csempe, foto: {}, kep: {}, uzenet: '', jo: '', fut: false }; avAll = { uzenet: {}, rajz: {}, er: {} }; trAll.futas++; trAll.fut = false; trAll.uzenet = ''; trAll.rajz = ''; terepAdat = null; tvAll.futas++; rjAll.futas++; tvAll.fut = rjAll.fut = false; tvNyers = null; rajzAdat = null; rjAll.uzenet = ''; geo = null; tvAll.uzenet = ''; tvAll.felul = ''; elozoDoc = null; torlesKerd = ''; tlKihagy = {}; at.id = ''; at.adat = null; at.ki = {}; at.uzenet = ''; akt = 'adatlap'; fulUtolso = {}; fejUtolso = 'bevezetes'; Indul (); };
+window.ProjektValtozott = function () { gdAll = { adat: {}, uzenet: '', jo: '', fut: false, lapok: null, kep: null, proba: false }; TtFriss (); ttAll.nez = null; ttAll.orto = {}; ehAll = { csempe: ehAll.csempe, foto: {}, kep: {}, uzenet: '', jo: '', fut: false }; avAll = { uzenet: {}, rajz: {}, er: {} }; trAll.futas++; trAll.fut = false; trAll.uzenet = ''; trAll.rajz = ''; trAll.nyers = null; terepAdat = null; tvAll.futas++; rjAll.futas++; tvAll.fut = rjAll.fut = false; tvNyers = null; rajzAdat = null; rjAll.uzenet = ''; geo = null; tvAll.uzenet = ''; tvAll.felul = ''; elozoDoc = null; torlesKerd = ''; tlKihagy = {}; at.id = ''; at.adat = null; at.ki = {}; at.uzenet = ''; akt = 'adatlap'; fulUtolso = {}; fejUtolso = 'bevezetes'; Indul (); };
 
 // Az összecsukott részek állapota újrarajzoláskor megmarad
 document.addEventListener ('toggle', function (ev) { if (ev.target.dataset && ev.target.dataset.rj) rjAll.nyit[ev.target.dataset.rj] = ev.target.open; }, true);
@@ -1520,6 +1520,8 @@ var MUVELET = {
   tkjova: function () { TkJova (); },
   kmnyit: function () { window.MLE.Megnyit ('https://ekozmu.e-epites.hu/ekozmu/').then (function (h) { if (h) Allapot ('A böngésző nem indítható.', true); }); },
   kmill: function () { KmIll (); },
+  kmfajl: function () { FajlValaszt ('image/png,image/jpeg,image/bmp', false, function (l) { if (l[0]) KmBeill (l[0]); }); },
+  kmdxf: function () { KmDxf (); },
   kmkepuj: function (g) { var k = AvAll ('kozmuv').kep[+g.dataset.i]; k.p = []; delete k.i; SzerkRajz (); },
   kmkeple: function (g) { AvAll ('kozmuv').kep.splice (+g.dataset.i, 1); kmKep = {}; KmFriss (); },
   kmkeplat: function (g) { var k = AvAll ('kozmuv').kep[+g.dataset.i]; k.rejt = k.rejt ? 0 : 1; KmFriss (); },
@@ -1543,6 +1545,14 @@ var MUVELET = {
   ehfoto: function (g) { EhHivas ('Fotó beolvasása…', function () { return EhFotoBe (g.dataset.k); }); },
   ehtorol: function (g) { delete EhSt ().fotok[g.dataset.k]; Valtozas (true); },
   ttbecsles: function () { TtJavaslat (); },
+  ttki: function (g) { ttAll.ki = g.dataset.k; SzerkRajz (); },
+  tttip: function (g) { TtBeir (ttAll.ki, 'tip', g.dataset.s); SzerkRajz (); },
+  ttszint: function (g) { TtBeir (ttAll.ki, 'parkany', String (TtSzintMag (+g.dataset.s))); SzerkRajz (); },
+  tthajl: function (g) { TtBeir (ttAll.ki, 'hajlas', g.dataset.s); SzerkRajz (); },
+  ttrendben: function () { TtRendben (); },
+  tthason: function () { TtHasonlok (); },
+  ttmind: function () { TtLista ().forEach (function (x) { var a = TtAdat (x); if (a.tip) a.jova = true; }); ttAll.kep = gdAll.kep = null; Valtozas (true); SzerkRajz (); },
+  ttnez: function (g) { var x = TtLista ().filter (function (y) { return y.az === ttAll.ki; })[0]; if (!x) return; var w = GdWgs (x.k).map (function (v) { return v.toFixed (6); }).join (','); window.MLE.Megnyit ('https://www.google.com/maps/@?api=1&map_action=' + (g.dataset.s === 'pano' ? 'pano&viewpoint=' + w : 'map&basemap=satellite&zoom=20&center=' + w)); },
   ttforg: function (g) { var a = Gd ().epul[g.dataset.k]; a.forg = ((a.forg || 0) + 1) % (a.tip === 'fel' ? 4 : 2); delete a.orom; delete a.hajl; a.jova = false; ttAll.kep = gdAll.kep = null; Valtozas (true); },
   ttorto: function () { GdHivas ('Az ortofotó olvasása…', TtOrtoBe); },
   ttgeoshop: function () { window.MLE.Megnyit ('https://geoshop.hu/'); },
@@ -1558,6 +1568,9 @@ var MUVELET = {
   gdfordit: function () { var st = Gd (); st.negyed = ((st.negyed || 0) + 1) % 4; GdFriss (); Valtozas (true); },
   gdjova: function (g) { GdJova (!!g.dataset.s); if (!g.dataset.s) { GdFriss (); SzerkRajz (); } },
   gdmodell: function () { GdModellBe (); },
+  gdjavit: function () { GdJavit (); },
+  gdnyit: function () { Nyit ('geod'); },
+  avfolalap: function () { doc.auto.fol = {}; AvFolUjra (); },
   gdrajz: function () { GdHivas ('A geodézia rajza készül az Archicadben…', function () { return Ment ().then (GdRajzol); }); },
   gdexport: function () { GdHivas ('A DXF készül…', GdExport); },
   gdhrsz: function () { GdHivas ('Helyrajzi szám keresése…', GdHrsz); },

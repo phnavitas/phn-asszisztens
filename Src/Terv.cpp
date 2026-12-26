@@ -689,6 +689,22 @@ static bool HatarFolia (API_AttributeIndex folia)
 	return false;
 }
 
+// Az idegen nevű fóliáról csak a zárt vonallánc jön: ha a telekhatár máshol van, a fólia kiválasztható
+static bool ZartVonallanc (const API_Element& e)
+{
+	if (e.header.type.typeID != API_PolyLineID || e.polyLine.poly.nCoords < 4 || e.polyLine.poly.nCoords > 2000)
+		return false;
+	API_ElementMemo memo = {};
+	bool zart = false;
+	if (ACAPI_Element_GetMemo (e.header.guid, &memo, APIMemoMask_Polygon) == NoError && memo.coords != nullptr) {
+		const Int32 n = (Int32) (BMGetHandleSize (reinterpret_cast<GSHandle> (memo.coords)) / sizeof (API_Coord)) - 1;
+		if (n > 3)
+			zart = std::abs ((*memo.coords)[1].x - (*memo.coords)[n].x) < 0.02 && std::abs ((*memo.coords)[1].y - (*memo.coords)[n].y) < 0.02;
+	}
+	ACAPI_DisposeElemMemoHdls (&memo);
+	return zart;
+}
+
 static void Hatar (Iro& w, const API_Element& e)
 {
 	Mezo (w, "lay", AttrNev (API_LayerID, e.header.layer));
@@ -801,6 +817,8 @@ GS::UniString GeometriaResz (const GS::UniString& param)
 	API_DatabaseInfo eredeti = {};
 	API_DatabaseInfo alaprajz = {};
 	alaprajz.typeID = APIWind_FloorPlanID;
+	// „|mind”: rejtett fóliáról is; az elemhez a fólia neve (fol) és láthatósága (lt) is megy, a választás a felületé
+	const bool mind = j2 != std::string::npos && p.substr (j2 + 1) == "mind";
 	const bool valtott = ACAPI_Database_GetCurrentDatabase (&eredeti) == NoError && ACAPI_Database_ChangeCurrentDatabase (&alaprajz) == NoError;
 
 	if (tol <= 0 || listaKulcs != kulcs) {
@@ -848,11 +866,16 @@ GS::UniString GeometriaResz (const GS::UniString& param)
 		API_Element e = {};
 		e.header.guid = g;
 		// a tereprendezéshez a rejtett fólián lévő (meglévő) terep is kell
-		const bool rejtettIs = kulcs == "terepmind" || kulcs == "hatarok";
-		if ((rejtettIs || ACAPI_Element_Filter (g, APIFilt_OnVisLayer)) && ACAPI_Element_Get (&e) == NoError && (kulcs != "hatarok" || HatarFolia (e.header.layer))) {
+		const bool rejtettIs = mind || kulcs == "terepmind" || kulcs == "hatarok";
+		if ((rejtettIs || ACAPI_Element_Filter (g, APIFilt_OnVisLayer)) && ACAPI_Element_Get (&e) == NoError && (kulcs != "hatarok" || HatarFolia (e.header.layer) || (mind && ZartVonallanc (e)))) {
 			w.StartObject ();
 			Azonosito (w, "g", g);
 			Egesz (w, "sz", e.header.floorInd);
+			if (mind) {
+				Mezo (w, "fol", AttrNev (API_LayerID, e.header.layer));
+				w.Key ("lt");
+				w.Bool (ACAPI_Element_Filter (g, APIFilt_OnVisLayer));
+			}
 			ElemIr (w, kulcs, e, szintek);
 			w.EndObject ();
 		}
