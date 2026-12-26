@@ -1,0 +1,7 @@
+DWG-olvasó a PHN Asszisztenshez
+
+Ezt a mappát (dwg2dxf) a PHN_Asszisztens.apx mellé másold. Elég egyszer; nélküle csak DXF olvasható.
+
+A program a GNU LibreDWG 0.14 változatlan, kész windowsos kiadásának része (dwg2dxf).
+Licenc: GNU GPL 3-as vagy későbbi változat, lásd COPYING.txt.
+Forráskód: https://github.com/LibreDWG/libredwg/releases/tag/0.14
