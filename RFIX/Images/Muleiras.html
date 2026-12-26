@@ -35,6 +35,7 @@
   .ful[aria-current=true] { background: var(--kiemelt); color: #fff; }
   @media (prefers-color-scheme: dark) { .ful[aria-current=true] { color: #10241a; } }
   #alsav { display: flex; gap: 18px; padding: 0 22px; background: var(--kartya); border-bottom: 1px solid var(--vonal); flex-wrap: wrap; }
+  #alsav .cs { width: 1px; background: var(--vonal); margin: 8px 0; }
   #alsav button { border: 0; border-radius: 0; background: none; padding: 7px 0 5px; border-bottom: 2px solid transparent; color: var(--halvany); }
   #alsav button[aria-current=true] { border-bottom-color: var(--kiemelt); color: inherit; font-weight: 600; }
   #sav .nev { font-weight: 600; margin-right: 4px; }
@@ -158,9 +159,9 @@
 <body>
   <div id="sav">
     <button class="ful" data-ful="projekt">Projekt</button>
+    <button class="ful" data-ful="autoterv">Automatikus tervek</button>
     <button class="ful" data-ful="muleiras">Műleírás</button>
     <button class="ful" data-ful="ellenorzes">Ellenőrzés</button>
-    <button class="ful" data-ful="autoterv">Automatikus tervek</button>
     <span id="allapot" role="status">Betöltés…</span>
     <span id="piSav"></span>
     <button id="frissGomb" title="Projektinfó, tervlapok, zónák, szerkezetek újraolvasása">Frissítés a modellből</button>
