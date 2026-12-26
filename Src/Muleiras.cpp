@@ -6,6 +6,7 @@
 #include <windows.h>
 #include <commdlg.h>
 #include <shellapi.h>
+#include <winhttp.h>
 
 #include <cstdio>
 #include <functional>
@@ -1091,6 +1092,45 @@ GS::UniString DxfBe (const GS::UniString& param)
 	if (!FajlOlvas (ut, adat) || adat.empty ())
 		return GS::UniString ("#fajl_olvasas");
 	return Uni (Utf8 (ut.c_str ()) + "\n" + Base64 (adat));
+}
+
+// Helyrajzi szám a Lechner Tudásközpont nyilvános keresőjéből. A paraméter GeoJSON (Point vagy Polygon) EOV-ban,
+// százalékjeles kódolással; a kiszolgáló és az útvonal rögzített. Vissza: a válasz JSON-ja vagy #kód
+GS::UniString HrszKeres (const GS::UniString& param)
+{
+	const std::string s = Utf8 (param);
+	if (s.empty () || s.size () > 6000 || s.find_first_not_of ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789%.-_") != std::string::npos)
+		return GS::UniString ("#hibas");
+	const std::wstring ut = L"/hrsz-terminator/api/hrsz?geojson=" + Szeles (s);
+	std::string valasz;
+	DWORD statusz = 0;
+	HINTERNET mk = WinHttpOpen (L"PHN Asszisztens", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+	if (mk == nullptr)
+		mk = WinHttpOpen (L"PHN Asszisztens", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+	if (mk == nullptr)
+		return GS::UniString ("#nem_elerheto");
+	WinHttpSetTimeouts (mk, 5000, 5000, 5000, 10000);		// a hívás idejére az Archicad vár, ezért rövid
+	HINTERNET kapcsolat = WinHttpConnect (mk, L"api.lechnerkozpont.hu", INTERNET_DEFAULT_HTTPS_PORT, 0);
+	HINTERNET keres = kapcsolat ? WinHttpOpenRequest (kapcsolat, L"GET", ut.c_str (), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) : nullptr;
+	if (keres != nullptr) {
+		if (WinHttpSendRequest (keres, L"Accept: application/json", (DWORD) -1L, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) && WinHttpReceiveResponse (keres, nullptr)) {
+			DWORD meret = sizeof (statusz);
+			WinHttpQueryHeaders (keres, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &statusz, &meret, WINHTTP_NO_HEADER_INDEX);
+			DWORD van = 0;
+			while (valasz.size () < 1000000 && WinHttpQueryDataAvailable (keres, &van) && van > 0) {
+				std::string darab (van, '\0');
+				DWORD olvasott = 0;
+				if (!WinHttpReadData (keres, &darab[0], van, &olvasott) || olvasott == 0)
+					break;
+				valasz.append (darab, 0, olvasott);
+			}
+		}
+		WinHttpCloseHandle (keres);
+	}
+	if (kapcsolat != nullptr)
+		WinHttpCloseHandle (kapcsolat);
+	WinHttpCloseHandle (mk);
+	return statusz == 0 || valasz.empty () ? GS::UniString ("#nem_elerheto") : Uni (valasz);
 }
 
 int ProjektSorszam ()

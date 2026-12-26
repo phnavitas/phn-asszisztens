@@ -113,6 +113,7 @@ void MuleirasAblak::JSObjektumRegisztralasa ()
 	mle->AddItem (new JS::Function ("AblakKep", [] (GS::Ref<JS::Base>) { return JSErtek (Muleiras::AblakKep ()); }));
 	mle->AddItem (new JS::Function ("FajlMentes", [] (GS::Ref<JS::Base> p) { return JSErtek (Muleiras::FajlMentes (JSSzoveg (p))); }));
 	mle->AddItem (new JS::Function ("DxfBe", [] (GS::Ref<JS::Base> p) { return JSErtek (Muleiras::DxfBe (JSSzoveg (p))); }));
+	mle->AddItem (new JS::Function ("HrszKeres", [] (GS::Ref<JS::Base> p) { return JSErtek (Muleiras::HrszKeres (JSSzoveg (p))); }));
 	mle->AddItem (new JS::Function ("Betu", [] (GS::Ref<JS::Base> p) { return JSErtek (Muleiras::Betu (JSSzoveg (p))); }));
 	mle->AddItem (new JS::Function ("Sablonok", [] (GS::Ref<JS::Base>) { return JSErtek (Muleiras::Sablonok ()); }));
 	mle->AddItem (new JS::Function ("SablonMentes", [] (GS::Ref<JS::Base> p) { return JSErtek (Muleiras::SablonMentes (JSSzoveg (p))); }));

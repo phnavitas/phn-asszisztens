@@ -141,7 +141,7 @@ function GdTelek () {
   return t;
 }
 function GdModellTelek () { if (!terepAdat) return null; AvAlap (); return terepAdat.av.mtelek || null; }
-function GdValaszt (p) { var t = GdTelkek ().filter (function (x) { return BelulVan (p, x.p); })[0]; if (!t) return false; var st = Gd (); st.mag = p; st.jova = false; st.oldal = null; GdFriss (); return true; }
+function GdValaszt (p) { var t = GdTelkek ().filter (function (x) { return BelulVan (p, x.p); })[0]; if (!t) return false; var st = Gd (); st.mag = p; delete st.kereso; st.jova = false; st.oldal = null; GdFriss (); return true; }
 
 // --- Illesztés: modell = R(−fi) · (EOV − E) + M -------------------------------------------------------------------------------
 function GdBe (p) { var t = Gd ().tr, c = Math.cos (t.fi), s = Math.sin (t.fi), x = p[0] - t.E[0], y = p[1] - t.E[1]; return [t.M[0] + x * c + y * s, t.M[1] - x * s + y * c]; }
@@ -158,7 +158,7 @@ function GdIlleszt (E, M) {
 function GdKozos (par) { var n = par.length, a = [0, 0], b = [0, 0]; par.forEach (function (p) { a[0] += p[0][0] / n; a[1] += p[0][1] / n; b[0] += p[1][0] / n; b[1] += p[1][1] / n; }); var s = 0, c = 0; par.forEach (function (p) { var x = p[1][0] - b[0], y = p[1][1] - b[1], X = p[0][0] - a[0], Y = p[0][1] - a[1]; c += x * X + y * Y; s += x * Y - y * X; }); return { fi: Math.atan2 (s, c), E: a, M: b }; }
 function GdFriss () {
   var st = Gd (), t = GdTelek (), mt = GdModellTelek (); gdAll.ill = null; gdAll.kep = null; if (!t) { st.telek = null; return; }
-  st.telek = AvSorrend (AvTisztit (t.p), 0); st.ter = t.ter; st.hrsz = t.hrsz || ''; if (!st.mag) st.mag = AvBelso ({ p: t.p, ly: [] });
+  st.telek = AvSorrend (AvTisztit (t.p), 0); st.ter = t.ter; st.hrsz = t.hrsz || (st.kereso ? st.kereso.telek.hrsz : ''); if (!st.mag) st.mag = AvBelso ({ p: t.p, ly: [] });
   // szomszédok: amelyik teleknek van közös, legalább 0,5 m-es határa vagy sarka a telekkel
   st.szomszed = GdTelkek ().filter (function (x) { return x !== t && x.ter > 5 && x.tb[0] < t.tb[2] + 0.1 && x.tb[2] > t.tb[0] - 0.1 && x.tb[1] < t.tb[3] + 0.1 && x.tb[3] > t.tb[1] - 0.1 && x.p.some (function (p) { return t.p.some (function (q, i) { return SzakaszTav (p, q, t.p[(i + 1) % t.p.length]) < 0.05; }); }); }).map (function (x) { return x.hrsz; }).filter (function (x, i, l) { return x && l.indexOf (x) === i; });
   if (st.jova && st.tr) return;
@@ -259,10 +259,14 @@ function GdExport () {
   if (!GdElemek ().length) return Promise.reject (new Error ('Előbb olvasd be újra a geodéziai fájlt.')); var d = GdDxf ();
   return window.MLE.FajlMentes (FajlNev ('Helyszinrajz_EOV', 'dxf') + '\n' + btoa (d.s)).then (function (h) { if (h === '#megse') { gdAll.jo = ''; return; } if (h) throw new Error (Hiba (h)); gdAll.jo = 'A DXF elkészült EOV-ban: ' + d.el + ' eredeti elem' + (d.terv.length ? ', a tervből: ' + d.terv.filter (function (x, i, l) { return l.indexOf (x) === i; }).join (', ') : '. A tervből semmi: a modell nem volt beolvasva') + '.'; SzerkRajz (); });
 }
-// Helyrajzi szám a Lechner nyilvános keresőjéből, az Architoolson keresztül
+// Helyrajzi szám közvetlenül a Lechner nyilvános keresőjéből; a kérés EOV-ban megy, belépés nem kell
 function GdHrsz () {
-  if (!at.jegy) return Promise.reject (new Error ('A kereséshez lépj be a Projekt / Architools nézetben.')); var st = Gd (), w = GdWgs (st.mag);
-  return fetch (AT_URL + '/functions/v1/hrsz-lechner', { method: 'POST', headers: { apikey: AT_KULCS, Authorization: 'Bearer ' + at.jegy, 'Content-Type': 'application/json' }, body: JSON.stringify ({ lat: w[0], lon: w[1], radius: 40 }) }).then (function (v) { if (v.status === 401) { at.jegy = ''; throw new Error ('A belépés lejárt, lépj be újra a Projekt / Architools nézetben.'); } return v.json (); }, function () { throw new Error ('Az Architools nem érhető el.'); }).then (function (v) { if (!v || !v.ok || !(v.parcels || []).length) throw new Error ('A kereső nem talált telket ezen a ponton.' + (v && v.message ? ' ' + v.message : '')); st.kereso = { telek: v.parcels[0], szomszed: (v.neighbours || []).map (function (x) { return x.hrsz; }) }; Valtozas (true); });
+  if (!window.MLE.HrszKeres) return Promise.reject (new Error ('A bővítmény régebbi, frissítsd.')); var st = Gd ();
+  function Kerdez (g) { return window.MLE.HrszKeres (encodeURIComponent (JSON.stringify (g)).replace (/[!'()*]/g, function (c) { return '%' + c.charCodeAt (0).toString (16); })).then (function (v) { if (!v || v[0] === '#') throw new Error ('A Lechner helyrajziszám-keresője most nem érhető el.'); var j; try { j = JSON.parse (v); } catch (e) { j = null; } if (!j || !j.success) throw new Error ('A Lechner keresője hibát jelzett' + (j && (j.message || j.error) ? ': ' + (j.message || j.error) : '.')); return j.data || []; }); }
+  function K (p) { return [Math.round (p[0] * 100) / 100, Math.round (p[1] * 100) / 100]; }
+  // a telek határvonala 1 m-rel kifelé tolva: amit metsz, az szomszéd. Vonalként kell küldeni, sokszöget a kereső nem fogad
+  var t = st.telek, n = t.length, gy = n > 60 ? null : t.map (function (p, i) { var a = AvIranyKi (t, i); return K ([p[0] + Math.cos (a) * 1, p[1] + Math.sin (a) * 1]); }); if (gy) gy.push (gy[0]); else { var b = Doboz (t, 1); gy = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]], [b[0], b[1]]].map (K); }
+  return Kerdez ({ type: 'Point', coordinates: K (st.mag) }).then (function (l) { if (!l.length) throw new Error ('A kereső nem talált telket ezen a ponton.'); return Kerdez ({ type: 'LineString', coordinates: gy }).catch (function () { return []; }).then (function (k) { st.kereso = { telek: l[0], szomszed: k.map (function (x) { return x.hrsz; }).filter (function (h, i, m) { return h !== l[0].hrsz && m.indexOf (h) === i; }) }; if (!st.hrsz) st.hrsz = l[0].hrsz; Valtozas (true); }); });
 }
 
 // --- Nézet --------------------------------------------------------------------------------------------------------------------------
@@ -277,8 +281,8 @@ function GdSzerk () {
   h += '<h2>1. Telek</h2>' + (l.length ? '' : '<div class="uzi figy">A telekhatár fólián nincs zárt telek. Állítsd be lent, melyik fólia a telekhatár.</div>') + (t ? '<p><b>' + (st.hrsz ? 'hrsz. ' + Esc (st.hrsz) : 'Helyrajzi szám nincs a rajzon') + '</b>, ' + F (st.ter) + ' m²' + ((st.szomszed || []).length ? '. Szomszédok: ' + Esc (st.szomszed.join (', ')) : '') + '</p>' : l.length ? '<p>Kattints a telekre a térképen.</p>' : '');
   if (t) {
     var ah = GdHrszTiszta (A ('hrsz')); if (ah && st.hrsz && GdHrszTiszta (st.hrsz) !== ah) h += '<div class="uzi figy">Az Adatlapon ' + Esc (A ('hrsz')) + ' a helyrajzi szám. Jó telket választottál?</div>';
-    if (st.kereso) { var kh = GdHrszTiszta (st.kereso.telek.hrsz), egy = st.hrsz && GdHrszTiszta (st.hrsz) === kh; h += '<div class="uzi' + (st.hrsz && !egy ? ' figy' : '') + '">Földhivatali kereső: ' + Esc (st.kereso.telek.telepules + ', ' + String (st.kereso.telek.fekves).toLowerCase () + ', hrsz. ' + st.kereso.telek.hrsz) + (st.hrsz ? egy ? ', egyezik a rajzzal.' : ', a rajzon ' + Esc (st.hrsz) + ' áll!' : '') + (st.kereso.szomszed.length ? ' A környéken: ' + Esc (st.kereso.szomszed.join (', ')) : '') + '</div>'; }
-    h += '<div class="gsor"><button data-m="gdhrsz" title="A Lechner nyilvános helyrajziszám-keresője, az Architoolson keresztül">Helyrajzi szám ellenőrzése</button><button data-m="gdgoogle" data-s="map">Google Térkép</button><button data-m="gdgoogle" data-s="pano">Utcakép</button></div>';
+    if (st.kereso) { var kh = GdHrszTiszta (st.kereso.telek.hrsz), egy = st.hrsz && GdHrszTiszta (st.hrsz) === kh; h += '<div class="uzi' + (st.hrsz && !egy ? ' figy' : '') + '">Lechner kereső: ' + Esc (st.kereso.telek.telepules + ', ' + String (st.kereso.telek.fekves).toLowerCase () + ', hrsz. ' + st.kereso.telek.hrsz) + (st.hrsz ? egy ? ', egyezik a rajzzal.' : ', a rajzon ' + Esc (st.hrsz) + ' áll!' : '') + (st.kereso.szomszed.length ? ' Szomszédok: ' + Esc (st.kereso.szomszed.join (', ')) : '') + '</div>'; }
+    h += '<div class="gsor"><button data-m="gdhrsz" title="A Lechner nyilvános helyrajziszám-keresője, a telek EOV-koordinátájával">Helyrajzi szám ellenőrzése</button><button data-m="gdgoogle" data-s="map">Google Térkép</button><button data-m="gdgoogle" data-s="pano">Utcakép</button></div>';
   }
   h += '<div class="gsor"><label>Környezet a telek körül <input data-gd="korny" value="' + (st.korny == null ? 50 : st.korny) + '" style="width:50px"> m</label><span class="halv">Másik telekhez kattints rá a térképen.</span></div><img id="gdTerkep" alt="Geodéziai alaptérkép" style="width:100%;border:1px solid var(--vonal);cursor:pointer" src="' + GdKep ().src + '">';
   if (t && tr) {
