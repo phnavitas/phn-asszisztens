@@ -183,7 +183,7 @@ function GdOsszevon (mt, mag) {
 }
 // Ha még nincs kiválasztva: az adatlap helyrajzi számai, végül a modell telkével egyező méretű telek vagy telkek
 function GdKeres () {
-  var l = GdTelkek (), h = GdHrszLista (A ('hrsz')), t = h.map (function (x) { return l.filter (function (y) { return GdHrszTiszta (y.hrsz) === x; })[0]; }).filter (Boolean), mt = GdModellTelek (); if (!h.length) { var sz = {}; GdElemek ().forEach (function (e) { var m = e.t === 's' && /(\d{1,6}(?:\/\d{1,5})?)\.?\s*hrsz/i.exec (e.s); if (m) sz[m[1]] = 1; }); var ks = Object.keys (sz); if (ks.length === 1) t = l.filter (function (y) { return GdHrszTiszta (y.hrsz) === ks[0]; }).slice (0, 1); } if (!mt) return t; var c = SokTer (mt), o = t.length ? GdEgyesit (t) : null; if (o && Math.abs (o.ter - c) < 0.01 * c) return t;
+  var l = GdTelkek (), h = GdHrszLista (A ('hrsz')), t = h.map (function (x) { return l.filter (function (y) { return GdHrszTiszta (y.hrsz) === x; })[0]; }).filter (Boolean), mt = GdModellTelek (); if (!t.length) { var sz = {}; GdElemek ().forEach (function (e) { var m = e.t === 's' && /(\d{1,6}(?:\/\d{1,5})?)\.?\s*hrsz/i.exec (e.s); if (m) sz[m[1]] = 1; }); var ks = Object.keys (sz); if (ks.length === 1) t = l.filter (function (y) { return GdHrszTiszta (y.hrsz) === ks[0]; }).slice (0, 1); } if (!mt) return t; var c = SokTer (mt), o = t.length ? GdEgyesit (t) : null; if (o && Math.abs (o.ter - c) < 0.01 * c) return t;
   var j = l.filter (function (x) { return Math.abs (x.ter - c) < 0.01 * c && GdIlleszt (x.p, mt).elt < 0.5; }); if (j.length === 1) return j; var q = GdOsszevon (mt, t[0]) || (t.length ? GdOsszevon (mt, null) : null); return q ? q.l : t;
 }
 function GdTelek () { return GdPontok ().length ? GdEgyesit (GdSajat ()) : null; }
