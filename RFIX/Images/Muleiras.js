@@ -823,7 +823,7 @@ function Ellenorzes () {
 
 // --- Bal oldali lista ---------------------------------------------------------------------
 // Négy főfül, alattuk a nézetek. A Műleírás „fejezetek” nézete a bal oldali listából nyíló bármelyik fejezet.
-var FULEK = { projekt: [['adatlap', 'Adatlap'], ['dontesek', 'Döntések'], ['tervezok', 'Tervezők'], ['architools', 'Architools']], muleiras: [['fejezetek', 'Fejezetek'], ['stilus', 'Stílus']], ellenorzes: [['ellenorzes', 'Műleírás és jogszabály'], ['tervell', 'Tervek a modellből'], ['rajz', 'Tervlapok']], autoterv: [['geod', 'Geodézia'], ['kornyezo', 'Környező épületek'], ['elhely', 'Elhelyezkedés'], ['ephely', 'Építési hely'], ['helyrajz', 'Helyszínrajz'], ['kituzes', 'Kitűzés'], ['terulet', 'Terület és beépítés'], ['idom', 'Idomtervek'], ['zold', 'Zöldfelület'], ['kiemeles', 'Földkiemelés'], ['tereprend', 'Tereprendezés']] };
+var FULEK = { projekt: [['adatlap', 'Adatlap'], ['dontesek', 'Döntések'], ['tervezok', 'Tervezők'], ['architools', 'Architools']], muleiras: [['fejezetek', 'Fejezetek'], ['stilus', 'Stílus']], ellenorzes: [['ellenorzes', 'Műleírás és jogszabály'], ['tervell', 'Tervek a modellből'], ['rajz', 'Tervlapok']], autoterv: [['geod', 'Geodézia'], ['kornyezo', 'Környező épületek'], ['elhely', 'Elhelyezkedés'], ['ephely', 'Építési hely'], ['helyrajz', 'Helyszínrajz'], ['kozmuv', 'Közművek'], ['kituzes', 'Kitűzés'], ['terulet', 'Terület és beépítés'], ['idom', 'Idomtervek'], ['zold', 'Zöldfelület'], ['kiemeles', 'Földkiemelés'], ['tereprend', 'Tereprendezés']] };
 var fulUtolso = {}, fejUtolso = 'bevezetes';
 function FulNeve (id) { return Object.keys (FULEK).filter (function (f) { return FULEK[f].some (function (n) { return n[0] === id; }); })[0] || 'muleiras'; }
 function NezetE (id) { return FULEK[FulNeve (id)].some (function (n) { return n[0] === id; }); }
@@ -1644,7 +1644,7 @@ document.addEventListener ('change', function (ev) {
   if (ev.target.dataset && ev.target.dataset.tr) { (doc.tereprend = doc.tereprend || {})[ev.target.dataset.tr] = Number (ev.target.value); TrUjra (); SzerkRajz (); return; }
   if (ev.target.dataset && ev.target.dataset.eh) { EhBeir (ev.target); return; }
   if (ev.target.dataset && ev.target.dataset.tt === 'hajl') { TtHajl (ev.target.dataset.k, +ev.target.dataset.i, ev.target.value); return; }
-  if (ev.target.dataset && ev.target.dataset.tt) { TtBeir (ev.target.dataset.k, ev.target.dataset.tt, ev.target.dataset.tt === 'jova' ? ev.target.checked : ev.target.value); return; }
+  if (ev.target.dataset && ev.target.dataset.tt) { TtBeir (ev.target.dataset.k, ev.target.dataset.tt, /^(jova|bont)$/.test (ev.target.dataset.tt) ? ev.target.checked : ev.target.value); return; }
   if (ev.target.dataset && ev.target.dataset.gd) { GdBeir (ev.target); return; }
   if (ev.target.dataset && ev.target.dataset.ap) { AvPapirBe (akt, ev.target.dataset.ap, ev.target.value.trim ()); return; }
   if (ev.target.dataset && ev.target.dataset.av) { AvBeir (akt, ev.target.dataset.av, ev.target.value.trim ()); return; }

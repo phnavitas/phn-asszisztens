@@ -1063,7 +1063,60 @@ GS::UniString FajlMentes (const GS::UniString& param)
 	return GS::UniString ();
 }
 
-// DXF beolvasása: üres paraméterrel fájlválasztó, különben a megadott útvonal. Vissza: "útvonal\nbase64" vagy #kód
+// DWG → DXF a bővítmény melletti dwg2dxf\\dwg2dxf.exe-vel (LibreDWG, külön program). Az eredeti fájlhoz nem nyúl:
+// másolaton, saját ideiglenes mappában dolgozik, hogy az ékezetes útvonal se zavarja. Vissza: #kód vagy üres
+static std::string DwgBont (const std::wstring& ut, std::string& adat)
+{
+	HMODULE sajat = nullptr;
+	wchar_t hely[2048] = {};
+	if (!GetModuleHandleExW (GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR> (&DwgBont), &sajat) ||
+		GetModuleFileNameW (sajat, hely, 2047) == 0)
+		return "#dwg_nincs";
+	std::wstring mappa = hely;
+	mappa = mappa.substr (0, mappa.find_last_of (L"\\/") + 1) + L"dwg2dxf\\";
+	const std::wstring exe = mappa + L"dwg2dxf.exe";
+	if (GetFileAttributesW (exe.c_str ()) == INVALID_FILE_ATTRIBUTES)
+		return "#dwg_nincs";
+
+	wchar_t ideigl[MAX_PATH + 1] = {};
+	if (GetTempPathW (MAX_PATH, ideigl) == 0)
+		return "#dwg_hiba";
+	const std::wstring munka = std::wstring (ideigl) + L"phn_dwg_" + std::to_wstring (GetCurrentProcessId ()) + L"_" + std::to_wstring (GetTickCount64 ());
+	if (!CreateDirectoryW (munka.c_str (), nullptr))
+		return "#dwg_hiba";
+	const std::wstring be = munka + L"\\be.dwg", ki = munka + L"\\ki.dxf";
+	std::string kod = "#dwg_hiba";
+	if (CopyFileW (ut.c_str (), be.c_str (), FALSE)) {
+		SetFileAttributesW (be.c_str (), FILE_ATTRIBUTE_NORMAL);
+		std::wstring sor = L"\"" + exe + L"\" -y -o ki.dxf be.dwg";
+		STARTUPINFOW si = {};
+		PROCESS_INFORMATION pi = {};
+		si.cb = sizeof (si);
+		if (CreateProcessW (exe.c_str (), &sor[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, munka.c_str (), &si, &pi)) {
+			if (WaitForSingleObject (pi.hProcess, 60000) != WAIT_OBJECT_0) {
+				TerminateProcess (pi.hProcess, 1);
+				WaitForSingleObject (pi.hProcess, 5000);
+			} else {
+				// a figyelmeztetéses fájl is használható, ezért az eredményt nézzük, nem a visszatérési értéket
+				WIN32_FILE_ATTRIBUTE_DATA info = {};
+				if (GetFileAttributesExW (ki.c_str (), GetFileExInfoStandard, &info) && info.nFileSizeLow > 0) {
+					if (info.nFileSizeHigh != 0 || info.nFileSizeLow > 80u * 1024u * 1024u)
+						kod = "#nagy";
+					else if (FajlOlvas (ki, adat) && !adat.empty ())
+						kod.clear ();
+				}
+			}
+			CloseHandle (pi.hThread);
+			CloseHandle (pi.hProcess);
+		}
+	}
+	DeleteFileW (be.c_str ());
+	DeleteFileW (ki.c_str ());
+	RemoveDirectoryW (munka.c_str ());
+	return kod;
+}
+
+// DXF vagy DWG beolvasása: üres paraméterrel fájlválasztó, különben a megadott útvonal. Vissza: "útvonal\nbase64" vagy #kód
 GS::UniString DxfBe (const GS::UniString& param)
 {
 	std::wstring ut = Szeles (Utf8 (param));
@@ -1072,7 +1125,7 @@ GS::UniString DxfBe (const GS::UniString& param)
 		OPENFILENAMEW ofn = {};
 		ofn.lStructSize = sizeof (ofn);
 		ofn.hwndOwner = GetActiveWindow ();
-		ofn.lpstrFilter = L"DXF\0*.dxf\0\0";
+		ofn.lpstrFilter = L"DXF, DWG\0*.dxf;*.dwg\0\0";
 		ofn.lpstrFile = buf;
 		ofn.nMaxFile = 2048;
 		ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR | OFN_EXPLORER;
@@ -1081,7 +1134,8 @@ GS::UniString DxfBe (const GS::UniString& param)
 		ut = buf;
 	}
 	const size_t pont = ut.rfind (L'.');
-	if (pont == std::wstring::npos || _wcsicmp (ut.c_str () + pont, L".dxf") != 0)
+	const bool dwg = pont != std::wstring::npos && _wcsicmp (ut.c_str () + pont, L".dwg") == 0;
+	if (!dwg && (pont == std::wstring::npos || _wcsicmp (ut.c_str () + pont, L".dxf") != 0))
 		return GS::UniString ("#nem_dxf");
 	WIN32_FILE_ATTRIBUTE_DATA info = {};
 	if (!GetFileAttributesExW (ut.c_str (), GetFileExInfoStandard, &info))
@@ -1089,7 +1143,11 @@ GS::UniString DxfBe (const GS::UniString& param)
 	if (info.nFileSizeHigh != 0 || info.nFileSizeLow > 80u * 1024u * 1024u)
 		return GS::UniString ("#nagy");
 	std::string adat;
-	if (!FajlOlvas (ut, adat) || adat.empty ())
+	if (dwg) {
+		const std::string kod = DwgBont (ut, adat);
+		if (!kod.empty ())
+			return GS::UniString (kod.c_str ());
+	} else if (!FajlOlvas (ut, adat) || adat.empty ())
 		return GS::UniString ("#fajl_olvasas");
 	return Uni (Utf8 (ut.c_str ()) + "\n" + Base64 (adat));
 }

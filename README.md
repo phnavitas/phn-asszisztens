@@ -117,3 +117,4 @@ Az ablak fülei: Projekt (adatlap, döntések, tervezők, Architools), Műleír�
 - 0.21.2: A szomszéd helyrajzi számok lekérdezése telekoldalanként (a kereső a hosszabb vonalat visszautasítja).
 - 0.22.0: Környező épületek nézet: tetőidom a geodéziai körvonalból szerkesztve (nyereg, konty, félnyereg, lapos), 3D fehér tömegek morphként a modellbe.
 - 0.23.0: Tetőellenőrzés Lechner-ortofotón, hajlás tetősíkonként; Telek elhelyezkedése tervlap (térkép, saját utcafotók); Építési hely a kertekből, jóváhagyással; Helyszínrajz a kötelező tartalom listájával.
+- 0.24.0: Geodézia éles állományokkal: DWG beolvasása (LibreDWG, `dwg2dxf` mappa a bővítmény mellett), több földrészlet egyesítése és keresése a modell telkéhez, rétegnevek felismerése (M-, GEOD_, földhivatali, e-közmű), bemért eresz és gerinc szerinti tető, bontandó épületek, a modell terepe a felméréshez mérve; Közművek terv: mi esik az épület alá.

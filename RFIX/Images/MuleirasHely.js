@@ -5,7 +5,7 @@ var ehAll = { csempe: {}, foto: {}, kep: {}, uzenet: '', jo: '', fut: false }, E
 function EhSt () { var s = AvAll ('elhely'); s.fotok = s.fotok || {}; s.nev = s.nev || {}; s.terkep = s.terkep || {}; return s; } function EhDb () { var n = Number (EhSt ().db); return isFinite (n) && EhSt ().db != null ? Math.max (0, Math.min (8, n)) : 3; } function EhT (k) { var t = EhSt ().terkep; return t[k] = t[k] || {}; }
 
 // --- Szomszédok az utca mentén -------------------------------------------------------------------------------------------------
-function EhUtE (t) { return !t || /^\(/.test (t.hrsz || ''); }
+function EhUtE (t) { return !t || !!t.ut || /^\(/.test (t.hrsz || ''); }
 function EhLap (p) { return GdTelkek ().filter (function (t) { return p[0] >= t.tb[0] && p[0] <= t.tb[2] && p[1] >= t.tb[1] && p[1] <= t.tb[3] && BelulVan (p, t.p); })[0] || null; }
 // Egy telek utcai élei: a kifelé 0,7 m-re lévő pont közterületre esik; ha út is van felmérve, a felmérés széle nem számít
 function EhElek (P) { P = AvTisztit (AvTer (P) > 0 ? P : P.slice ().reverse ()); var van = GdTelkek ().some (function (t) { return EhUtE (t); }); return P.map (function (a, i) { var b = P[(i + 1) % P.length], h = Tav (a, b), k = [(b[1] - a[1]) / h, -(b[0] - a[0]) / h], m = [(a[0] + b[0]) / 2 + k[0] * 0.7, (a[1] + b[1]) / 2 + k[1] * 0.7], t = EhLap (m); return { a: a, b: b, h: h, k: k, i: i, ut: h > 0.3 && (t ? EhUtE (t) : !van), ut2: h > 0.3 && (!t || EhUtE (t) || !t.hrsz) }; }); }
@@ -13,9 +13,9 @@ function EhUtca () { // a telek utcai oldala: a leghosszabb összefüggő utcai 
   var st = EhSt (), g = Gd (); if (!g.telek) return null; var e = EhElek (g.telek), v = st.utca != null && st.utca !== '' ? e[Number (st.utca)] : null; if (v) return v; return e.filter (function (x) { return x.ut; }).sort (function (x, y) { return y.h - x.h; })[0] || null;
 }
 function EhSor () { // { bal: [telek…], jobb: […] } az utcáról nézve, a telekhez legközelebbi elöl
-  var ki = { bal: [], jobb: [] }, u = EhUtca (), g = Gd (), t0 = GdTelkek ().filter (function (x) { return g.mag && BelulVan (g.mag, x.p); })[0]; if (!u || !t0) return ki;
+  var ki = { bal: [], jobb: [] }, u = EhUtca (), g = Gd (), sajat = GdSajat (); if (!u || !sajat.length) return ki;
   [['bal', -1], ['jobb', 1]].forEach (function (o) {
-    var P = g.telek, el = u, volt = [t0]; for (var n = 0; n < EhDb (); n++) {
+    var P = g.telek, el = u, volt = sajat.slice (); for (var n = 0; n < EhDb (); n++) {
       // a nézési irány a kifelé mutató normális ellentettje; jobbra = az irány 90°-kal jobbra
       var r = [-el.k[1] * o[1], el.k[0] * o[1]], fe = EhElek (P).filter (function (x) { return (x.ut2 || x.i === el.i && P === g.telek) && x.k[0] * el.k[0] + x.k[1] * el.k[1] > 0.7; }), leg = -Infinity, sz = null, ve = null;
       fe.forEach (function (x) { [x.a, x.b].forEach (function (p) { var s = p[0] * r[0] + p[1] * r[1]; if (s > leg) { leg = s; sz = p; ve = x; } }); }); if (!sz) break; r = [-ve.k[1] * o[1], ve.k[0] * o[1]];
