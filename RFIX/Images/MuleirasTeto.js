@@ -30,7 +30,7 @@ function TtVaz (P0, w, mag) {
 // Az oromfalas élek: mindkét sarka kiálló, a két szomszéd él szembefut; a rövidebbek előbb, szomszédos él nem lehet mindkettő oromfal
 function TtOrom (P, forg) {
   var n = P.length; function V (i) { var a = P[i % n], b = P[(i + 1) % n], h = Tav (a, b); return [(b[0] - a[0]) / h, (b[1] - a[1]) / h, h]; } var j = [], ki = {};
-  for (var i = 0; i < n; i++) { var a = V (i + n - 1), b = V (i), c = V (i + 1); if (a[0] * b[1] - a[1] * b[0] > 0.3 && b[0] * c[1] - b[1] * c[0] > 0.3 && a[0] * c[0] + a[1] * c[1] < -0.8) j.push ([b[2], i, Math.max (a[2], c[2])]); }
+  for (var i = 0; i < n; i++) { var a = V (i + n - 1), b = V (i), c = V (i + 1); if (a[0] * b[1] - a[1] * b[0] > 0.3 && b[0] * c[1] - b[1] * c[0] > 0.3 && a[0] * c[0] + a[1] * c[1] < -0.8) { var d = V (i + n - 2), f = V (i + 2), szarny = d[0] * a[1] - d[1] * a[0] < -0.3 || c[0] * f[1] - c[1] * f[0] < -0.3; j.push ([b[2], i, szarny ? Infinity : Math.max (a[2], c[2])]); } } // kiugró szárny vége: oromfal akkor is, ha a szárny rövid
   j.sort (function (a, b) { return a[0] - b[0]; }); if (n === 4 && forg) j.reverse (); j.forEach (function (x) { if ((n > 4 && x[0] > x[2]) || ki[(x[1] + 1) % n] || ki[(x[1] + n - 1) % n]) return; ki[x[1]] = 1; }); return Object.keys (ki).map (Number);
 }
 // Tető a körvonalra: { sik: [{ p: [[x, y, z]…], el }], von: a tető élei, mag: gerinc az eresz fölött, orom } vagy { baj }
@@ -78,11 +78,11 @@ function TtKesz () { // a megadott tetejű épületek a terv rendszerében
   return TtLista ().map (function (x) { var a = TtAdat (x); if (!a.tip || a.tip === 'nem') return null; var T = TtTeto (x.p.map (function (p) { return Gd ().tr ? GdBe (p) : p; }), a); return { x: x, a: a, T: T }; }).filter (Boolean);
 }
 // Rajz a geodéziai alaprajzra: kerület, gerinc és élek, lejtésnyíl, felirat; az ellenőrizetlen szaggatott
-function TtRajz (r, b) {
+function TtRajz (r, b, kepre) {
   var mm = r.mm; TtKesz ().forEach (function (o) {
     var T = o.T; if (T.baj || !T.P.some (function (p) { return p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3]; })) return; var sz = o.a.jova ? [30, 30, 30] : [120, 120, 120]; r.Zart (T.P, 0.3, { sz: sz }); T.von.forEach (function (v) { r.Vo (v, 0.15, { sz: sz, szagg: !o.a.jova }); });
     T.sik.forEach (function (s) { if (s.el < 0 || o.a.tip === 'lapos') return; var a = T.P[s.el], c = T.P[(s.el + 1) % T.P.length], h = Tav (a, c), nx = (c[1] - a[1]) / h, ny = -(c[0] - a[0]) / h, k = AvBelso ({ p: s.p, ly: [] }); if (SokTer (s.p) < 60 * mm * mm) return; var L = 2.2 * mm, v = [k[0] + nx * L, k[1] + ny * L], u = [k[0] - nx * L, k[1] - ny * L]; r.Vo ([u, v], 0.1, { sz: sz }); r.Vo ([[v[0] - (nx + ny * 0.5) * 0.9 * mm, v[1] - (ny - nx * 0.5) * 0.9 * mm], v, [v[0] - (nx - ny * 0.5) * 0.9 * mm, v[1] - (ny + nx * 0.5) * 0.9 * mm]], 0.1, { sz: sz }); });
-    var q = AvBelso ({ p: T.P, ly: [] }), t = { lapos: 'lapostető', nyereg: 'nyeregtető', konty: 'kontytető', fel: 'félnyeregtető' }[o.a.tip] + (o.a.tip === 'lapos' ? '' : ' ' + F (o.a.hajlas || 35, 0) + '°'); if (SokTer (T.P) > 250 * mm * mm) r.Sz (q[0], q[1], t + (o.a.jova ? '' : ' (becsült)'), 1.5, { hat: 1, sz: sz });
+    var q = AvBelso ({ p: T.P, ly: [] }), t = { lapos: 'lapostető', nyereg: 'nyeregtető', konty: 'kontytető', fel: 'félnyeregtető' }[o.a.tip] + (o.a.tip === 'lapos' ? '' : ' ' + F (o.a.hajlas || 35, 0) + '°'); if (!kepre && SokTer (T.P) > 250 * mm * mm) r.Sz (q[0], q[1], t + (o.a.jova ? '' : ' (becsült)'), 1.5, { hat: 1, sz: sz });
   });
 }
 function TtFriss () { ttAll = { lista: null, kep: null }; gdAll.kep = null; }

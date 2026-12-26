@@ -215,7 +215,7 @@ function GdRajz (lep, kepre) {
     if (e.t === 'v') { var p = e.p.map (T), n = p.length, l = null; if (e.zart) p.push (p[0]), n++; for (var i = 0; i < n - 1; i++) { var v = Vag (p[i], p[i + 1]); if (!v) { if (l) { r.Vo (l, GD_MM[s], { sz: sz }); l = null; } continue; } if (!l || v[0] > 0) { if (l) r.Vo (l, GD_MM[s], { sz: sz }); l = [v[2]]; } l.push (v[3]); if (v[1] < 1) { r.Vo (l, GD_MM[s], { sz: sz }); l = null; } } if (l) r.Vo (l, GD_MM[s], { sz: sz }); }
     else { var q = T ([e.x, e.y]); if (q[0] < b[0] || q[0] > b[2] || q[1] < b[1] || q[1] > b[3]) return; if (e.t === 'p') { if (!e.blk) { var d = 0.5 * mm; r.Vo ([[q[0] - d, q[1]], [q[0] + d, q[1]]], 0.1, { sz: sz }); r.Vo ([[q[0], q[1] - d], [q[0], q[1] + d]], 0.1, { sz: sz }); } } else { var f = (e.r - (st.tr ? st.tr.fi : 0)) * 180 / Math.PI; f = ((f + 180) % 360 + 360) % 360 - 180; r.Sz (q[0] - Math.sin (f * Math.PI / 180) * e.m / 2, q[1] + Math.cos (f * Math.PI / 180) * e.m / 2, e.s, Math.max (kepre ? 0.1 : 1, Math.min (4, e.m / mm)), { sz: sz, h: e.ig || 'b', r: Math.round (f * 100) / 100 }); } }
   });
-  TtRajz (r, b);
+  TtRajz (r, b, kepre);
   if (tl) { r.Zart (tl, 0.5); if (kepre) { tl.forEach (function (p, i) { r.Kor (p, 0.5, 0.18, { tele: 1 }); r.Cimke (p, 'T' + (i + 1), 2.4, AvIranyKi (tl, i), { f: 1 }); }); } }
   AvEszak (r, b[2] - 12 * mm, b[3] - 12 * mm, Math.PI / 2 - (st.tr && tl ? st.tr.fi : 0));
   r.Resz (b); r.b = b; return r;
