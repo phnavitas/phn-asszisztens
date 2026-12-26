@@ -256,7 +256,7 @@ function AvJel (r, x, y, j) {
   else { if (j.sz) r.Folt (g, j.sz); if (j.v) r.Vonalka (g, j.v, j.koz || 1.6); if (j.keret !== 0) r.Zart (g[0], j.keret || 0.18, { szagg: j.szagg, sz: j.szagg ? AV_SZU : null }); }
 }
 // Cím, táblázatok, jelmagyarázat, megjegyzések a rajz mellé – csak a munkalapon; a PDF ugyanezt szövegként kapja
-function AvKattKep (T0, st, e) { return e.kepek.map (function (k, i) { return '<div style="position:relative;margin:8px 0"><img class="avkatt" data-i="' + i + '" alt="' + Esc (T0.cim) + '" style="width:100%;display:block;border:1px solid var(--vonal);cursor:crosshair" src="' + k.src + '">' + T0.racs (st, e, k) + '</div>'; }).join (''); }
+function AvKattKep (T0, st, e) { return e.kepek.map (function (k, i) { return '<div style="position:relative;margin:8px 0"><img class="avkatt" data-i="' + i + '" alt="' + Esc (T0.cim) + '" style="aspect-ratio:' + k.L.toFixed (2) + '/' + k.H.toFixed (2) + ';width:100%;display:block;border:1px solid var(--vonal);cursor:crosshair" src="' + k.src + '">' + T0.racs (st, e, k) + '</div>'; }).join (''); }
 function AvTord (s, w) { var o = [], c = '', n = Math.max (4, Math.floor (w / 1.12)); String (s).split (' ').forEach (function (k) { if ((c + ' ' + k).length > n && c) { o.push (c); c = k; } else c = c ? c + ' ' + k : k; }); o.push (c); return o; }
 function AvOldal (r, t, x, y) {
   var mm = r.mm, W = 120 * mm, S = 4.2 * mm;

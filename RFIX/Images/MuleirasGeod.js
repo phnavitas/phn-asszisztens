@@ -191,11 +191,14 @@ function GdModellTelek () { if (!terepAdat) return null; AvAlap (); return terep
 function GdKijelol (l) { var st = Gd (); st.mag = l.length ? l[0].m : null; st.tobb = l.slice (1).map (function (x) { return x.m; }); if (!st.mag) delete st.mag; if (!st.tobb.length) delete st.tobb; delete st.kereso; st.oldal = null; }
 function GdValaszt (p) {
   var t = GdTelkek ().filter (function (x) { return BelulVan (p, x.p); })[0], st = Gd (), l = GdSajat (); if (!t) return false;
-  if (st.egyesit && l.length) { var i = l.indexOf (t); if (i >= 0) { if (l.length > 1) l.splice (i, 1); } else l.push (t); } else l = [t]; GdKijelol (l); st.jova = false; delete st.auto; GdFriss (); return true;
+  if (st.egyesit && l.length) { var i = l.indexOf (t); if (i >= 0) { if (l.length > 1) l.splice (i, 1); } else l.push (t); } else l = [t]; GdKijelol (l); st.jova = false; delete st.auto; GdFriss (true); return true;
 }
 
 // --- Illesztés: modell = R(−fi) · (EOV − E) + M -------------------------------------------------------------------------------
 function GdBe (p) { var t = Gd ().tr, c = Math.cos (t.fi), s = Math.sin (t.fi), x = p[0] - t.E[0], y = p[1] - t.E[1]; return [t.M[0] + x * c + y * s, t.M[1] - x * s + y * c]; }
+// Más nézetben (pl. észak fent) rajzol: a fn idejére a tr illesztés él; a modellhez tartozó számítások előtte lefutnak
+function GdNezet (tr, fn) { var st = Gd (), regi = st.tr, volt = gdAll.valos; if (terepAdat) AvAlap (); gdAll.valos = volt || { tr: regi }; st.tr = tr || null; try { return fn (); } finally { st.tr = regi; gdAll.valos = volt; } }
+function GdKiT (t, p) { var c = Math.cos (t.fi), s = Math.sin (t.fi), x = p[0] - t.M[0], y = p[1] - t.M[1]; return [t.E[0] + x * c - y * s, t.E[1] + x * s + y * c]; }
 function GdKi (p) { var t = Gd ().tr, c = Math.cos (t.fi), s = Math.sin (t.fi), x = p[0] - t.M[0], y = p[1] - t.M[1]; return [t.E[0] + x * c - y * s, t.E[1] + x * s + y * c]; }
 // Két sokszög legjobb egybevágó illesztése: minden hasonló hosszú élpárból egy próba, a legjobb után legkisebb négyzetek
 function GdIlleszt (E, M) {
@@ -207,7 +210,8 @@ function GdIlleszt (E, M) {
   return legj;
 }
 function GdKozos (par) { var n = par.length, a = [0, 0], b = [0, 0]; par.forEach (function (p) { a[0] += p[0][0] / n; a[1] += p[0][1] / n; b[0] += p[1][0] / n; b[1] += p[1][1] / n; }); var s = 0, c = 0; par.forEach (function (p) { var x = p[1][0] - b[0], y = p[1][1] - b[1], X = p[0][0] - a[0], Y = p[0][1] - a[1]; c += x * X + y * Y; s += x * Y - y * X; }); return { fi: Math.atan2 (s, c), E: a, M: b }; }
-function GdFriss () {
+function GdFriss (tart) { // tart: a térkép nézete marad (több földrészlet kijelölése közben)
+  if (!tart) gdAll.nezet = null;
   TtFriss (); ehAll.kep = {};
   var st = Gd (), mt = GdModellTelek (); if (!GdPontok ().length || st.auto && !st.jova && mt && !(gdAll.ill && gdAll.ill.elt < 0.5)) { var tl = GdKeres (); if (tl.length) { GdKijelol (tl); st.auto = 1; if (tl.length > 1) st.egyesit = 1; } }
   var t = GdTelek (), own = GdSajat (); gdAll.ill = null; gdAll.kep = null; if (!t) { st.telek = null; return; }
@@ -303,21 +307,24 @@ function GdElemRajz (r, b, kepre, szur, kiz) {
   });
 }
 // hazak: a Környező épületek térképéhez; minden épület beleférjen, a közmű és a terepvonal ne takarjon
-function GdRajz (lep, kepre, hazak) {
+function GdRajz (lep, kepre, hazak, keret) {
   var st = Gd (), r = AvTabla (lep), mm = r.mm, korny = st.korny == null ? 50 : Number (st.korny), T = st.tr ? GdBe : function (p) { return [p[0], p[1]]; }, tl = st.telek ? st.telek.map (T) : null, el = GdElemek (), b;
   if (tl) b = Doboz (tl, korny); else { var mp = GdMagpont ().length > 20 ? GdMagpont ().map (T) : []; if (mp.length) { mp.sort (function (u, v) { return u[0] - v[0]; }); var q0 = Doboz (mp, 25); mp = [[q0[0], q0[1]], [q0[2], q0[3]]]; } else el.forEach (function (e) { if (GdSzer (e) !== 'ki') (e.t === 'v' ? e.p : [[e.x, e.y]]).forEach (function (p) { mp.push (p); }); }); b = [Infinity, Infinity, -Infinity, -Infinity]; mp.forEach (function (p) { b = [Math.min (b[0], p[0]), Math.min (b[1], p[1]), Math.max (b[2], p[0]), Math.max (b[3], p[1])]; }); b = [b[0] - 5, b[1] - 5, b[2] + 5, b[3] + 5]; if (!isFinite (b[0])) b = [0, 0, 10, 10]; }
   if (hazak) hazak.forEach (function (x) { var q = Doboz (x.p.map (T), 6); b = [Math.min (b[0], q[0]), Math.min (b[1], q[1]), Math.max (b[2], q[2]), Math.max (b[3], q[3])]; });
+  if (keret) b = keret;
   if (kepre) { GdTelkek ().forEach (function (t) { var g = t.p.map (T), tb = Doboz (g, 0); if (tb[0] > b[2] || tb[2] < b[0] || tb[1] > b[3] || tb[3] < b[1]) return; r.Folt ([g.map (function (p) { return [Math.max (b[0], Math.min (b[2], p[0])), Math.max (b[1], Math.min (b[3], p[1]))]; })], t.ut || t.hrsz && t.hrsz[0] === '(' ? [238, 238, 238] : [250, 248, 240]); }); if (tl) r.Folt ([tl], [205, 226, 200]); }
   GdElemRajz (r, b, kepre, hazak ? function (e, s) { return s === 'telek' || s === 'epulet' || s === 'ut' && e.t === 'v'; } : null);
-  TtRajz (r, b, kepre); if (kepre && terepAdat && st.tr) AvAlap ().alap.forEach (function (s) { r.Zart (s.p, 0.35, { szagg: 1, sz: [20, 80, 170] }); }); // a tervezett ház: látszik, hogy jó helyen van-e
+  TtRajz (r, b, kepre); var vtr = gdAll.valos ? gdAll.valos.tr : st.tr; if (kepre && terepAdat && vtr) AvAlap ().alap.forEach (function (s) { r.Zart (gdAll.valos ? s.p.map (function (p) { return T (GdKiT (vtr, p)); }) : s.p, 0.35, { szagg: 1, sz: [20, 80, 170] }); }); // a tervezett ház: látszik, hogy jó helyen van-e
   if (tl) { r.Zart (tl, 0.5); if (kepre) { tl.forEach (function (p, i) { r.Kor (p, 0.5, 0.18, { tele: 1 }); r.Cimke (p, 'T' + (i + 1), 2.4, AvIranyKi (tl, i), { f: 1 }); }); } }
   AvEszak (r, b[2] - 12 * mm, b[3] - 12 * mm, Math.PI / 2 - (st.tr && tl ? st.tr.fi : 0));
   r.Resz (b); r.b = b; return r;
 }
 function GdKep () {
-  if (gdAll.kep) return gdAll.kep; var r = GdRajz (500, true), x = r.reszek[0], W = x.x1 - x.x0, m = Math.min (40, 2200 / Math.max (W, x.y1 - x.y0)), mm = W / 330; // a feliratok a képernyőn legyenek olvashatók
-  var c = TrKirajzol (x, m, mm); return gdAll.kep = { src: c.toDataURL ('image/png'), b: r.b };
+  if (gdAll.kep) return gdAll.kep; var st = Gd (), r, nz = st.egyesit && !st.jova && st.telek ? gdAll.nezet : null, ntr = nz ? nz.tr : st.tr; r = nz ? GdNezet (nz.tr, function () { return GdRajz (500, true, null, nz.b); }) : GdRajz (500, true);
+  if (st.egyesit && !st.jova && st.telek && !nz) gdAll.nezet = { tr: st.tr ? JSON.parse (JSON.stringify (st.tr)) : null, b: r.b }; var x = r.reszek[0], W = x.x1 - x.x0, m = Math.min (40, 2200 / Math.max (W, x.y1 - x.y0)), mm = W / 330; // a feliratok a képernyőn legyenek olvashatók
+  var c = TrKirajzol (x, m, mm); return gdAll.kep = { src: c.toDataURL ('image/png'), b: r.b, tr: ntr ? JSON.parse (JSON.stringify (ntr)) : null };
 }
+function GdArany (b) { return 'aspect-ratio:' + (b[2] - b[0]).toFixed (2) + '/' + (b[3] - b[1]).toFixed (2) + ';'; }
 function GdRajzol () {
   if (!window.MLE.TerepRajz) return Promise.reject (new Error ('A bővítmény régebbi, frissítsd.')); var st = Gd (), r = GdRajz (Number (st.lep) || 500, false); r.Sz (r.b[0], r.b[3] + 5 * r.mm, 'Geodézia' + (st.hrsz ? ', hrsz. ' + st.hrsz : ''), 4, { h: 'b', f: 1 }); r.Sz (r.b[0], r.b[3] + 1.8 * r.mm, st.fajlok.map (function (f) { return f.nev; }).join (', ') + '; EOV-ból elforgatva ' + F (st.tr.fi * 180 / Math.PI, 4) + '°', 1.8, { h: 'b' });
   if (r.v.length + r.t.length > 30000) return Promise.reject (new Error ('A kivágatban ' + (r.v.length + r.t.length) + ' elem van, ez túl sok. Csökkentsd a környezetet, vagy kapcsold ki a fölösleges fóliákat.'));
@@ -383,7 +390,7 @@ function GdSzerk () {
     if (st.kereso) { var kh = GdHrszTiszta (st.kereso.telek.hrsz), egy = st.hrsz && GdHrszTiszta (st.hrsz) === kh; h += '<div class="uzi' + (st.hrsz && !egy ? ' figy' : '') + '">Lechner kereső: ' + Esc (st.kereso.telek.telepules + ', ' + String (st.kereso.telek.fekves).toLowerCase () + ', hrsz. ' + st.kereso.telek.hrsz) + (st.hrsz ? egy ? ', egyezik a rajzzal.' : ', a rajzon ' + Esc (st.hrsz) + ' áll!' : '') + (st.kereso.szomszed.length ? ' Szomszédok: ' + Esc (st.kereso.szomszed.join (', ')) : '') + (st.kereso.hiany ? ' A szomszédok listája hiányos, mert a kereső nem minden oldalra válaszolt.' : '') + '</div>'; }
     h += '<div class="gsor"><button data-m="gdhrsz" title="A Lechner nyilvános helyrajziszám-keresője, a telek EOV-koordinátájával">Helyrajzi szám ellenőrzése</button><button data-m="gdgoogle" data-s="map">Google Térkép</button><button data-m="gdgoogle" data-s="pano">Utcakép</button></div>';
   }
-  h += '<div class="gsor"><label>Környezet a telek körül <input data-gd="korny" value="' + (st.korny == null ? 50 : st.korny) + '" style="width:50px"> m</label><label title="Telekegyesítéshez: a kattintás hozzáadja vagy elveszi a földrészletet"><input type="checkbox" data-gd="egyesit"' + (st.egyesit ? ' checked' : '') + '> Több földrészlet együtt</label><span class="halv">' + (st.egyesit ? 'A kattintás hozzáad vagy elvesz.' : 'Másik telekhez kattints rá a térképen.') + (terepAdat ? ' Kék szaggatott: a tervezett ház.' : '') + '</span></div><img id="gdTerkep" alt="Geodéziai alaptérkép" style="width:100%;border:1px solid var(--vonal);cursor:pointer" src="' + GdKep ().src + '">';
+  h += '<div class="gsor"><label>Környezet a telek körül <input data-gd="korny" value="' + (st.korny == null ? 50 : st.korny) + '" style="width:50px"> m</label><label title="Telekegyesítéshez: a kattintás hozzáadja vagy elveszi a földrészletet"><input type="checkbox" data-gd="egyesit"' + (st.egyesit ? ' checked' : '') + '> Több földrészlet együtt</label><span class="halv">' + (st.egyesit ? 'A kattintás hozzáad vagy elvesz.' : 'Másik telekhez kattints rá a térképen.') + (st.egyesit && !st.jova && gdAll.nezet ? ' A nézet közben nem mozdul. </span><button data-m="gdnezet">Nézet igazítása a telekhez</button><span class="halv">' : '') + (terepAdat ? ' Kék szaggatott: a tervezett ház.' : '') + '</span></div><img id="gdTerkep" alt="Geodéziai alaptérkép" style="' + (GdKep (), GdArany (gdAll.kep.b)) + 'width:100%;border:1px solid var(--vonal);cursor:pointer" src="' + GdKep ().src + '">';
   if (t && tr) {
     var mt = GdModellTelek (), il = gdAll.ill; h += '<h2>2. Illesztés a tervhez</h2>' + (trAll.fut ? '<div class="uzi">A modell olvasása: <span id="trHalad">' + Esc (trAll.halad) + '</span>. Utána derül ki, hol áll a ház.</div>' : '') + GdEltoltSzerk (); var hol = GdEltolt (), var2 = trAll.fut || !terepAdat && !trAll.uzenet;
     if (st.jova) h += '<div class="uzi">Jóváhagyva. A telekhatár, az EOV és az északi irány a többi automatikus tervben innen jön.</div>';
@@ -410,5 +417,5 @@ function GdModellBe () { gdAll.jo = ''; return TrIndit ().then (function () { if
 function GdModellKell () { if (!terepAdat && !trAll.fut && !trAll.uzenet && !gdAll.fut && GdElemek ().length && window.MLE.GeometriaResz) setTimeout (function () { if (!terepAdat && !trAll.fut) GdModellBe (); }, 0); }
 document.addEventListener ('click', function (ev) {
   if (ev.target.id !== 'gdTerkep' || !gdAll.kep) return; var r = ev.target.getBoundingClientRect (), b = gdAll.kep.b, p = [b[0] + (ev.clientX - r.left) / r.width * (b[2] - b[0]), b[3] - (ev.clientY - r.top) / r.height * (b[3] - b[1])], st = Gd ();
-  if (st.jova) { Allapot ('Előbb vond vissza a jóváhagyást.', true); return; } if (st.telek && st.tr) p = GdKi (p); if (GdValaszt (p)) Valtozas (true); else Allapot ('Ezen a ponton nincs zárt telek.', true);
+  if (st.jova) { Allapot ('Előbb vond vissza a jóváhagyást.', true); return; } if (gdAll.kep.tr) p = GdKiT (gdAll.kep.tr, p); if (GdValaszt (p)) Valtozas (true); else Allapot ('Ezen a ponton nincs zárt telek.', true);
 });

@@ -957,8 +957,11 @@ function SzerkRajz () {
     if (f.hely !== 'eleje') h += Urlap ([['Fejezetcím', Be (U ('fej', akt, 'cim'), f.cim)]]);
     h += TipusSzerk (f, st);
   }
-  s.innerHTML = h;
+  // a térkép a képernyőn a helyén marad, akkor is, ha a fölötte lévő szöveg hossza változik
+  var TK = '#gdTerkep,#ttTerkep,img.avkatt', e0 = szerkUtolso === akt ? s.querySelector (TK) : null, y0 = e0 ? e0.getBoundingClientRect ().top : 0; szerkUtolso = akt;
+  s.innerHTML = h; var e1 = e0 && s.querySelector (TK); if (e1) { var dy = e1.getBoundingClientRect ().top - y0; if (Math.abs (dy) > 0.5) s.scrollTop += dy; }
 }
+var szerkUtolso = '';
 
 function TipusSzerk (f, st) {
   var id = f.id, e = function (k) { return U ('fej', id, k); };
@@ -1568,6 +1571,9 @@ var MUVELET = {
   gdfordit: function () { var st = Gd (); st.negyed = ((st.negyed || 0) + 1) % 4; GdFriss (); Valtozas (true); },
   gdjova: function (g) { GdJova (!!g.dataset.s); if (!g.dataset.s) { GdFriss (); SzerkRajz (); } },
   gdmodell: function () { GdModellBe (); },
+  gdnezet: function () { gdAll.nezet = null; gdAll.kep = null; SzerkRajz (); },
+  ttterkep: function () { TtFordit (); },
+  ttkozel: function () { ttAll.kozel = !ttAll.kozel; SzerkRajz (); },
   gdjavit: function () { GdJavit (); },
   gdnyit: function () { Nyit ('geod'); },
   avfolalap: function () { doc.auto.fol = {}; AvFolUjra (); },

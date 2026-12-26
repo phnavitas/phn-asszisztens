@@ -147,6 +147,12 @@ static bool Attributumok (Keszlet& k)
 		}
 	});
 
+	if (retegRang == 0) {			// nincs használható feliratozó fólia: az Archicad saját fóliája mindig látszik
+		k.reteg = APIApplicationLayerAttributeIndex;
+		k.retegNev = "Archicad";
+		k.vanReteg = true;
+	}
+
 	for (short i = 1; i <= 255; ++i) {
 		API_Pen a = {};
 		a.index = i;
@@ -610,6 +616,97 @@ static bool TestEpit (const rapidjson::Value& v, bool vanFelulet, API_AttributeI
 	return ok;
 }
 
+// --- Fólia a modellbe kerülő elemeknek ----------------------------------------------------------------------------------------
+
+struct ValasztottReteg {
+	API_AttributeIndex index;
+	std::string nev;
+	std::string helyett;		// a kért fólia, ha rejtett, zárolt vagy nincs meg
+};
+
+// A kért fólia; kérés nélkül a környezet fóliája (csak az épülettömegeknél), majd az eszköz alapbeállítása.
+// Rejtett vagy zárolt fóliára nem készíthető elem, olyankor az Archicad saját fóliájára kerül: az mindig látszik.
+static ValasztottReteg RetegValaszt (const std::string& kert, const API_AttributeIndex& alap, bool kornyezet)
+{
+	ValasztottReteg r = { APIApplicationLayerAttributeIndex, "", kert };
+	int legjobb = 0;
+	ACAPI_Attribute_EnumerateAttributesByType (API_LayerID, [&] (API_Attribute& a) {
+		GS::UniString nev;
+		API_Attribute b = {};
+		b.header.typeID = API_LayerID;
+		b.header.index = a.header.index;
+		b.header.uniStringNamePtr = &nev;
+		if (ACAPI_Attribute_Get (&b) != NoError)
+			return;
+		const bool jo = (b.header.flags & (APILay_Hidden | APILay_Locked)) == 0;
+		int rang = b.header.index == APIApplicationLayerAttributeIndex ? 1 : 0;
+		if (jo && !kert.empty () && Utf8 (nev) == kert)
+			rang = 4;
+		else if (jo && kert.empty () && kornyezet && (Tartalmaz (nev, "v\xC3\xA1rosi k\xC3\xB6rnyezet") || Tartalmaz (nev, "k\xC3\xB6rnyez\xC5\x91 \xC3\xA9p") || Tartalmaz (nev, "szomsz\xC3\xA9" "d")))
+			rang = 3;
+		else if (jo && kert.empty () && b.header.index == alap)
+			rang = 2;
+		if (rang > legjobb) {
+			legjobb = rang;
+			r.index = b.header.index;
+			r.nev = Utf8 (nev);
+		}
+	});
+	if (legjobb == 4)
+		r.helyett.clear ();
+	return r;
+}
+
+// A fóliák neve és állapota a választólistához: [{ n, r: rejtett, z: zárolt, a: az Archicad saját fóliája }]
+GS::UniString Foliak ()
+{
+	rapidjson::StringBuffer sb;
+	rapidjson::Writer<rapidjson::StringBuffer> w (sb);
+	w.StartArray ();
+	ACAPI_Attribute_EnumerateAttributesByType (API_LayerID, [&] (API_Attribute& a) {
+		GS::UniString nev;
+		API_Attribute b = {};
+		b.header.typeID = API_LayerID;
+		b.header.index = a.header.index;
+		b.header.uniStringNamePtr = &nev;
+		if (ACAPI_Attribute_Get (&b) != NoError)
+			return;
+		const std::string n = Utf8 (nev);
+		w.StartObject ();
+		w.Key ("n");
+		w.String (n.c_str (), (rapidjson::SizeType) n.size ());
+		w.Key ("r");
+		w.Bool ((b.header.flags & APILay_Hidden) != 0);
+		w.Key ("z");
+		w.Bool ((b.header.flags & APILay_Locked) != 0);
+		w.Key ("a");
+		w.Bool (b.header.index == APIApplicationLayerAttributeIndex);
+		w.EndObject ();
+	});
+	w.EndArray ();
+	return GS::UniString (sb.GetString (), CC_UTF8);
+}
+
+// Az előző saját elemek törlése; ha egyben nem megy (rejtett vagy zárolt fólia), egyenként, és a maradékot megszámolja
+static void RegiTorol (const GS::Array<API_Guid>& regi, int& torolt, int& maradt)
+{
+	if (regi.IsEmpty ())
+		return;
+	if (ACAPI_Element_Delete (regi) == NoError) {
+		for (const API_Guid& g : regi) {
+			API_Elem_Head fej = {};
+			fej.guid = g;
+			++(ACAPI_Element_GetHeader (&fej) == NoError ? maradt : torolt);
+		}
+		return;
+	}
+	for (const API_Guid& g : regi) {
+		GS::Array<API_Guid> ez;
+		ez.Push (g);
+		++(ACAPI_Element_Delete (ez) == NoError ? torolt : maradt);
+	}
+}
+
 GS::UniString Tomegek (const GS::UniString& param)
 {
 	const std::string s = Utf8 (param);
@@ -636,13 +733,8 @@ GS::UniString Tomegek (const GS::UniString& param)
 	GSErrCode err = ACAPI_Element_GetDefaults (&alap, nullptr);
 	if (err != NoError)
 		return Hiba ("#rajz", err);
-	GS::UniString retegNev;
-	API_Attribute reteg = {};
-	reteg.header.typeID = API_LayerID;
-	reteg.header.index = alap.header.layer;
-	reteg.header.uniStringNamePtr = &retegNev;
-	if (ACAPI_Attribute_Get (&reteg) != NoError || (reteg.header.flags & (APILay_Hidden | APILay_Locked)) != 0)
-		return GS::UniString ("#reteg");
+	const ValasztottReteg vr = RetegValaszt (Szov (d, "reteg"), alap.header.layer, true);
+	alap.header.layer = vr.index;
 
 	// fehér felület a meglévők közül; ha nincs, az építőanyagé marad
 	bool vanFelulet = false;
@@ -661,7 +753,7 @@ GS::UniString Tomegek (const GS::UniString& param)
 		}
 	});
 
-	int db = 0, hiba = 0, torolt = 0;
+	int db = 0, hiba = 0, torolt = 0, maradt = 0;
 	GSErrCode elsoHiba = NoError;
 	err = ACAPI_CallUndoableCommand (GS::UniString ("PHN Asszisztens: k\xC3\xB6rnyez\xC5\x91 \xC3\xA9p\xC3\xBCletek", CC_UTF8), [&] () -> GSErrCode {
 		GS::Array<API_Guid> osszes, regi;
@@ -670,12 +762,7 @@ GS::UniString Tomegek (const GS::UniString& param)
 			if (Jelolt (g, TomegJel))
 				regi.Push (g);
 		}
-		if (!regi.IsEmpty ()) {
-			const GSErrCode e = ACAPI_Element_Delete (regi);
-			if (e != NoError)
-				return e;
-			torolt = (int) regi.GetSize ();
-		}
+		RegiTorol (regi, torolt, maradt);
 		for (rapidjson::SizeType i = 0; i < l->Size (); ++i) {
 			API_Element e = alap;
 			API_ElementMemo memo = {};
@@ -714,7 +801,6 @@ GS::UniString Tomegek (const GS::UniString& param)
 
 	rapidjson::StringBuffer sb;
 	rapidjson::Writer<rapidjson::StringBuffer> w (sb);
-	const std::string rn = Utf8 (retegNev);
 	w.StartObject ();
 	w.Key ("db");
 	w.Int (db);
@@ -724,8 +810,12 @@ GS::UniString Tomegek (const GS::UniString& param)
 	w.Int (hiba);
 	w.Key ("kod");
 	w.Int ((int) elsoHiba);
+	w.Key ("maradt");			// rejtett vagy zárolt fólián lévő előző elem, amelyet az Archicad nem engedett törölni
+	w.Int (maradt);
 	w.Key ("reteg");
-	w.String (rn.c_str (), (rapidjson::SizeType) rn.size ());
+	w.String (vr.nev.c_str (), (rapidjson::SizeType) vr.nev.size ());
+	w.Key ("helyett");
+	w.String (vr.helyett.c_str (), (rapidjson::SizeType) vr.helyett.size ());
 	w.EndObject ();
 	return GS::UniString (sb.GetString (), CC_UTF8);
 }
@@ -914,13 +1004,8 @@ GS::UniString KozmuTargyak (const GS::UniString& param)
 	GSErrCode err = ACAPI_Element_GetDefaults (&alap, nullptr);
 	if (err != NoError)
 		return Hiba ("#rajz", err);
-	GS::UniString retegNev;
-	API_Attribute reteg = {};
-	reteg.header.typeID = API_LayerID;
-	reteg.header.index = alap.header.layer;
-	reteg.header.uniStringNamePtr = &retegNev;
-	if (ACAPI_Attribute_Get (&reteg) != NoError || (reteg.header.flags & (APILay_Hidden | APILay_Locked)) != 0)
-		return GS::UniString ("#reteg");
+	const ValasztottReteg vr = RetegValaszt (Szov (d, "reteg"), alap.header.layer, false);
+	alap.header.layer = vr.index;
 
 	Int32 targy = 0;
 	err = KozmuTargy (targy);
@@ -935,7 +1020,7 @@ GS::UniString KozmuTargyak (const GS::UniString& param)
 		BMKillHandle (reinterpret_cast<GSHandle*> (&si.data));
 	}
 
-	int db = 0, hiba = 0, torolt = 0;
+	int db = 0, hiba = 0, torolt = 0, maradt = 0;
 	GSErrCode elsoHiba = NoError;
 	err = ACAPI_CallUndoableCommand (GS::UniString ("PHN Asszisztens: k\xC3\xB6zm\xC5\xB1vek", CC_UTF8), [&] () -> GSErrCode {
 		GS::Array<API_Guid> osszes, regi;
@@ -944,12 +1029,7 @@ GS::UniString KozmuTargyak (const GS::UniString& param)
 			if (Jelolt (g, KozmuJel))
 				regi.Push (g);
 		}
-		if (!regi.IsEmpty ()) {
-			const GSErrCode e = ACAPI_Element_Delete (regi);
-			if (e != NoError)
-				return e;
-			torolt = (int) regi.GetSize ();
-		}
+		RegiTorol (regi, torolt, maradt);
 		for (rapidjson::SizeType i = 0; i < l->Size (); ++i) {
 			const rapidjson::Value& o = (*l)[i];
 			if (!o.IsObject ()) {
@@ -1018,7 +1098,6 @@ GS::UniString KozmuTargyak (const GS::UniString& param)
 
 	rapidjson::StringBuffer sb;
 	rapidjson::Writer<rapidjson::StringBuffer> w (sb);
-	const std::string rn = Utf8 (retegNev);
 	w.StartObject ();
 	w.Key ("db");
 	w.Int (db);
@@ -1028,8 +1107,12 @@ GS::UniString KozmuTargyak (const GS::UniString& param)
 	w.Int (hiba);
 	w.Key ("kod");
 	w.Int ((int) elsoHiba);
+	w.Key ("maradt");			// rejtett vagy zárolt fólián lévő előző elem, amelyet az Archicad nem engedett törölni
+	w.Int (maradt);
 	w.Key ("reteg");
-	w.String (rn.c_str (), (rapidjson::SizeType) rn.size ());
+	w.String (vr.nev.c_str (), (rapidjson::SizeType) vr.nev.size ());
+	w.Key ("helyett");
+	w.String (vr.helyett.c_str (), (rapidjson::SizeType) vr.helyett.size ());
 	w.EndObject ();
 	return GS::UniString (sb.GetString (), CC_UTF8);
 }
