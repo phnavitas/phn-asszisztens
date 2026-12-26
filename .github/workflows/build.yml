@@ -38,7 +38,7 @@ jobs:
           curl -sSL --retry 3 -o ldw.zip https://github.com/LibreDWG/libredwg/releases/download/0.14/libredwg-0.14-win64.zip
           echo "1ad7e15344d20b3426c3435b078d82fb84b35062815946b2cca9c5fc9810fea8  ldw.zip" | sha256sum -c -
           mkdir -p csomag/dwg2dxf
-          unzip -q -j ldw.zip dwg2dxf.exe libredwg-0.dll libiconv-2.dll libpcre2-8-0.dll libpcre2-16-0.dll -d csomag/dwg2dxf
+          7z e ldw.zip -ocsomag/dwg2dxf dwg2dxf.exe libredwg-0.dll libiconv-2.dll libpcre2-8-0.dll libpcre2-16-0.dll >/dev/null
           cp Tools/dwg2dxf_OLVASSEL.txt csomag/dwg2dxf/OLVASSEL.txt
           curl -sSL --retry 3 -o csomag/dwg2dxf/COPYING.txt https://raw.githubusercontent.com/LibreDWG/libredwg/0.14/COPYING
           grep -q "GNU GENERAL PUBLIC LICENSE" csomag/dwg2dxf/COPYING.txt
@@ -54,7 +54,7 @@ jobs:
           ls -R Build/Package || true
           f=$(ls Build/Package/27/*.zip | head -1)
           (cd csomag && 7z a -tzip "../$f" dwg2dxf >/dev/null)
-          unzip -l "$f"
+          7z l "$f"
           echo "zip=$f" >> "$GITHUB_OUTPUT"
 
       - name: Letölthető csomag (Actions)
