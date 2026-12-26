@@ -21,5 +21,7 @@
 #define ID_AUTO_JS			122
 #define ID_GEOD_JS			123
 #define ID_TETO_JS			124
+#define ID_HELY_JS			125
+#define ID_TELEK_JS			126
 
 #endif

@@ -65,6 +65,14 @@
 	"MuleirasTeto.js"
 }
 
+'DATA' ID_HELY_JS "Telek elhelyezkedese" {
+	"MuleirasHely.js"
+}
+
+'DATA' ID_TELEK_JS "Epitesi hely, helyszinrajz" {
+	"MuleirasTelek.js"
+}
+
 'DATA' ID_JOG_JS "Jogszabalyi hivatkozasok" {
 	"MuleirasJog.js"
 }

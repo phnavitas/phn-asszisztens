@@ -142,7 +142,7 @@ function AvAlap () {
     return z.map (AvTisztit).filter (function (p) { return p.length > 2 && SokTer (p) > 20 && kp && BelulVan (kp, p); }).sort (function (a, b) { return SokTer (a) - SokTer (b); })[0] || null;
   }
   var a = { lent: lent, alap: alap, belso: belso, telek: Zart (/telek/i, /srafoz|felirat|méret/i), hely: Zart (/beépíthet|építési hely/i) }; a.ir = TrIrany (alap); if (a.telek) a.telek = AvSorrend (a.telek, 0);
-  a.mtelek = a.telek; if (A0.eszak0 === undefined) A0.eszak0 = A0.eszak == null ? null : A0.eszak; GdAlkalmaz (a); // jóváhagyott geodézia: onnan jön a telekhatár és az észak
+  a.mtelek = a.telek; if (A0.eszak0 === undefined) A0.eszak0 = A0.eszak == null ? null : A0.eszak; a.mhely = a.hely; GdAlkalmaz (a); if (TkJovaE ()) a.hely = AvAll ('ephely').P; // jóváhagyott geodézia: onnan jön a telekhatár és az észak
   return A0.av = a;
 }
 function AvBalti () { var m = /(\d{2,4}(?:[.,]\d+)?)/.exec (A ('nullaszint') || ''); return m ? parseFloat (m[1].replace (',', '.')) : NaN; }

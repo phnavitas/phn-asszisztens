@@ -116,3 +116,4 @@ Az ablak fülei: Projekt (adatlap, döntések, tervezők, Architools), Műleír�
 - 0.21.1: A helyrajzi számot és a szomszédokat közvetlenül a Lechner nyilvános keresője adja, Architools-belépés nélkül.
 - 0.21.2: A szomszéd helyrajzi számok lekérdezése telekoldalanként (a kereső a hosszabb vonalat visszautasítja).
 - 0.22.0: Környező épületek nézet: tetőidom a geodéziai körvonalból szerkesztve (nyereg, konty, félnyereg, lapos), 3D fehér tömegek morphként a modellbe.
+- 0.23.0: Tetőellenőrzés Lechner-ortofotón, hajlás tetősíkonként; Telek elhelyezkedése tervlap (térkép, saját utcafotók); Építési hely a kertekből, jóváhagyással; Helyszínrajz a kötelező tartalom listájával.
