@@ -1,5 +1,5 @@
 // Tereprendezési rajz az Archicadbe. Csak a saját, független munkalapjára ír, és frissítéskor is csak a saját,
-// "PHN-TEREP" azonosítójú elemeit cseréli; a munkalapra kézzel tett rajz megmarad. A modellbe csak a Tomegek ír: környező épületek morphjai, saját jellel.
+// "PHN-TEREP" azonosítójú elemeit cseréli; a munkalapra kézzel tett rajz megmarad. A modellbe csak a Tomegek (környező épületek morphjai) és a KozmuTargyak (mérőhelyek) ír, saját jellel.
 #ifndef PHN_TEREPRAJZ_HPP
 #define PHN_TEREPRAJZ_HPP
 
@@ -13,6 +13,8 @@ namespace TerepRajz {
 GS::UniString Rajzol (const GS::UniString& param);
 // param: projekt sorszáma, sortörés, JSON: { l: [{ cs: [[x, y, z]…], lap: [[csúcs…]…] }] }; vissza: { db, torolt, hiba, kod, reteg }
 GS::UniString Tomegek (const GS::UniString& param);
+// Közműmérők és aknák saját GDL-tárgyként, PHN-KOZMU jellel. JSON: { l: [{ t: fajta 1–7, jel, x, y, z, f: szög, a, b, h, bent }] }; vissza: mint a Tomegek
+GS::UniString KozmuTargyak (const GS::UniString& param);
 
 }
 

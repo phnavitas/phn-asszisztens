@@ -73,6 +73,10 @@
 	"MuleirasTelek.js"
 }
 
+'DATA' ID_KOZMU_JS "Kozmuvek" {
+	"MuleirasKozmu.js"
+}
+
 'DATA' ID_JOG_JS "Jogszabalyi hivatkozasok" {
 	"MuleirasJog.js"
 }

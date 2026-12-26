@@ -23,5 +23,6 @@
 #define ID_TETO_JS			124
 #define ID_HELY_JS			125
 #define ID_TELEK_JS			126
+#define ID_KOZMU_JS			127
 
 #endif

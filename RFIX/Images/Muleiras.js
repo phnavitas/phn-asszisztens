@@ -1518,6 +1518,11 @@ var MUVELET = {
   avtaj: function (g) { AvPapirBe (akt, 'allo', g.dataset.s); },
   avlapmind: function () { AvPapirBe (akt, 'mind'); },
   tkjova: function () { TkJova (); },
+  kmakt: function (g) { kmAkt = kmAkt === g.dataset.k ? '' : g.dataset.k; SzerkRajz (); },
+  kmhely: function (g) { KmHely (g.dataset.k, +g.dataset.i); },
+  kmauto: function (g) { KmHely (g.dataset.k, 0); },
+  kmjova: function () { var st = AvAll ('kozmuv'); st.jova = !st.jova; kmAkt = ''; if (terepAdat) delete terepAdat.kmk; delete avAll.er.helyrajz; AvUjra ('kozmuv'); Valtozas (true); SzerkRajz (); },
+  kmtargy: function () { GdHivas ('A tárgyak készülnek az Archicadben…', function () { return Ment ().then (KmTargyak); }); },
   tkmle: function () { TkMle (); },
   ehpdf: function () { ehAll.uzenet = ehAll.jo = ''; Futtat ('PDF készül…', function () { return EhPdf ().then (function (b) { return window.MLE.FajlMentes (FajlNev ('Telek_elhelyezkedese', 'pdf') + '\n' + b); }); }); },
   ehmod: function (g) { EhT (g.dataset.k).mod = g.dataset.s; delete ehAll.kep[g.dataset.k]; Valtozas (true); },
@@ -1647,6 +1652,7 @@ document.addEventListener ('change', function (ev) {
   if (ev.target.dataset && ev.target.dataset.tt) { TtBeir (ev.target.dataset.k, ev.target.dataset.tt, /^(jova|bont)$/.test (ev.target.dataset.tt) ? ev.target.checked : ev.target.value); return; }
   if (ev.target.dataset && ev.target.dataset.gd) { GdBeir (ev.target); return; }
   if (ev.target.dataset && ev.target.dataset.ap) { AvPapirBe (akt, ev.target.dataset.ap, ev.target.value.trim ()); return; }
+  if (ev.target.dataset && ev.target.dataset.km) { KmBeir (ev.target); return; }
   if (ev.target.dataset && ev.target.dataset.av) { AvBeir (akt, ev.target.dataset.av, ev.target.value.trim ()); return; }
   var e = ev.target, d = e.dataset;
   if (d.i) { if (e.tagName !== 'SELECT') return; if (e.value === '\u0002') { sajatSzoveg[d.i] = true; SzerkRajz (); return; } InfoMezoValt (e); Valtozas (true); return; }

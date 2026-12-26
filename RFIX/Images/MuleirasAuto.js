@@ -233,12 +233,14 @@ function AvJel (r, x, y, j) {
   else { if (j.sz) r.Folt (g, j.sz); if (j.v) r.Vonalka (g, j.v, j.koz || 1.6); if (j.keret !== 0) r.Zart (g[0], j.keret || 0.18, { szagg: j.szagg, sz: j.szagg ? AV_SZU : null }); }
 }
 // Cím, táblázatok, jelmagyarázat, megjegyzések a rajz mellé – csak a munkalapon; a PDF ugyanezt szövegként kapja
+function AvKattKep (T0, st, e) { return e.kepek.map (function (k, i) { return '<div style="position:relative;margin:8px 0"><img class="avkatt" data-i="' + i + '" alt="' + Esc (T0.cim) + '" style="width:100%;display:block;border:1px solid var(--vonal);cursor:crosshair" src="' + k.src + '">' + T0.racs (st, e, k) + '</div>'; }).join (''); }
+function AvTord (s, w) { var o = [], c = '', n = Math.max (4, Math.floor (w / 1.12)); String (s).split (' ').forEach (function (k) { if ((c + ' ' + k).length > n && c) { o.push (c); c = k; } else c = c ? c + ' ' + k : k; }); o.push (c); return o; }
 function AvOldal (r, t, x, y) {
   var mm = r.mm, W = 120 * mm, S = 4.2 * mm;
   t.tablak.forEach (function (b) {
     r.Sz (x, y, b.cim, 3, { h: 'b', f: 1 }); y -= 5.5 * mm; var osz = b.sz || [60, 40], ossz = osz.reduce (function (a, c) { return a + c; }, 0), hx = [0]; osz.forEach (function (o) { hx.push (hx[hx.length - 1] + o / ossz * W); });
-    function Sor (s, f) { s.forEach (function (c, i) { if (c === '') return; if (i === 0 && !b.jobb0) r.Sz (x + hx[i], y, c, 1.9, { h: 'b', f: f }); else r.Sz (x + hx[i + 1], y, c, 1.9, { h: 'j', f: f }); }); r.Vo ([[x, y - S / 2], [x + W, y - S / 2]], 0.1, { sz: [190, 190, 190] }); y -= S; }
-    if (b.fej) Sor (b.fej, 1); b.sorok.forEach (function (s) { Sor (s, s.f); }); y -= 4 * mm;
+    function Sor (s, f) { s.forEach (function (c, i) { if (c === '') return; if (b.bal || i === 0 && !b.jobb0) AvTord (c, (hx[i + 1] - hx[i]) / mm).forEach (function (z, n) { r.Sz (x + hx[i], y - n * 2.9 * mm, z, 1.9, { h: 'b', f: f }); }); else if (i === 0 && !b.jobb0) r.Sz (x + hx[i], y, c, 1.9, { h: 'b', f: f }); else r.Sz (x + hx[i + 1], y, c, 1.9, { h: 'j', f: f }); }); r.Vo ([[x, y - S / 2], [x + W, y - S / 2]], 0.1, { sz: [190, 190, 190] }); y -= S; } function Sormag (s) { return b.bal ? (Math.max.apply (null, s.map (function (c, i) { return AvTord (c, (hx[i + 1] - hx[i]) / mm).length; })) - 1) * 2.9 * mm : 0; }
+    if (b.fej) Sor (b.fej, 1); b.sorok.forEach (function (s) { var m = Sormag (s), y0 = y; Sor (s, s.f); y -= m; }); y -= 4 * mm;
   });
   if (t.jelek.length) { r.Sz (x, y, 'Jelmagyarázat', 3, { h: 'b', f: 1 }); y -= 5.5 * mm; t.jelek.forEach (function (j) { AvJel (r, x, y, j[0]); r.Sz (x + 10.5 * mm, y, j[1], 1.9, { h: 'b' }); y -= S; }); y -= 4 * mm; }
   t.megj.forEach (function (s) { var sor = ''; function Ki () { r.Sz (x, y, sor, 1.6, { h: 'b', sz: [85, 85, 85] }); y -= 2.8 * mm; } s.split (' ').forEach (function (w) { if ((sor + ' ' + w).length > 88) { Ki (); sor = w; } else sor = sor ? sor + ' ' + w : w; }); Ki (); y -= 1.2 * mm; });
@@ -249,13 +251,13 @@ function AvUjra (id) {
   avAll.uzenet[id] = ''; avAll.rajz[id] = ''; if (!terepAdat) return;
   var t; try { t = AvSzamolLap (id); } catch (e) { t = { baj: 'A számítás nem futott le: ' + e.message }; if (window.console) console.error (e); }
   if (t.baj) { avAll.uzenet[id] = t.baj; return; }
-  function Kep (x, m) { var c = TrKirajzol (x, m, t.r.mm); return { src: c.toDataURL ('image/png'), w: c.width, h: c.height, L: x.x1 - x.x0, H: x.y1 - x.y0, sor: x.sor }; }
+  function Kep (x, m) { var c = TrKirajzol (x, m, t.r.mm); return { src: c.toDataURL ('image/png'), w: c.width, h: c.height, L: x.x1 - x.x0, H: x.y1 - x.y0, sor: x.sor, x0: x.x0, y0: x.y0 }; }
   var jr = AvTabla (1000), jelek = t.jelek.map (function (j) { var x = AvTabla (1000); AvJel (x, 0, 0, j[0]); x.Resz ([-0.3, -2, 8.3, 2]); var c = TrKirajzol (x.reszek[0], 14, 1); return [c.toDataURL ('image/png'), j[1]]; });
   avAll.er[id] = { ideje: new Date ().toISOString (), lep: t.r.lep, kepek: t.r.reszek.map (function (x) { return Kep (x, Math.min (60, 3000 / Math.max (x.x1 - x.x0, x.y1 - x.y0))); }), jelek: jelek, tablak: t.tablak, megj: t.megj, adat: t.adat || {} };
   var o = AvTordel (avAll.er[id], AvLapMeret (AvPapir (id))); avAll.er[id].papir = { lep: t.r.lep, lap: o.lap, oldal: o.oldalak.length, baj: o.baj };
   MemoTorol (); Valtozas ();
 }
-function AvSorTabla (b) { return '<table class="t">' + (b.fej ? '<tr>' + b.fej.map (function (c, i) { return '<th' + (i || b.jobb0 ? ' class="j"' : '') + '>' + Esc (c) + '</th>'; }).join ('') + '</tr>' : '') + b.sorok.map (function (s) { return '<tr>' + s.map (function (c, i) { return '<td' + (i || b.jobb0 ? ' class="j"' : '') + '>' + (s.f ? '<b>' + Esc (c) + '</b>' : Esc (c)) + '</td>'; }).join ('') + '</tr>'; }).join ('') + '</table>'; }
+function AvSorTabla (b) { if (b.bal) return '<table class="t">' + b.sorok.map (function (s) { return '<tr>' + s.map (function (c) { return '<td>' + Esc (c) + '</td>'; }).join ('') + '</tr>'; }).join ('') + '</table>'; return '<table class="t">' + (b.fej ? '<tr>' + b.fej.map (function (c, i) { return '<th' + (i || b.jobb0 ? ' class="j"' : '') + '>' + Esc (c) + '</th>'; }).join ('') + '</tr>' : '') + b.sorok.map (function (s) { return '<tr>' + s.map (function (c, i) { return '<td' + (i || b.jobb0 ? ' class="j"' : '') + '>' + (s.f ? '<b>' + Esc (c) + '</b>' : Esc (c)) + '</td>'; }).join ('') + '</tr>'; }).join ('') + '</table>'; }
 function AvVag (k, l, most) { return '<span class="vag">' + l.map (function (x) { return '<button data-m="avall" data-k="' + k + '" data-s="' + x[0] + '" class="' + (String (most) === String (x[0]) ? 'akt' : '') + '">' + Esc (x[1]) + '</button>'; }).join ('') + '</span>'; }
 function AvBe (k, ert, o) { o = o || {}; return '<input data-av="' + k + '" value="' + Esc (ert == null ? '' : String (ert)) + '" placeholder="' + Esc (o.ph || '') + '" style="width:' + (o.w || 90) + 'px">'; }
 function AvSzerk (id) {
@@ -265,11 +267,11 @@ function AvSzerk (id) {
   if (avAll.uzenet[id] || trAll.uzenet && !terepAdat) h += '<div class="uzi figy">' + Esc (avAll.uzenet[id] || trAll.uzenet) + '</div>';
   h += '<div class="gsor"><button class="' + (e ? '' : 'fo') + '" data-m="avujra">' + (e || terepAdat ? 'Újraszámolás a modellből' : 'Számítás indítása') + '</button>' + (e ? '<button class="fo" data-m="avpdf">Terv, PDF…</button><button data-m="avrajz" title="Külön munkalapra rajzol. Frissítéskor csak a saját elemeit cseréli.">' + (st.lap ? 'Rajz frissítése az Archicadben' : 'Rajz az Archicadbe') + '</button>' + (T0.gombok ? T0.gombok (st, e) : '') + '<span class="halv">' + new Date (e.ideje).toLocaleString ('hu-HU', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</span>' : '') + '</div>';
   if (e || terepAdat) h += AvPapirSzerk (id, e && e.papir);
-  if (terepAdat && T0.beall) h += T0.beall (st, e);
+  if (e && T0.katt) h += AvKattKep (T0, st, e); if (terepAdat && T0.beall) h += T0.beall (st, e);
   if (e) {
-    h += e.kepek.map (function (k) { return '<img alt="' + Esc (T0.cim) + '" style="width:' + (e.kepek.filter (function (q) { return q.sor === k.sor; }).length > 1 ? 49 : 100) + '%;border:1px solid var(--vonal);margin-bottom:8px" src="' + k.src + '">'; }).join (' ');
+    if (!T0.katt) h += e.kepek.map (function (k) { return '<img alt="' + Esc (T0.cim) + '" style="width:' + (e.kepek.filter (function (q) { return q.sor === k.sor; }).length > 1 ? 49 : 100) + '%;border:1px solid var(--vonal);margin-bottom:8px" src="' + k.src + '">'; }).join (' ');
     h += '<div class="gsor">' + e.jelek.map (function (j) { return '<span class="halv"><img alt="" style="height:14px;vertical-align:middle" src="' + j[0] + '"> ' + Esc (j[1]) + '</span>'; }).join ('') + '</div>';
-    h += e.tablak.map (function (b) { return '<h2>' + Esc (b.cim) + '</h2>' + AvSorTabla (b); }).join ('') + '<ul class="halv">' + e.megj.map (function (x) { return '<li>' + Esc (x) + '</li>'; }).join ('') + '</ul>';
+    h += e.tablak.filter (function (b) { return !(T0.katt && b.bal); }).map (function (b) { return '<h2>' + Esc (b.cim) + '</h2>' + AvSorTabla (b); }).join ('') + '<ul class="halv">' + e.megj.map (function (x) { return '<li>' + Esc (x) + '</li>'; }).join ('') + '</ul>';
   }
   return h;
 }
@@ -285,10 +287,10 @@ function AvTordel (e, kert) {
   var vonal = { hLineWidth: function () { return 0.4; }, vLineWidth: function () { return 0; }, hLineColor: function () { return '#cccccc'; }, paddingTop: function () { return 1; }, paddingBottom: function () { return 1; }, paddingLeft: function () { return 2; }, paddingRight: function () { return 2; } };
   e.tablak.forEach (function (b) { bl.push ([0, null, b]); });
   function Tabla (b, sorok, n) {
-    var osz = b.sz || [60, 40], ossz = osz.reduce (function (a, c) { return a + c; }, 0); function Cella (s, f) { return s.map (function (c, i) { return { text: c, fontSize: 7.5, bold: f, alignment: i || b.jobb0 ? 'right' : 'left' }; }); }
+    var osz = b.sz || [60, 40], ossz = osz.reduce (function (a, c) { return a + c; }, 0); function Cella (s, f) { return s.map (function (c, i) { return { text: c, fontSize: 7.5, bold: f, alignment: (i || b.jobb0) && !b.bal ? 'right' : 'left' }; }); }
     return { stack: [{ text: b.cim + (n ? ' (folytatás)' : ''), bold: true, fontSize: 10, margin: [0, 0, 0, 3] }, { table: { widths: osz.map (function (o) { return o / ossz * (cw * MM - osz.length * 4); }), body: (b.fej ? [Cella (b.fej, true)] : []).concat (sorok.map (function (s) { return Cella (s, !!s.f); })) }, layout: vonal, margin: [0, 0, 0, 8] }] };
   }
-  function SorMag (b, s) { var osz = b.sz || [60, 40], ossz = osz.reduce (function (a, c) { return a + c; }, 0); return s.some (function (c, i) { return String (c).length * 1.32 > osz[i] / ossz * cw; }) ? 7.4 : 4.15; }
+  function SorMag (b, s) { var osz = b.sz || [60, 40], ossz = osz.reduce (function (a, c) { return a + c; }, 0); var n = Math.max.apply (null, s.map (function (c, i) { return Math.ceil (String (c).length * 1.32 / (osz[i] / ossz * cw)); })); return 4.15 + (Math.max (1, n) - 1) * 3.25; }
   if (e.jelek.length) bl.push ([9 + e.jelek.length * 4.6, { stack: [{ text: 'Jelmagyarázat', bold: true, fontSize: 10, margin: [0, 0, 0, 3] }, { table: { widths: [26, '*'], body: e.jelek.map (function (j) { return [{ image: j[0], width: 24 }, { text: j[1], fontSize: 7.5, margin: [0, 1, 0, 0] }]; }) }, layout: { hLineWidth: function () { return 0; }, vLineWidth: function () { return 0; }, paddingTop: function () { return 0.5; }, paddingBottom: function () { return 0.5; } }, margin: [0, 0, 0, 8] }] }]);
   if (e.megj.length) bl.push ([4 + e.megj.reduce (function (a, s) { return a + Math.ceil (s.length / 82) * 3.1; }, 0), { ul: e.megj, fontSize: 7, color: '#555555' }]);
   function Oszt (h) {

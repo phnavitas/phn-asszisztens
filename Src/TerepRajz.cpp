@@ -1,7 +1,10 @@
 #include "TerepRajz.hpp"
 #include "Muleiras.hpp"
 
+#include "BuiltInLibrary.hpp"
+
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <map>
@@ -705,6 +708,310 @@ GS::UniString Tomegek (const GS::UniString& param)
 			}
 		}
 		return db == 0 ? (elsoHiba != NoError ? elsoHiba : APIERR_GENERAL) : NoError;		// hiba esetén az előző tömegek is megmaradnak
+	});
+	if (err != NoError)
+		return Hiba ("#rajz", err);
+
+	rapidjson::StringBuffer sb;
+	rapidjson::Writer<rapidjson::StringBuffer> w (sb);
+	const std::string rn = Utf8 (retegNev);
+	w.StartObject ();
+	w.Key ("db");
+	w.Int (db);
+	w.Key ("torolt");
+	w.Int (torolt);
+	w.Key ("hiba");
+	w.Int (hiba);
+	w.Key ("kod");
+	w.Int ((int) elsoHiba);
+	w.Key ("reteg");
+	w.String (rn.c_str (), (rapidjson::SizeType) rn.size ());
+	w.EndObject ();
+	return GS::UniString (sb.GetString (), CC_UTF8);
+}
+
+// --- Közműmérők, aknák: saját GDL-tárgy a beágyazott könyvtárban ------------------------------------------------------------
+
+static const char* const KozmuJel = "PHN-KOZMU";
+static const char* const KozmuTargyNev = "PHN Kozmu mero 1";
+
+static bool Szakasz (API_LibPartSectionID mi, const char* szov)
+{
+	API_LibPartSection s = {};
+	s.sectType = mi;
+	if (ACAPI_LibraryPart_NewSection (&s) != NoError)
+		return false;
+	const GSErrCode a = ACAPI_LibraryPart_WriteSection ((Int32) std::strlen (szov), szov);
+	const GSErrCode b = ACAPI_LibraryPart_EndSection ();
+	return a == NoError && b == NoError;
+}
+
+// A tárgy sorszáma a betöltött könyvtárakban; ha nincs, létrejön. Az A × B méret és a „mag” a magasság (aknánál a mélység)
+static GSErrCode KozmuTargy (Int32& sorszam)
+{
+	const GS::UniString nev (KozmuTargyNev);
+	API_LibPart van = {};
+	van.typeID = APILib_ObjectID;
+	GS::ucscpy (van.docu_UName, nev.ToUStr ());
+	GSErrCode err = ACAPI_LibraryPart_Search (&van, false);
+	delete van.location;
+	if (err == NoError && van.index > 0 && !van.missingDef) {
+		sorszam = van.index;
+		return NoError;
+	}
+
+	GS::Array<API_LibraryInfo> konyvtarak;
+	Int32 beagyazott = -1;
+	err = ACAPI_LibraryManagement_GetLibraries (&konyvtarak, &beagyazott);
+	if (err != NoError || beagyazott < 0)
+		return err != NoError ? err : APIERR_GENERAL;
+	IO::Location hely = konyvtarak[(UIndex) beagyazott].location;
+
+	API_LibPart uj = {};
+	uj.typeID = APILib_ObjectID;
+	uj.isTemplate = false;
+	uj.isPlaceable = true;
+	uj.location = &hely;
+	GS::ucscpy (uj.docu_UName, nev.ToUStr ());
+	const GS::UnID szulo = BL::BuiltInLibraryMainGuidContainer::GetInstance ().GetUnIDWithNullRevGuid (BL::BuiltInLibPartID::ModelElementLibPartID);
+	CHCopyC (szulo.ToUniString ().ToCStr (), uj.parentUnID);
+	err = ACAPI_LibraryPart_Create (&uj);
+	if (err != NoError)
+		return err;
+
+	bool ok = Szakasz (API_SectComText, "PHN Asszisztens: kozmu mero, akna");
+	ok = Szakasz (API_Sect3DScript,
+		"IF tipus <= 3 THEN\r\n"
+		"  ADDZ -mag\r\n"
+		"  IF tipus = 1 THEN\r\n"
+		"    ADD -A / 2, -B / 2, 0\r\n"
+		"    BLOCK A, B, mag\r\n"
+		"    DEL 1\r\n"
+		"  ELSE\r\n"
+		"    CYLIND mag, A / 2\r\n"
+		"  ENDIF\r\n"
+		"  DEL 1\r\n"
+		"  CYLIND 0.03, 0.3\r\n"
+		"ELSE\r\n"
+		"  ADD -A / 2, -B / 2, 0\r\n"
+		"  IF tipus = 7 THEN\r\n"
+		"    BLOCK A, B, 0.02\r\n"
+		"  ELSE\r\n"
+		"    BLOCK A, B, mag\r\n"
+		"  ENDIF\r\n"
+		"  DEL 1\r\n"
+		"ENDIF\r\n"
+		"END\r\n") && ok;
+	ok = Szakasz (API_Sect2DScript,
+		"HOTSPOT2 0, 0\r\n"
+		"IF tipus = 2 OR tipus = 3 THEN\r\n"
+		"  CIRCLE2 0, 0, A / 2\r\n"
+		"  LINE2 -A / 2, 0, A / 2, 0\r\n"
+		"  LINE2 0, -B / 2, 0, B / 2\r\n"
+		"ELSE\r\n"
+		"  RECT2 -A / 2, -B / 2, A / 2, B / 2\r\n"
+		"  IF tipus = 1 THEN\r\n"
+		"    LINE2 -A / 2, -B / 2, A / 2, B / 2\r\n"
+		"    LINE2 -A / 2, B / 2, A / 2, -B / 2\r\n"
+		"  ENDIF\r\n"
+		"  HOTSPOT2 -A / 2, -B / 2\r\n"
+		"  HOTSPOT2 A / 2, -B / 2\r\n"
+		"  HOTSPOT2 A / 2, B / 2\r\n"
+		"  HOTSPOT2 -A / 2, B / 2\r\n"
+		"ENDIF\r\n"
+		"sug = 2.4 * GLOB_SCALE / 1000\r\n"
+		"kp = B / 2 + 2.4 * sug\r\n"
+		"LINE2 0, B / 2, 0, kp - sug\r\n"
+		"CIRCLE2 0, kp, sug\r\n"
+		"ADD2 0, kp\r\n"
+		"ROT2 -SYMB_ROTANGLE\r\n"
+		"DEFINE STYLE \"km\" \"Arial\", 2.2, 5, 1\r\n"
+		"SET STYLE \"km\"\r\n"
+		"TEXT2 0, 0, jel\r\n"
+		"DEL 2\r\n"
+		"END\r\n") && ok;
+	ok = Szakasz (API_SectVLScript,
+		"VALUES \"tipus\" 1, 2, 3, 4, 5, 6, 7\r\n"
+		"VALUES \"mag\" RANGE (0, 10]\r\n") && ok;
+
+	API_AddParType** par = reinterpret_cast<API_AddParType**> (BMAllocateHandle (3 * sizeof (API_AddParType), ALLOCATE_CLEAR, 0));
+	GSHandle szakasz = nullptr;
+	if (par != nullptr) {
+		API_AddParType* p = &(*par)[0];
+		p->typeID = APIParT_Integer;
+		CHTruncate ("tipus", p->name, sizeof (p->name));
+		GS::ucscpy (p->uDescname, GS::UniString ("Fajta: 1 v\xC3\xADzm\xC3\xA9r\xC5\x91, 2 szennyv\xC3\xADz, 3 csapad\xC3\xA9k, 4 villany, 5 g\xC3\xA1z, 6 h\xC3\xADrk\xC3\xB6zl\xC3\xA9s, 7 h\xC5\x91k\xC3\xB6zpont", CC_UTF8).ToUStr ());
+		p->value.real = 1;
+		p = &(*par)[1];
+		p->typeID = APIParT_CString;
+		CHTruncate ("jel", p->name, sizeof (p->name));
+		GS::ucscpy (p->uDescname, GS::UniString ("Jel a k\xC3\xB6rben", CC_UTF8).ToUStr ());
+		GS::ucscpy (p->value.uStr, GS::UniString ("V").ToUStr ());
+		p = &(*par)[2];
+		p->typeID = APIParT_Length;
+		CHTruncate ("mag", p->name, sizeof (p->name));
+		GS::ucscpy (p->uDescname, GS::UniString ("Magass\xC3\xA1g, akn\xC3\xA1n\xC3\xA1l m\xC3\xA9lys\xC3\xA9g", CC_UTF8).ToUStr ());
+		p->value.real = 1.6;
+		double a = 1.0, b = 1.0;
+		API_LibPartSection s = {};
+		s.sectType = API_SectParamDef;
+		GSErrCode e = ACAPI_LibraryPart_GetSect_ParamDef (&uj, par, &a, &b, nullptr, &szakasz);
+		if (e == NoError) {
+			API_LibPartDetails reszlet = {};
+			reszlet.object.autoHotspot = false;
+			ACAPI_LibraryPart_SetDetails_ParamDef (&uj, szakasz, &reszlet);
+			e = ACAPI_LibraryPart_AddSection (&s, szakasz, nullptr);
+		}
+		ok = ok && e == NoError;
+		if (szakasz != nullptr)
+			BMKillHandle (&szakasz);
+		BMKillHandle (reinterpret_cast<GSHandle*> (&par));
+	} else {
+		ok = false;
+	}
+
+	// a mentés mindenképp kell: ez zárja le a megkezdett tárgyat
+	err = ACAPI_LibraryPart_Save (&uj);
+	if (uj.location != nullptr && uj.location != &hely)
+		delete uj.location;
+	if (err != NoError)
+		return err;
+	if (!ok)
+		return APIERR_GENERAL;
+
+	API_LibPart kesz = {};
+	kesz.typeID = APILib_ObjectID;
+	GS::ucscpy (kesz.docu_UName, nev.ToUStr ());
+	err = ACAPI_LibraryPart_Search (&kesz, false);
+	delete kesz.location;
+	sorszam = kesz.index;
+	return err;
+}
+
+GS::UniString KozmuTargyak (const GS::UniString& param)
+{
+	const std::string s = Utf8 (param);
+	const size_t jel = s.find ('\n');
+	if (jel == std::string::npos)
+		return GS::UniString ("#hibas");
+	if (std::atoi (s.substr (0, jel).c_str ()) != Muleiras::ProjektSorszam ())
+		return GS::UniString ("#masik_projekt");
+	rapidjson::Document d;
+	d.Parse (s.c_str () + jel + 1);
+	const rapidjson::Value* l = !d.HasParseError () && d.IsObject () ? Tomb (d, "l") : nullptr;
+	if (l == nullptr || l->Size () == 0 || l->Size () > 50)
+		return GS::UniString ("#hibas");
+
+	API_WindowInfo ablak = {};
+	ablak.typeID = APIWind_FloorPlanID;
+	const GSErrCode valt = ACAPI_Window_ChangeWindow (&ablak);
+	API_DatabaseInfo most = {};
+	if (ACAPI_Database_GetCurrentDatabase (&most) != NoError || most.typeID != APIWind_FloorPlanID)
+		return Hiba ("#valtas", valt);
+
+	API_Element alap = {};
+	alap.header.type = API_ObjectID;
+	GSErrCode err = ACAPI_Element_GetDefaults (&alap, nullptr);
+	if (err != NoError)
+		return Hiba ("#rajz", err);
+	GS::UniString retegNev;
+	API_Attribute reteg = {};
+	reteg.header.typeID = API_LayerID;
+	reteg.header.index = alap.header.layer;
+	reteg.header.uniStringNamePtr = &retegNev;
+	if (ACAPI_Attribute_Get (&reteg) != NoError || (reteg.header.flags & (APILay_Hidden | APILay_Locked)) != 0)
+		return GS::UniString ("#reteg");
+
+	Int32 targy = 0;
+	err = KozmuTargy (targy);
+	if (err != NoError || targy <= 0)
+		return Hiba ("#konyvtar", err);
+
+	std::map<short, double> szintek;
+	API_StoryInfo si = {};
+	if (ACAPI_ProjectSetting_GetStorySettings (&si) == NoError && si.data != nullptr) {
+		for (short i = 0; i <= si.lastStory - si.firstStory; ++i)
+			szintek[(*si.data)[i].index] = (*si.data)[i].level;
+		BMKillHandle (reinterpret_cast<GSHandle*> (&si.data));
+	}
+
+	int db = 0, hiba = 0, torolt = 0;
+	GSErrCode elsoHiba = NoError;
+	err = ACAPI_CallUndoableCommand (GS::UniString ("PHN Asszisztens: k\xC3\xB6zm\xC5\xB1vek", CC_UTF8), [&] () -> GSErrCode {
+		GS::Array<API_Guid> osszes, regi;
+		ACAPI_Element_GetElemList (API_ObjectID, &osszes);
+		for (const API_Guid& g : osszes) {
+			if (Jelolt (g, KozmuJel))
+				regi.Push (g);
+		}
+		if (!regi.IsEmpty ()) {
+			const GSErrCode e = ACAPI_Element_Delete (regi);
+			if (e != NoError)
+				return e;
+			torolt = (int) regi.GetSize ();
+		}
+		for (rapidjson::SizeType i = 0; i < l->Size (); ++i) {
+			const rapidjson::Value& o = (*l)[i];
+			if (!o.IsObject ()) {
+				++hiba;
+				continue;
+			}
+			API_Element e = alap;
+			API_ElementMemo memo = {};
+			const double z = Num (o, "z", 0.0);
+			// a kinti tárgy a földszinten van, a benti a hozzá legközelebbi szinten
+			short szint = szintek.count (0) != 0 || szintek.empty () ? (short) 0 : szintek.begin ()->first;
+			if (Num (o, "bent", 0.0) > 0.5) {
+				double legj = 1e9;
+				for (const auto& q : szintek) {
+					if (std::abs (q.second - z) < legj) {
+						legj = std::abs (q.second - z);
+						szint = q.first;
+					}
+				}
+			}
+			double a = 0.0, b = 0.0;
+			Int32 n = 0;
+			GSErrCode h = ACAPI_LibraryPart_GetParams (targy, &a, &b, &n, &memo.params);
+			if (h == NoError && memo.params != nullptr) {
+				for (Int32 j = 0; j < n; ++j) {
+					API_AddParType& p = (*memo.params)[j];
+					if (std::strcmp (p.name, "tipus") == 0)
+						p.value.real = Num (o, "t", 1.0);
+					else if (std::strcmp (p.name, "mag") == 0)
+						p.value.real = Num (o, "h", 1.6);
+					else if (std::strcmp (p.name, "jel") == 0)
+						GS::ucscpy (p.value.uStr, GS::UniString (Szov (o, "jel").substr (0, 6).c_str (), CC_UTF8).ToUStr ());
+				}
+				e.header.floorInd = szint;
+				e.object.libInd = targy;
+				e.object.pos.x = Num (o, "x", 0.0);
+				e.object.pos.y = Num (o, "y", 0.0);
+				e.object.level = z - (szintek.count (szint) != 0 ? szintek[szint] : 0.0);
+				e.object.angle = Num (o, "f", 0.0);
+				e.object.xRatio = Num (o, "a", 1.0);
+				e.object.yRatio = Num (o, "b", 1.0);
+				e.object.reflected = false;
+				h = ACAPI_Element_Create (&e, &memo);
+				if (h == NoError) {
+					h = Jelol (e.header.guid, KozmuJel);
+					if (h != NoError) {
+						GS::Array<API_Guid> ez;
+						ez.Push (e.header.guid);
+						ACAPI_Element_Delete (ez);
+					}
+				}
+			}
+			ACAPI_DisposeElemMemoHdls (&memo);
+			if (h == NoError)
+				++db;
+			else {
+				++hiba;
+				if (elsoHiba == NoError)
+					elsoHiba = h;
+			}
+		}
+		return db == 0 ? (elsoHiba != NoError ? elsoHiba : APIERR_GENERAL) : NoError;		// hiba esetén az előző tárgyak is megmaradnak
 	});
 	if (err != NoError)
 		return Hiba ("#rajz", err);
