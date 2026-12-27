@@ -12,7 +12,7 @@ var CN_KERET = 'Automatikus: 80 × 80, kapunál 100 × 100', CN_KERETN = 'Nincs 
 var CN_LAB = [['mono', 'Monolit fagykizáró gerenda'], ['elo', 'Előregyártott lábazati gerenda']], CN_FOK = { acel: 18, racsos: 6, vb: 5, fa: 6 }, CN_MAXFOK = { vb: 6, fa: 10 };
 var CN_KG = { HEA100: 16.7, HEA120: 19.9, HEA140: 24.7, HEA160: 30.4, HEA180: 35.5, HEA200: 42.3, HEA220: 50.5, HEA240: 60.3, HEA260: 68.2, HEA280: 76.4, HEA300: 88.3, HEB100: 20.4, HEB120: 26.7, HEB140: 33.7, HEB160: 42.6, HEB180: 51.2, HEB200: 61.3, HEB220: 71.5, HEB240: 83.2, HEB260: 93, HEB280: 103, HEB300: 117, IPE100: 8.1, IPE120: 10.4, IPE140: 12.9, IPE160: 15.8, IPE180: 18.8, IPE200: 22.4, IPE220: 26.2, IPE240: 30.7, IPE270: 36.1, IPE300: 42.2, IPE330: 49.1, IPE360: 57.1, IPE400: 66.3, IPE450: 77.6, IPE500: 90.7 };
 var CN_HIBA = { '#hibas': 'A csarnok adatai hibásak.', '#masik_projekt': 'Közben másik projekt nyílt meg.', '#valtas': 'Az alaprajz ablakát nem lehetett megnyitni.', '#rajz': 'Az Archicad egyetlen elemet sem hozott létre.' };
-var CN_TIPUS = { racs: 'raszterelem', pil: 'pillér', rud: 'gerenda', fal: 'fal', lem: 'lemez', teto: 'tető', nyil: 'nyílászáró', vagas: 'fal vágása a tetővel', reteg: 'rétegrend' };
+var CN_TIPUS = { racs: 'raszterelem', pil: 'pillér', rud: 'gerenda', fal: 'fal', lem: 'lemez', teto: 'tető', nyil: 'nyílászáró', vagas: 'elem méretre vágása', reteg: 'rétegrend', profil: 'saját profil' };
 
 var CN_SAROK = [['vag', 'Vágott, átlós homloklemez'], ['ero', 'Kiékelt, erősített']], CN_TOLD = [['sarok', 'A sarokban'], ['ger', 'A főtartón'], ['pil', 'A pilléren']], CN_GPROF = [['tegl', 'Téglalap'], ['t', 'T keresztmetszet'], ['i', 'I keresztmetszet']], CN_IRANY = [['', 'Vízszintes'], ['fug', 'Függőleges']], CN_SZEGK = [['', 'Automatikus'], ['nincs', 'Nincs']];
 function Cn () { return AvAll ('csarnok'); }
@@ -225,7 +225,7 @@ function CnKeret (o, i) {
   function Lem (ku, c, d, H, t, w, q) { var e = Math.sqrt (d[0] * d[0] + d[1] * d[1]), n; d = [d[0] / e, d[1] / e]; n = [-d[1] * t / 2, d[0] * t / 2]; var a = [c[0] - d[0] * H / 2, c[1] - d[1] * H / 2], b = [c[0] + d[0] * H / 2, c[1] + d[1] * H / 2]; l.push (Object.assign ({ f: 'lem', ku: ku, c: c, d: d, H: H, t: t, w: w, g: [[a[0] + n[0], a[1] + n[1]], [b[0] + n[0], b[1] + n[1]], [b[0] - n[0], b[1] - n[1]], [a[0] - n[0], a[1] - n[1]]] }, q || {})); }
   function Metsz (y, q, sik) { // a tetővel párhuzamos egyenes (q-val a felső sík alatt) és a sík metszése, y környezetében
     var z0 = o.zF (y) - q, m = (o.zF (y + 0.001) - o.zF (y - 0.001)) / 0.002, p = sik[0], n = sik[1], u = y + (n[0] * (p[0] - y) + n[1] * (p[1] - z0)) / (n[0] + n[1] * m); return [u, z0 + m * (u - y)]; }
-  var bw = Math.max (o.pil.b, o.ger.b);
+  var bw = Math.max (o.pil.b, o.ger.b) + 0.01; // a vágó lemez kicsit szélesebb, hogy ne maradjon szilánk
   [-1, 1].forEach (function (s) {
     if (!Van (s)) return; var q = k.l[s], ku = i + (s < 0 ? 'e' : 'h'), sar = k.told === 'sarok', pg, sik = null, z1 = q.zo, fel;
     if (k.mod === 'vag') {
@@ -234,7 +234,7 @@ function CnKeret (o, i) {
       var e = sar ? t : t / 2; sik = [[q.yo + N[0] * e, q.zo + N[1] * e], [-N[0], -N[1]]]; M[s] = { sik: [[q.yo - N[0] * e, q.zo - N[1] * e], N], le: 'HL' + ku + (sar ? '.1' : '.0') }; fel = 'HL' + ku + '.0';
       var zf = function (y) { return sik[0][1] - sik[1][0] * (y - sik[0][0]) / sik[1][1]; }; pg = [[q.yo, zf (q.yo)], [q.yb, zf (q.yb)]];
     } else {
-      var a0 = q.yo, b0 = q.yb, ct = 0.015 / o.co, cy = (a0 + b0) / 2, cz = o.zF (cy) - ct / 2, m2 = (o.zF (b0) - o.zF (a0)) / (b0 - a0); Lem ('FL' + ku, [cy, cz], [1, m2], h / o.co, 0.015, o.pil.b); fel = 'FL' + ku; z1 = Math.max (o.zF (a0), o.zF (b0)); sik = [[a0, o.zF (a0) - ct], [m2, -1]]; pg = [[a0, o.zF (a0) - ct], [b0, o.zF (b0) - ct]];
+      var a0 = q.yo, b0 = q.yb, ct = 0.015 / o.co, cy = (a0 + b0) / 2, cz = o.zF (cy) - ct / 2, m2 = (o.zF (b0) - o.zF (a0)) / (b0 - a0); Lem ('FL' + ku, [cy, cz], [1, m2], h / o.co, 0.015, o.pil.b + 0.01); fel = 'FL' + ku; z1 = Math.max (o.zF (a0), o.zF (b0)); sik = [[a0, o.zF (a0) - ct], [m2, -1]]; pg = [[a0, o.zF (a0) - ct], [b0, o.zF (b0) - ct]];
       Lem ('BL' + ku, [cy, q.zb - k.vm - 0.0075], [1, 0], h - 0.03, 0.015, o.pil.b - 0.01); // merevítőborda a kiékelés alsó övénél
       M[s] = { y: q.yb - (sar ? s * tp : 0) }; if (sar) { var zh = o.zF (q.yb) - 0.005, zl = q.zb - k.vm - 0.02; Lem ('HL' + ku + '.0', [q.yb - s * tp / 2, (zh + zl) / 2], [0, 1], zh - zl, tp, Math.max (o.ger.b, 0.2)); }
     }
@@ -416,9 +416,9 @@ function CnRacsTarto (o, x, f, l, ku) { // rácsos tartó egy tetőfélen: övek
 }
 // A keret darabjai modellelemként; a függőleges lemez lapos pillér, a többi lapos gerenda a lemez síkjában; ezek vágják méretre a pillért, a főtartót és a kiékelést
 function CnKeretEl (o, i, x, l) {
-  var hely = {}, D = CnKeret (o, i), an = CnAny ('acel'), S = function (q) { return q ? [[x, q[0][0], q[0][1]], [0, q[1][0], q[1][1]]] : null; }, P = function (p) { return [x, p[0], p[1]]; };
+  var hely = {}, D = CnKeret (o, i), an = CnAny ('acel'), S = function (q) { return [[x, q[0][0], q[0][1]], [0, q[1][0], q[1][1]]]; }, P = function (p) { return [x, p[0], p[1]]; };
   D.forEach (function (d) { hely[d.ku] = l.length; if (d.f === 'lem') { var L = { an: an, b: d.w, h: d.t, fo: 'acel', sz: d.c[1] > o.hb - 1 ? 't' : 'f', id: 'CS-HL', ku: d.ku }, dy = d.d[0] * d.H / 2, dz = d.d[1] * d.H / 2; l.push (Object.assign (L, Math.abs (d.d[0]) < 1e-6 ? { t: 'pil', x: x, y: d.c[0], z0: d.c[1] - d.H / 2, z1: d.c[1] + d.H / 2, f: 0 } : { t: 'rud', a: P ([d.c[0] - dy, d.c[1] - dz]), v: P ([d.c[0] + dy, d.c[1] + dz]) })); return; }
-    var e = d.f === 'pil' ? CnMint (o.pil, { t: 'pil', x: x, y: d.y, z0: d.z0, z1: d.z1, f: 0, fo: 'acel', sz: 'f', id: 'CS-P1', ku: d.ku }) : CnMint (o.ger, { t: 'rud', a: P (d.a), v: P (d.v), fo: 'acel', sz: 't', id: d.f === 'vuta' ? 'CS-VU' : 'CS-G1', ku: d.ku }); e.s0 = S (d.v0); e.s1 = S (d.v1); if (d.also) e.also = d.also.map (P); e.fel_ = d.fel; e.le_ = d.le; l.push (e); });
+    var e = d.f === 'pil' ? CnMint (o.pil, { t: 'pil', x: x, y: d.y, z0: d.z0, z1: d.z1, f: 0, fo: 'acel', sz: 'f', id: 'CS-P1', ku: d.ku }) : CnMint (o.ger, { t: 'rud', a: P (d.a), v: P (d.v), fo: 'acel', sz: 't', id: d.f === 'vuta' ? 'CS-VU' : 'CS-G1', ku: d.ku }); if (d.v0) e.s0 = S (d.v0); if (d.v1) e.s1 = S (d.v1); if (d.also) e.also = d.also.map (P); e.fel_ = d.fel; e.le_ = d.le; l.push (e); });
   D.forEach (function (d) { var e = l[hely[d.ku]]; if (e.fel_) e.vag = [hely[e.fel_]]; if (e.le_ && e.le_.length) e.vagle = e.le_.map (function (k) { return hely[k]; }); delete e.fel_; delete e.le_; });
 }
 // T és I keresztmetszetű vasbeton főtartó: állandó magassággal profilból; nyeregtartónál a gerinc változó magasságú, az övek külön gerendák
