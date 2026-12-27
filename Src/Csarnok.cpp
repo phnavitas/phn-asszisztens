@@ -448,7 +448,7 @@ static GSErrCode Rud (const Ertek& v, Keszen& k, API_Element& e, API_ElementMemo
 	}
 	if (memo.assemblySegmentCuts != nullptr) {
 		for (UInt32 i = 0; i < e.beam.nCuts; ++i)
-			memo.assemblySegmentCuts[i].cutType = APIAssemblySegmentCut_Vertical;
+			memo.assemblySegmentCuts[i].cutType = std::abs (f) > Pi / 4.0 ? APIAssemblySegmentCut_Horizontal : APIAssemblySegmentCut_Vertical;		// meredek rúdnál a függőleges vágás a végét messzire kihúzná
 	}
 	ProfilUrit (memo, e.beam.nProfiles);
 	return Num (v, "h2", 0.0) > 0.0 ? Nyereg (v, e, memo) : NoError;
