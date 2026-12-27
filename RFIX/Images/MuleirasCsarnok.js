@@ -90,7 +90,7 @@ function CnLapos (o) {
 // Nem nyújtható profilnál a fal magassága a profilé: a legkisebb elég magas testvérprofil kell, különben több sor egymáson; a fölösleget a tető vagy az attikalefedés vágja le
 function CnFalMag (kf, z0, z1) {
   if (!kf.pr || kf.nyu || !(kf.h > 0.3)) return [{ kf: kf, z0: z0, z1: z1 }]; var sor = ((cnAll.k || {}).profil || []).filter (function (p) { return p.f && p.ny && p.hmin && p.n.indexOf (kf.n + ',') === 0 && CN_SOR.test (p.n); }).sort (function (a, b) { return a.h - b.h; }); // csak a legfelső elem nyúlik, a többi pontosan 1 m marad
-  var cs = ((cnAll.k || {}).profil || []).filter (function (p) { return p.f && !p.ny && p.h > 0.3 && (p.n === kf.n || p.n.indexOf (kf.n + ' ') === 0); }).sort (function (a, b) { return a.h - b.h; }), l = [], z = z0; if (!cs.length) cs = [{ n: kf.n, h: kf.h }];
+  var cs = ((cnAll.k || {}).profil || []).filter (function (p) { return p.f && !p.ny && p.h > 0.3 && (p.n === kf.n || p.n === kf.n + ' oromfal'); }).sort (function (a, b) { return a.h - b.h; }), l = [], z = z0; if (!cs.length) cs = [{ n: kf.n, h: kf.h }];
   while (z < z1 - 0.02 && l.length < 12) { var H = z1 - z, ny = sor.filter (function (q) { return H >= q.hmin - 0.001 && H <= q.h + 0.05; })[0]; if (ny) { l.push ({ kf: { pr: ny.n }, z0: z, z1: z1, ny: 1 }); break; } var p = cs.filter (function (q) { return q.h >= z1 - z - 0.01; })[0] || cs[cs.length - 1], m = p.h > 1.5 ? Math.floor (p.h + 0.02) : p.h; l.push ({ kf: { pr: p.n }, z0: z, z1: z + p.h }); z += m; if (p.h >= z1 - (z - m) - 0.01) break; } return l;
 }
 function CnKedv (k) { // kapu, ajtó, ablak kedvence
