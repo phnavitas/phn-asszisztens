@@ -113,6 +113,7 @@ void MuleirasAblak::JSObjektumRegisztralasa ()
 	mle->AddItem (new JS::Function ("Tomegek", [] (GS::Ref<JS::Base> p) { return JSErtek (TerepRajz::Tomegek (JSSzoveg (p))); }));
 	mle->AddItem (new JS::Function ("KozmuTargyak", [] (GS::Ref<JS::Base> p) { return JSErtek (TerepRajz::KozmuTargyak (JSSzoveg (p))); }));
 	mle->AddItem (new JS::Function ("CsarnokKeszlet", [] (GS::Ref<JS::Base>) { return JSErtek (Csarnok::Keszlet ()); }));
+	mle->AddItem (new JS::Function ("CsarnokAllapot", [] (GS::Ref<JS::Base>) { return JSErtek (Csarnok::Allapot ()); }));
 	mle->AddItem (new JS::Function ("CsarnokEpit", [] (GS::Ref<JS::Base> p) { return JSErtek (Csarnok::Epit (JSSzoveg (p))); }));
 	mle->AddItem (new JS::Function ("KertNezet", [] (GS::Ref<JS::Base>) { const GS::UniString n = kertNezet; kertNezet.Clear (); return JSErtek (n); }));
 	mle->AddItem (new JS::Function ("Megnyit", [] (GS::Ref<JS::Base> p) { return JSErtek (Muleiras::Megnyit (JSSzoveg (p))); }));

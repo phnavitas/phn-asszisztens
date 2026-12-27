@@ -645,6 +645,256 @@ static GSErrCode Nyilas (const Ertek& v, const API_Guid& fal)
 	return err;
 }
 
+// --- Kézi módosítás felismerése ----------------------------------------------------------------------------------------------
+// Az elemhez kötött adat: jel, 0, kulcs, sortörés, a létrehozás bélyege, sortörés, ujjlenyomat. Ha a mostani ujjlenyomat más, az elemet kézzel módosították.
+
+struct Cimke {
+	std::string kulcs, belyeg, ujj;
+};
+
+static bool Olvas (const API_Guid& g, Cimke& c)
+{
+	API_Elem_Head fej = {};
+	fej.guid = g;
+	API_ElementUserData u = {};
+	const GSErrCode err = ACAPI_Element_GetUserData (&fej, &u);
+	const GSSize n = (GSSize) std::strlen (Jel) + 1;
+	const GSSize m = err == NoError && u.dataHdl != nullptr ? BMGetHandleSize (u.dataHdl) : 0;
+	const bool ez = m >= n && std::memcmp (*u.dataHdl, Jel, (size_t) n) == 0;
+	if (ez && m > n) {
+		std::string s (reinterpret_cast<const char*> (*u.dataHdl) + n, (size_t) (m - n));
+		s = s.substr (0, s.find ('\0'));
+		const size_t a = s.find ('\n'), b = a == std::string::npos ? a : s.find ('\n', a + 1);
+		if (b != std::string::npos)
+			c = { s.substr (0, a), s.substr (a + 1, b - a - 1), s.substr (b + 1) };
+	}
+	if (u.dataHdl != nullptr)
+		BMKillHandle (&u.dataHdl);
+	return ez;
+}
+
+static GSErrCode Rogzit (const API_Guid& g, const Cimke& c)
+{
+	const std::string s = std::string (Jel) + '\0' + c.kulcs + "\n" + c.belyeg + "\n" + c.ujj + '\0';
+	API_Elem_Head fej = {};
+	fej.guid = g;
+	API_ElementUserData u = {};
+	u.dataVersion = 1;
+	u.platformSign = GS::Act_Platform_Sign;
+	u.flags = 0;							// a kézzel másolt elem már nem a csarnoké
+	u.dataHdl = BMhAllClear ((GSSize) s.size ());
+	if (u.dataHdl == nullptr)
+		return APIERR_MEMFULL;
+	std::memcpy (*u.dataHdl, s.data (), s.size ());
+	const GSErrCode err = ACAPI_Element_SetUserData (&fej, &u);
+	BMKillHandle (&u.dataHdl);
+	return err;
+}
+
+static std::string Sz (double v)			// tizedmilliméterre
+{
+	const long long n = std::llround (v * 10000.0);
+	return std::to_string (n) + ";";
+}
+
+static std::string Ix (const API_AttributeIndex& i)
+{
+	return std::to_string (i.ToInt32_Deprecated ()) + ";";
+}
+
+static std::string Szegmens (const API_AssemblySegmentData& s)
+{
+	const bool pr = s.modelElemStructureType == API_ProfileStructure;
+	return (pr ? "p" : "a") + Ix (pr ? s.profileAttr : s.buildingMaterial) + Sz (s.nominalWidth) + Sz (s.nominalHeight) + (s.circleBased ? "k;" : "");
+}
+
+static std::string Szerkezet (API_ModelElemStructureType t, const API_AttributeIndex& anyag, const API_AttributeIndex& reteg, const API_AttributeIndex& profil)
+{
+	return t == API_ProfileStructure ? "p" + Ix (profil) : t == API_CompositeStructure ? "r" + Ix (reteg) : "a" + Ix (anyag);
+}
+
+static std::string Alak (const API_ElementMemo& memo)
+{
+	if (memo.coords == nullptr)
+		return "";
+	const Int32 n = (Int32) (BMGetHandleSize (reinterpret_cast<GSHandle> (memo.coords)) / sizeof (API_Coord));
+	unsigned long long h = 1469598103934665603ULL;
+	for (Int32 i = 1; i < n; ++i) {
+		for (const double v : { (*memo.coords)[i].x, (*memo.coords)[i].y }) {
+			h ^= (unsigned long long) std::llround (v * 1000.0);
+			h *= 1099511628211ULL;
+		}
+	}
+	return std::to_string (n) + ";" + std::to_string (h);
+}
+
+// A felhasználó által állítható adatok, mezőnként: h hely, m méret, s szerkezet, a alak, n nyílások, f fólia
+static std::string Ujjlenyomat (const API_Guid& g)
+{
+	API_Element e = {};
+	e.header.guid = g;
+	if (ACAPI_Element_Get (&e) != NoError)
+		return "";
+	API_ElementMemo memo = {};
+	std::string h = std::to_string ((int) e.header.floorInd) + ";", m, s, a, n;
+	switch (e.header.type.typeID) {
+		case API_ColumnID:
+			h += Sz (e.column.origoPos.x) + Sz (e.column.origoPos.y) + Sz (e.column.bottomOffset);
+			m = Sz (e.column.height) + Sz (e.column.axisRotationAngle) + (e.column.isSlanted ? Sz (e.column.slantAngle) : "");
+			if (ACAPI_Element_GetMemo (g, &memo, APIMemoMask_ColumnSegment) == NoError && memo.columnSegments != nullptr) {
+				for (UInt32 i = 0; i < e.column.nSegments; ++i)
+					s += Szegmens (memo.columnSegments[i].assemblySegmentData);
+			}
+			break;
+		case API_BeamID:
+			h += Sz (e.beam.begC.x) + Sz (e.beam.begC.y) + Sz (e.beam.level) + Sz (e.beam.endC.x) + Sz (e.beam.endC.y);
+			m = (e.beam.isSlanted ? Sz (e.beam.slantAngle) : "0;") + Sz (e.beam.profileAngle) + Sz (e.beam.offset);
+			if (ACAPI_Element_GetMemo (g, &memo, APIMemoMask_BeamSegment) == NoError && memo.beamSegments != nullptr) {
+				for (UInt32 i = 0; i < e.beam.nSegments; ++i)
+					s += Szegmens (memo.beamSegments[i].assemblySegmentData);
+			}
+			break;
+		case API_WallID:
+			h += Sz (e.wall.begC.x) + Sz (e.wall.begC.y) + Sz (e.wall.bottomOffset) + Sz (e.wall.endC.x) + Sz (e.wall.endC.y);
+			m = Sz (e.wall.height) + Sz (e.wall.thickness) + Sz (e.wall.offset) + (e.wall.flipped ? "t;" : "");
+			s = Szerkezet (e.wall.modelElemStructureType, e.wall.buildingMaterial, e.wall.composite, e.wall.profileAttr);
+			for (const API_ElemTypeID t : { API_WindowID, API_DoorID }) {
+				GS::Array<API_Guid> l;
+				std::vector<std::string> ny;
+				ACAPI_Grouping_GetConnectedElements (g, API_ElemType (t), &l);
+				for (const API_Guid& x : l) {
+					API_Element o = {};
+					o.header.guid = x;
+					if (ACAPI_Element_Get (&o) == NoError)
+						ny.push_back (std::string (t == API_DoorID ? "d" : "w") + Sz (o.window.objLoc) + Sz (o.window.openingBase.width) + Sz (o.window.openingBase.height) + Sz (o.window.lower));
+				}
+				std::sort (ny.begin (), ny.end ());
+				for (const std::string& x : ny)
+					n += x;
+			}
+			break;
+		case API_SlabID:
+			m = Sz (e.slab.level) + Sz (e.slab.thickness);
+			s = Szerkezet (e.slab.modelElemStructureType, e.slab.buildingMaterial, e.slab.composite, e.slab.composite);
+			if (ACAPI_Element_GetMemo (g, &memo, APIMemoMask_Polygon) == NoError)
+				a = Alak (memo);
+			break;
+		case API_RoofID:
+			m = Sz (e.roof.shellBase.level) + Sz (e.roof.shellBase.thickness) + (e.roof.roofClass == API_PlaneRoofID ? Sz (e.roof.u.planeRoof.angle) : "");
+			s = Szerkezet (e.roof.shellBase.modelElemStructureType, e.roof.shellBase.buildingMaterial, e.roof.shellBase.composite, e.roof.shellBase.composite);
+			if (ACAPI_Element_GetMemo (g, &memo, APIMemoMask_Polygon) == NoError)
+				a = Alak (memo);
+			break;
+		case API_ObjectID:
+			h += Sz (e.object.pos.x) + Sz (e.object.pos.y) + Sz (e.object.angle);
+			if (ACAPI_Element_GetMemo (g, &memo, APIMemoMask_AddPars) == NoError && memo.params != nullptr) {
+				const Int32 db = (Int32) (BMGetHandleSize (reinterpret_cast<GSHandle> (memo.params)) / sizeof (API_AddParType));
+				for (Int32 i = 0; i < db; ++i) {
+					const API_AddParType& p = (*memo.params)[i];
+					if (std::strcmp (p.name, "AC_Length") == 0)
+						m = Sz (p.value.real);
+					else if (std::strcmp (p.name, "AC_MarkerText_1") == 0 && p.typeID == APIParT_CString)
+						s = Utf8 (GS::UniString (p.value.uStr));
+				}
+			}
+			break;
+		default:
+			break;
+	}
+	ACAPI_DisposeElemMemoHdls (&memo);
+	return "h" + h + "|m" + m + "|s" + s + "|a" + a + "|n" + n + "|f" + Ix (e.header.layer);
+}
+
+static API_ElemType RacsTipus ();
+
+// A csarnok minden eleme, típusonként
+static std::vector<API_Guid> Sajatok ()
+{
+	std::vector<API_Guid> ki;
+	std::set<std::string> volt;
+	const API_ElemType tipusok[] = { API_ElemType (API_WallID), API_ElemType (API_ColumnID), API_ElemType (API_BeamID), API_ElemType (API_SlabID), API_ElemType (API_RoofID), API_ElemType (API_ObjectID), RacsTipus () };
+	for (const API_ElemType& t : tipusok) {
+		GS::Array<API_Guid> osszes;
+		ACAPI_Element_GetElemList (t, &osszes);
+		for (const API_Guid& g : osszes) {
+			if (TerepRajz::Jelolt (g, Jel) && volt.insert (Utf8 (APIGuidToString (g))).second)
+				ki.push_back (g);
+		}
+	}
+	return ki;
+}
+
+GS::UniString Allapot ()
+{
+	// az elemek az alaprajz adatbázisában vannak; a felhasználó ablaka közben nem vált
+	API_DatabaseInfo elozo = {}, alaprajz = {};
+	const bool volt = ACAPI_Database_GetCurrentDatabase (&elozo) == NoError;
+	alaprajz.typeID = APIWind_FloorPlanID;
+	const bool valtott = volt && elozo.typeID != APIWind_FloorPlanID;
+	if (valtott && ACAPI_Database_ChangeCurrentDatabase (&alaprajz) != NoError)
+		return GS::UniString ("#valtas");
+
+	struct Kezi {
+		Cimke c;
+		std::string most, guid;
+		int szint;
+	};
+	std::vector<Kezi> kezi;
+	std::vector<std::string> kulcsok;
+	std::string belyeg;
+	int ossz = 0, regi = 0;
+	for (const API_Guid& g : Sajatok ()) {
+		Cimke c;
+		Olvas (g, c);
+		++ossz;
+		if (c.kulcs.empty ()) {
+			++regi;
+			continue;
+		}
+		kulcsok.push_back (c.kulcs);
+		if (c.belyeg.size () > belyeg.size () || (c.belyeg.size () == belyeg.size () && c.belyeg > belyeg))
+			belyeg = c.belyeg;
+		const std::string most = Ujjlenyomat (g);
+		if (most == c.ujj)
+			continue;
+		API_Elem_Head fej = {};
+		fej.guid = g;
+		ACAPI_Element_GetHeader (&fej);
+		kezi.push_back ({ c, most, Utf8 (APIGuidToString (g)), (int) fej.floorInd });
+	}
+	if (valtott)
+		ACAPI_Database_ChangeCurrentDatabase (&elozo);
+
+	rapidjson::StringBuffer sb;
+	Iro w (sb);
+	w.StartObject ();
+	w.Key ("ossz");
+	w.Int (ossz);
+	w.Key ("regi");
+	w.Int (regi);
+	Kiir (w, "belyeg", belyeg);
+	w.Key ("k");
+	w.StartArray ();
+	for (const std::string& k : kulcsok)
+		Kiir (w, nullptr, k);
+	w.EndArray ();
+	w.Key ("m");
+	w.StartArray ();
+	for (const Kezi& k : kezi) {
+		w.StartObject ();
+		Kiir (w, "k", k.c.kulcs);
+		Kiir (w, "r", k.c.ujj);
+		Kiir (w, "u", k.most);
+		Kiir (w, "g", k.guid);
+		w.Key ("sz");
+		w.Int (k.szint);
+		w.EndObject ();
+	}
+	w.EndArray ();
+	w.EndObject ();
+	return GS::UniString (sb.GetString (), CC_UTF8);
+}
+
 static void Torles (const API_Guid& g)
 {
 	GS::Array<API_Guid> ez;
@@ -680,6 +930,16 @@ GS::UniString Epit (const GS::UniString& param)
 	Bejar (API_MaterialID, [&] (const API_Attribute& a, const std::string& n) { k.felulet.emplace (n, a.header.index); });
 	k.szint = Szintek (nullptr);
 
+	const std::string belyeg = Szov (d, "belyeg");
+	std::set<std::string> csere;
+	const Ertek* cs = Tomb (d, "csere");
+	for (rapidjson::SizeType i = 0; cs != nullptr && i < cs->Size (); ++i) {
+		if ((*cs)[i].IsString ())
+			csere.insert ((*cs)[i].GetString ());
+	}
+
+	std::map<std::string, API_Guid> marad;			// kézzel módosított, a helyén hagyott elemek
+	std::vector<std::string> kesz;
 	int db = 0, hiba = 0, nyil = 0, torolt = 0, maradt = 0;
 	GSErrCode elsoHiba = NoError;
 	std::map<std::pair<std::string, int>, int> rossz;
@@ -692,15 +952,12 @@ GS::UniString Epit (const GS::UniString& param)
 
 	const GSErrCode err = ACAPI_CallUndoableCommand (GS::UniString ("PHN Asszisztens: csarnok", CC_UTF8), [&] () -> GSErrCode {
 		GS::Array<API_Guid> regi;
-		std::set<std::string> volt;
-		const API_ElemType tipusok[] = { API_ElemType (API_WallID), API_ElemType (API_ColumnID), API_ElemType (API_BeamID), API_ElemType (API_SlabID), API_ElemType (API_RoofID), API_ElemType (API_ObjectID), RacsTipus () };
-		for (const API_ElemType& t : tipusok) {
-			GS::Array<API_Guid> osszes;
-			ACAPI_Element_GetElemList (t, &osszes);
-			for (const API_Guid& g : osszes) {
-				if (TerepRajz::Jelolt (g, Jel) && volt.insert (Utf8 (APIGuidToString (g))).second)
-					regi.Push (g);
-			}
+		for (const API_Guid& g : Sajatok ()) {
+			Cimke c;
+			Olvas (g, c);
+			if (!c.kulcs.empty () && csere.count (c.kulcs) == 0 && Ujjlenyomat (g) != c.ujj && marad.emplace (c.kulcs, g).second)
+				continue;
+			regi.Push (g);
 		}
 		TerepRajz::RegiTorol (regi, torolt, maradt);
 
@@ -709,7 +966,12 @@ GS::UniString Epit (const GS::UniString& param)
 			const Ertek& v = (*l)[i];
 			if (!v.IsObject ())
 				continue;
-			const std::string t = Szov (v, "t");
+			const std::string t = Szov (v, "t"), ku = Szov (v, "ku");
+			const auto megvan = marad.find (ku);
+			if (!ku.empty () && megvan != marad.end ()) {
+				uj[i] = megvan->second;
+				continue;
+			}
 			API_Element e = {};
 			API_ElementMemo memo = {};
 			GSErrCode h = t == "pil" ? Pillar (v, k, e, memo) : t == "rud" ? Rud (v, k, e, memo) : t == "fal" ? Fal (v, k, e, memo) : t == "lem" ? Lemez (v, k, e, memo)
@@ -729,6 +991,7 @@ GS::UniString Epit (const GS::UniString& param)
 			}
 			++db;
 			uj[i] = e.header.guid;
+			kesz.push_back (ku);
 			const std::string id = Szov (v, "id");
 			if (!id.empty ()) {
 				const GS::UniString u (id.c_str (), CC_UTF8);
@@ -750,12 +1013,21 @@ GS::UniString Epit (const GS::UniString& param)
 				const int c = (*vag)[j].IsInt () ? (*vag)[j].GetInt () : -1;
 				if (c < 0 || c >= (int) uj.size () || uj[c] == APINULLGuid)
 					continue;
+				const std::string kf = Szov ((*l)[i], "ku"), kt = Szov ((*l)[(rapidjson::SizeType) c], "ku");
+				if (marad.count (kf) != 0 && marad.count (kt) != 0)
+					continue;				// mindkettő a helyén maradt, a köztük lévő vágás is megvan
 				const GSErrCode h = ACAPI_Element_SolidLink_Create (uj[i], uj[c], APISolid_SubstUp, APISolidFlag_SkipPolygonHoles);
 				if (h != NoError)
 					Rossz ("vagas", h);
 			}
 		}
-		return db == 0 ? (elsoHiba != NoError ? elsoHiba : APIERR_GENERAL) : NoError;		// hiba esetén az előző csarnok megmarad
+		// a kész elemek ujjlenyomata: ehhez képest látszik később a kézi módosítás
+		for (rapidjson::SizeType i = 0; i < l->Size (); ++i) {
+			const std::string ku = (*l)[i].IsObject () ? Szov ((*l)[i], "ku") : std::string ();
+			if (!ku.empty () && uj[i] != APINULLGuid && marad.count (ku) == 0)
+				Rogzit (uj[i], { ku, belyeg, Ujjlenyomat (uj[i]) });
+		}
+		return db == 0 && marad.empty () ? (elsoHiba != NoError ? elsoHiba : APIERR_GENERAL) : NoError;		// hiba esetén az előző csarnok megmarad
 	});
 	if (err != NoError)
 		return Hiba ("#rajz", err);
@@ -768,6 +1040,16 @@ GS::UniString Epit (const GS::UniString& param)
 		w.Key (x.n);
 		w.Int (x.v);
 	}
+	w.Key ("marad");
+	w.StartArray ();
+	for (const auto& m : marad)
+		Kiir (w, nullptr, m.first);
+	w.EndArray ();
+	w.Key ("kesz");
+	w.StartArray ();
+	for (const std::string& n : kesz)
+		Kiir (w, nullptr, n);
+	w.EndArray ();
 	w.Key ("rossz");
 	w.StartArray ();
 	for (const auto& r : rossz) {

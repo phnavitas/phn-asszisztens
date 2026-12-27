@@ -10,7 +10,9 @@ namespace Csarnok {
 
 // Amiből választani lehet: { profil: [{ n, f: fal, g: gerenda, o: oszlop, x0, x1, h }], reteg: [{ n, v, f, l: lemez, t: tető }], anyag: [név], fel: [név], ajto: [kedvenc], ablak: [kedvenc], szint: [{ i, z, n }] }
 GS::UniString Keszlet ();
-// param: projekt sorszáma, sortörés, JSON: { l: [elem…] } (az elemek leírása a MuleirasCsarnok.js-ben, CnElemek); vissza: { db, torolt, maradt, hiba, nyil, kod, rossz: [{ t, n, kod }], reteg: [név], helyett: [név] }
+// Mi van most a modellben: { ossz, regi: a 0.33.0-val készült, kulcs nélküli darab, belyeg, k: [kulcs], m: [{ k, r: letételkori, u: mostani ujjlenyomat, g, sz }] a kézzel módosítottak }
+GS::UniString Allapot ();
+// param: projekt sorszáma, sortörés, JSON: { belyeg, csere: [kulcs: a kézzel módosítottból is cserélendő], l: [elem…] } (az elemek leírása a MuleirasCsarnok.js-ben, CnElemek); vissza: { db, marad: [kulcs], kesz: [kulcs], torolt, maradt, hiba, nyil, kod, rossz: [{ t, n, kod }], reteg: [név], helyett: [név] }
 GS::UniString Epit (const GS::UniString& param);
 
 }
