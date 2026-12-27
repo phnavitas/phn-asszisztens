@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #include <locale>
 #include <map>
 #include <set>
@@ -261,6 +262,13 @@ static double Szint (API_Element& e, const Ertek& v, const Keszen& k)
 }
 
 // Pillér és gerenda keresztmetszete: { pr: profil, b, h } vagy { an: anyag, b, h, kor }
+// Az eszköz alapbeállításából örökölt felületfelülírás nem maradhat: a felületet az építőanyag, a rétegrend vagy a profil adja
+static void Felulet (std::initializer_list<API_OverriddenAttribute*> l)
+{
+	for (API_OverriddenAttribute* a : l)
+		a->hasValue = false;
+}
+
 static GSErrCode Metszet (const Ertek& v, const Keszen& k, API_AssemblySegmentData& s)
 {
 	const std::string pr = Szov (v, "pr");
@@ -328,6 +336,7 @@ static GSErrCode Pillar (const Ertek& v, Keszen& k, API_Element& e, API_ElementM
 		err = Metszet (v, k, memo.columnSegments[i].assemblySegmentData);
 		if (err != NoError)
 			return err;
+		Felulet ({ &memo.columnSegments[i].extrusionSurfaceMaterial, &memo.columnSegments[i].endsMaterial });
 		memo.columnSegments[i].venType = APIVeneer_Core;
 		memo.columnSegments[i].venThick = 0.0;
 	}
@@ -434,6 +443,8 @@ static GSErrCode Rud (const Ertek& v, Keszen& k, API_Element& e, API_ElementMemo
 		err = Metszet (v, k, memo.beamSegments[i].assemblySegmentData);
 		if (err != NoError)
 			return err;
+		API_BeamSegmentType& b = memo.beamSegments[i];
+		Felulet ({ &b.leftMaterial, &b.topMaterial, &b.rightMaterial, &b.bottomMaterial, &b.endsMaterial });
 	}
 	if (memo.assemblySegmentCuts != nullptr) {
 		for (UInt32 i = 0; i < e.beam.nCuts; ++i)
@@ -471,6 +482,7 @@ static GSErrCode Fal (const Ertek& v, Keszen& k, API_Element& e, API_ElementMemo
 	e.wall.height = z1 - z0;
 	e.wall.slantAlpha = Pi / 2.0;
 	e.wall.slantBeta = Pi / 2.0;
+	Felulet ({ &e.wall.refMat, &e.wall.oppMat, &e.wall.sidMat });
 	const std::string pr = Szov (v, "pr"), ko = Szov (v, "ko");
 	if (!pr.empty ()) {
 		if (!Index (k.profil, pr, e.wall.profileAttr))
@@ -559,6 +571,7 @@ static GSErrCode Lemez (const Ertek& v, Keszen& k, API_Element& e, API_ElementMe
 	Folia (e, v, k);
 	const double z = Szint (e, v, k);
 	const std::string ko = Szov (v, "ko");
+	Felulet ({ &e.slab.topMat, &e.slab.sideMat, &e.slab.botMat });
 	e.slab.referencePlaneLocation = APISlabRefPlane_Top;
 	e.slab.offsetFromTop = 0.0;
 	e.slab.level = Num (v, "z", 0.0) - z;
@@ -602,6 +615,7 @@ static GSErrCode Teto (const Ertek& v, Keszen& k, API_Element& e, API_ElementMem
 	s.level = Num (v, "z", 0.0) - z;
 	s.edgeTrim.sideType = APIEdgeTrim_Vertical;
 	s.edgeTrim.sideAngle = Pi / 2.0;
+	Felulet ({ &s.topMat, &s.sidMat, &s.botMat });
 	API_AttributeIndex fel = {};
 	if (Index (k.felulet, Szov (v, "fe"), fel)) {
 		s.topMat = fel;
