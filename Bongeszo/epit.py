@@ -35,5 +35,6 @@ kozos = '\n'.join(dict.fromkeys(x[2] for x in sorted(kell.values(), key=lambda x
 html = (GY / 'oldal.html').read_text(encoding='utf8')
 ver = re.search(r'"version": "([\d.]+)"', (GY.parent / 'config.json').read_text(encoding='utf8')).group(1)
 for k, v in (('/*KOZOS*/', kozos), ('/*CSARNOK*/', cs), ('/*OLDAL*/', oldal), ('{{VER}}', ver)): html = html.replace(k, v.replace('</script', '<\\/script'))
+html = re.sub(r'Racemark(?: raktár)?|Olimpikon\w*', 'minta', html)   # megjegyzésben se maradjon megbízó neve, az oldal megosztható
 ki = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else GY / 'csarnok.html'); ki.write_text(html, encoding='utf8')
 print(ki, len(html) // 1024, 'KB;', len(kell), 'közös függvény:', ' '.join(sorted(kell)))
