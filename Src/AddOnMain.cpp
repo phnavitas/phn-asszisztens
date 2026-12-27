@@ -8,6 +8,7 @@
 #include "Tervlog.hpp"
 #include "Muleiras.hpp"
 #include "MuleirasAblak.hpp"
+#include "Csarnok.hpp"
 
 static void PalettaKiBe ()
 {
@@ -89,6 +90,7 @@ API_AddonType CheckEnvironment (API_EnvirParams* envir)
 
 GSErrCode RegisterInterface (void)
 {
+	Csarnok::PontSzolgaltatas ();
 	return ACAPI_MenuItem_RegisterMenu (ID_PALETTA_MENU, 0, MenuCode_Palettes, MenuFlag_Default);
 }
 
@@ -106,6 +108,7 @@ GSErrCode Initialize (void)
 	if (err != NoError)
 		return err;
 
+	Csarnok::PontTelepites ();
 	ACAPI_ProjectOperation_CatchProjectEvent (APINotify_New | APINotify_NewAndReset | APINotify_Open | APINotify_Save | APINotify_Close | APINotify_Quit, ProjektEsemeny);
 	Tervlog::Indit ();
 	Munkaido::Indit ();

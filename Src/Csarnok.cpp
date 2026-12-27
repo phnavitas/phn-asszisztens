@@ -10,8 +10,10 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <locale>
 #include <map>
 #include <set>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -162,7 +164,12 @@ GS::UniString Keszlet ()
 					w.Key ("h");
 					w.Double (b.GetHeight ());
 					w.Key ("ny");
-					w.Bool (defs.profile_vectorImageItems->GetStretchData ().HasVerticalZone ());
+					const PVI::StretchData& zona = defs.profile_vectorImageItems->GetStretchData ();
+					w.Bool (zona.HasVerticalZone ());
+					if (zona.HasVerticalZone ()) {
+						w.Key ("hmin");			// ennél alacsonyabbra nem nyomható össze
+						w.Double (b.GetHeight () - zona.GetStretchZoneHeight ());
+					}
 				}
 			}
 			ACAPI_DisposeAttrDefsHdlsExt (&defs);
@@ -940,7 +947,24 @@ static GSErrCode UjReteg (const Ertek& v, Keszen& k)
 
 static API_ElemType RacsTipus ();
 
-// A csarnok minden eleme, típusonként
+// Több csarnok: az elsőnek a kulcsa magában áll, a többié elé a sorszám kerül („2|P0h”). Igaz, ha az elem ezé a csarnoké; ekkor a kulcsból a sorszám lekerül.
+static bool Eze (Cimke& c, int csarnok)
+{
+	const size_t v = c.kulcs.find ('|');
+	const int kie = v == std::string::npos ? 1 : std::atoi (c.kulcs.substr (0, v).c_str ());
+	if (kie != csarnok)
+		return false;
+	if (v != std::string::npos)
+		c.kulcs = c.kulcs.substr (v + 1);
+	return true;
+}
+
+static std::string Kulcs (const std::string& ku, int csarnok)
+{
+	return csarnok > 1 ? std::to_string (csarnok) + "|" + ku : ku;
+}
+
+// Az összes csarnok minden eleme, típusonként
 static std::vector<API_Guid> Sajatok ()
 {
 	std::vector<API_Guid> ki;
@@ -957,8 +981,9 @@ static std::vector<API_Guid> Sajatok ()
 	return ki;
 }
 
-GS::UniString Allapot ()
+GS::UniString Allapot (const GS::UniString& param)
 {
+	const int csarnok = std::max (1, std::atoi (Utf8 (param).c_str ()));
 	// az elemek az alaprajz adatbázisában vannak; a felhasználó ablaka közben nem vált
 	API_DatabaseInfo elozo = {}, alaprajz = {};
 	const bool volt = ACAPI_Database_GetCurrentDatabase (&elozo) == NoError;
@@ -979,6 +1004,8 @@ GS::UniString Allapot ()
 	for (const API_Guid& g : Sajatok ()) {
 		Cimke c;
 		Olvas (g, c);
+		if (!Eze (c, csarnok))
+			continue;
 		++ossz;
 		if (c.kulcs.empty ()) {
 			++regi;
@@ -1046,8 +1073,10 @@ GS::UniString Epit (const GS::UniString& param)
 	rapidjson::Document d;
 	d.Parse (s.c_str () + jel + 1);
 	const Ertek* l = !d.HasParseError () && d.IsObject () ? Tomb (d, "l") : nullptr;
-	if (l == nullptr || l->Size () == 0 || l->Size () > 5000)
+	const bool torles = l != nullptr && Num (d, "torles", 0.0) > 0.5;		// a csarnok minden eleme törlődik, a kézzel módosított is
+	if (l == nullptr || (l->Size () == 0) != torles || l->Size () > 5000)
 		return GS::UniString ("#hibas");
+	const int csarnok = std::max (1, (int) Num (d, "cs", 1.0));
 
 	API_WindowInfo ablak = {};
 	ablak.typeID = APIWind_FloorPlanID;
@@ -1088,11 +1117,15 @@ GS::UniString Epit (const GS::UniString& param)
 		for (const API_Guid& g : Sajatok ()) {
 			Cimke c;
 			Olvas (g, c);
-			if (!c.kulcs.empty () && csere.count (c.kulcs) == 0 && Ujjlenyomat (g) != c.ujj && marad.emplace (c.kulcs, g).second)
+			if (!Eze (c, csarnok))
+				continue;
+			if (!torles && !c.kulcs.empty () && csere.count (c.kulcs) == 0 && Ujjlenyomat (g) != c.ujj && marad.emplace (c.kulcs, g).second)
 				continue;
 			regi.Push (g);
 		}
 		TerepRajz::RegiTorol (regi, torolt, maradt);
+		if (torles)
+			return NoError;
 
 		const Ertek* ujr = Tomb (d, "uj");
 		for (rapidjson::SizeType i = 0; ujr != nullptr && i < ujr->Size (); ++i) {
@@ -1167,7 +1200,7 @@ GS::UniString Epit (const GS::UniString& param)
 		for (rapidjson::SizeType i = 0; i < l->Size (); ++i) {
 			const std::string ku = (*l)[i].IsObject () ? Szov ((*l)[i], "ku") : std::string ();
 			if (!ku.empty () && uj[i] != APINULLGuid && marad.count (ku) == 0)
-				Rogzit (uj[i], { ku, belyeg, Ujjlenyomat (uj[i]) });
+				Rogzit (uj[i], { Kulcs (ku, csarnok), belyeg, Ujjlenyomat (uj[i]) });
 		}
 		return db == 0 && marad.empty () ? (elsoHiba != NoError ? elsoHiba : APIERR_GENERAL) : NoError;		// hiba esetén az előző csarnok megmarad
 	});
@@ -1216,6 +1249,103 @@ GS::UniString Epit (const GS::UniString& param)
 	w.EndArray ();
 	w.EndObject ();
 	return GS::UniString (sb.GetString (), CC_UTF8);
+}
+
+// --- Lehelyezési pont az alaprajzon --------------------------------------------------------------------------------------------
+// A bekérés az Archicad fő eseményhurkából fut (saját parancs), mert a böngészőablak hívásából nem indítható biztonságosan. Az ablak közben az eredményt kérdezgeti.
+
+static const GSType PontParancs = 'CSPT';
+static std::string pontEredmeny;			// üres: nincs kérés; "?": vár a kattintásra; "x;y" vagy "x;y;szög"; "-": megszakítva; "#…": hiba
+static bool pontIrany = false;
+
+static void Felirat (char* hova, size_t n, const char* szoveg)
+{
+	const std::string t = GS::UniString (szoveg, CC_UTF8).ToCStr ().Get ();
+	const size_t m = std::min (n - 1, t.size ());
+	std::memcpy (hova, t.data (), m);
+	hova[m] = '\0';
+}
+
+static GSErrCode PontKeres ()
+{
+	API_WindowInfo ablak = {};
+	ablak.typeID = APIWind_FloorPlanID;
+	ACAPI_Window_ChangeWindow (&ablak);
+	API_DatabaseInfo most = {};
+	if (ACAPI_Database_GetCurrentDatabase (&most) != NoError || most.typeID != APIWind_FloorPlanID) {
+		pontEredmeny = "#valtas";
+		return NoError;
+	}
+	API_GetPointType p = {};
+	Felirat (p.prompt, sizeof (p.prompt), "Kattints a csarnok lehelyez\xC3\xA9si pontj\xC3\xA1ra");
+	GSErrCode err = ACAPI_UserInput_GetPoint (&p);
+	if (err != NoError) {
+		pontEredmeny = "-";
+		return NoError;
+	}
+	std::ostringstream ki;
+	ki.imbue (std::locale::classic ());
+	ki.precision (12);
+	ki << p.pos.x << ';' << p.pos.y;
+	if (pontIrany) {
+		API_GetLineType v = {};
+		Felirat (v.prompt, sizeof (v.prompt), "Kattints a csarnok hossz\xC3\xA1nak ir\xC3\xA1ny\xC3\xA1ra");
+		v.startCoord = p.pos;
+		err = ACAPI_UserInput_GetLine (&v);
+		if (err != NoError) {
+			pontEredmeny = "-";
+			return NoError;
+		}
+		const double dx = v.pos.x - p.pos.x, dy = v.pos.y - p.pos.y;
+		if (std::sqrt (dx * dx + dy * dy) > 0.01)
+			ki << ';' << std::atan2 (dy, dx) * 180.0 / Pi;
+	}
+	pontEredmeny = ki.str ();
+	return NoError;
+}
+
+static GSErrCode __ACENV_CALL PontKezelo (GSHandle, GSPtr, bool)
+{
+	try {
+		return PontKeres ();
+	} catch (...) {
+		pontEredmeny = "#hiba";
+		return NoError;
+	}
+}
+
+GSErrCode PontSzolgaltatas ()
+{
+	return ACAPI_AddOnAddOnCommunication_RegisterSupportedService (PontParancs, 1L);
+}
+
+GSErrCode PontTelepites ()
+{
+	return ACAPI_AddOnIntegration_InstallModulCommandHandler (PontParancs, 1L, PontKezelo);
+}
+
+GS::UniString Pont (const GS::UniString& param)
+{
+	const std::string s = Utf8 (param);
+	if (s == "?") {
+		const std::string e = pontEredmeny;
+		if (e != "?")
+			pontEredmeny.clear ();
+		return GS::UniString (e.c_str (), CC_UTF8);
+	}
+	if (pontEredmeny == "?")
+		return GS::UniString ("?");				// már vár egy kattintásra
+	pontIrany = s == "irany";
+	API_ModulID en = {};
+	en.developerID = 1177770567;				// az AddOnFix.grc 'MDID' azonosítói
+	en.localID = 1976976781;
+	pontEredmeny = "?";
+	const GSErrCode err = ACAPI_AddOnAddOnCommunication_CallFromEventLoop (&en, PontParancs, 1L, nullptr, false, nullptr);
+	if (err != NoError) {
+		pontEredmeny.clear ();
+		return Hiba ("#pont", err);
+	}
+	return GS::UniString ("?");
 }
 
 }
