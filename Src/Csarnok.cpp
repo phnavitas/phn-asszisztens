@@ -157,8 +157,12 @@ GS::UniString Keszlet ()
 					w.Double (b.GetMinX ());
 					w.Key ("x1");
 					w.Double (b.GetMaxX ());
+					w.Key ("y0");
+					w.Double (b.GetMinY ());
 					w.Key ("h");
 					w.Double (b.GetHeight ());
+					w.Key ("ny");
+					w.Bool (defs.profile_vectorImageItems->GetStretchData ().HasVerticalZone ());
 				}
 			}
 			ACAPI_DisposeAttrDefsHdlsExt (&defs);
@@ -324,6 +328,72 @@ static GSErrCode Pillar (const Ertek& v, Keszen& k, API_Element& e, API_ElementM
 	return NoError;
 }
 
+// Egydarabos, változó magasságú gerenda: két szegmens, az egyik a gerincig magasodik, a másik onnan csökken; az alsó síkja vízszintes
+static GSErrCode Nyereg (const Ertek& v, API_Element& e, API_ElementMemo& memo)
+{
+	const double b = Num (v, "b", 0.3), h = Num (v, "h", 0.6), h2 = Num (v, "h2", 0.0), arany = std::min (0.95, std::max (0.05, Num (v, "ar", 0.5)));
+	API_BeamSegmentType* sz = reinterpret_cast<API_BeamSegmentType*> (BMAllocatePtr (2 * sizeof (API_BeamSegmentType), ALLOCATE_CLEAR, 0));
+	API_AssemblySegmentCutData* va = reinterpret_cast<API_AssemblySegmentCutData*> (BMAllocatePtr (3 * sizeof (API_AssemblySegmentCutData), ALLOCATE_CLEAR, 0));
+	API_AssemblySegmentSchemeData* se = reinterpret_cast<API_AssemblySegmentSchemeData*> (BMAllocatePtr (2 * sizeof (API_AssemblySegmentSchemeData), ALLOCATE_CLEAR, 0));
+	if (sz == nullptr || va == nullptr || se == nullptr)
+		return APIERR_MEMFULL;
+	for (int i = 0; i < 2; ++i) {
+		sz[i] = memo.beamSegments[0];
+		if (i > 0)
+			sz[i].head.guid = APINULLGuid;
+		API_AssemblySegmentData& a = sz[i].assemblySegmentData;
+		a.isHomogeneous = false;
+		a.isWidthAndHeightLinked = false;
+		a.isEndWidthAndHeightLinked = false;
+		a.nominalWidth = a.endWidth = b;
+		a.nominalHeight = i == 0 ? h : h2;
+		a.endHeight = i == 0 ? h2 : h;
+		se[i].lengthType = APIAssemblySegment_Proportional;
+		se[i].lengthProportion = i == 0 ? arany : 1.0 - arany;
+	}
+	for (int i = 0; i < 3; ++i)
+		va[i].cutType = APIAssemblySegmentCut_Vertical;
+	BMKillPtr (reinterpret_cast<GSPtr*> (&memo.beamSegments));
+	if (memo.assemblySegmentCuts != nullptr)
+		BMKillPtr (reinterpret_cast<GSPtr*> (&memo.assemblySegmentCuts));
+	if (memo.assemblySegmentSchemes != nullptr)
+		BMKillPtr (reinterpret_cast<GSPtr*> (&memo.assemblySegmentSchemes));
+	memo.beamSegments = sz;
+	memo.assemblySegmentCuts = va;
+	memo.assemblySegmentSchemes = se;
+	e.beam.nSegments = 2;
+	e.beam.nCuts = 3;
+	e.beam.nSchemes = 2;
+	e.beam.anchorPoint = APIAnc_MB;
+	return NoError;
+}
+
+// Az Archicad létrehozáskor nem mindig tartja meg a szegmensek arányát, ezért a kész gerendán ellenőrizzük
+static GSErrCode Aranyok (const API_Guid& g, double arany)
+{
+	API_Element e = {};
+	e.header.guid = g;
+	GSErrCode err = ACAPI_Element_Get (&e);
+	if (err != NoError || e.beam.nSegments != 2)
+		return err != NoError ? err : APIERR_GENERAL;
+	API_ElementMemo memo = {};
+	const auto maszk = APIMemoMask_BeamSegment | APIMemoMask_AssemblySegmentScheme;
+	err = ACAPI_Element_GetMemo (g, &memo, maszk);
+	if (err == NoError && memo.assemblySegmentSchemes != nullptr) {
+		API_AssemblySegmentSchemeData* s = memo.assemblySegmentSchemes;
+		if (s[0].lengthType != APIAssemblySegment_Proportional || std::abs (s[0].lengthProportion - arany) > 1e-6 || std::abs (s[1].lengthProportion - (1.0 - arany)) > 1e-6) {
+			s[0].lengthType = s[1].lengthType = APIAssemblySegment_Proportional;
+			s[0].lengthProportion = arany;
+			s[1].lengthProportion = 1.0 - arany;
+			API_Element maszkE = {};
+			ACAPI_ELEMENT_MASK_CLEAR (maszkE);
+			err = ACAPI_Element_Change (&e, &maszkE, &memo, maszk, true);
+		}
+	}
+	ACAPI_DisposeElemMemoHdls (&memo);
+	return err;
+}
+
 static GSErrCode Rud (const Ertek& v, Keszen& k, API_Element& e, API_ElementMemo& memo)
 {
 	double a[3], b[3];
@@ -363,7 +433,7 @@ static GSErrCode Rud (const Ertek& v, Keszen& k, API_Element& e, API_ElementMemo
 			memo.assemblySegmentCuts[i].cutType = APIAssemblySegmentCut_Vertical;
 	}
 	ProfilUrit (memo, e.beam.nProfiles);
-	return NoError;
+	return Num (v, "h2", 0.0) > 0.0 ? Nyereg (v, e, memo) : NoError;
 }
 
 // A külső fal vonala a belső síkon fut. Profilos falnál a vonal a profil kezdőpontja (tükrözve a külső oldal jobbra esik),
@@ -514,11 +584,9 @@ static GSErrCode Teto (const Ertek& v, Keszen& k, API_Element& e, API_ElementMem
 	const double z = Szint (e, v, k);
 	API_ShellBaseType& s = e.roof.shellBase;
 	const std::string ko = Szov (v, "ko");
-	if (!ko.empty ()) {
-		if (!Index (k.reteg, ko, s.composite))
-			return APIERR_BADNAME;
+	if (!ko.empty () && Index (k.reteg, ko, s.composite)) {
 		s.modelElemStructureType = API_CompositeStructure;
-	} else {
+	} else {				// ha a rétegrend nem jött létre, a tartalék anyagból egyrétegű
 		if (!Index (k.anyag, Szov (v, "an"), s.buildingMaterial))
 			return APIERR_BADNAME;
 		s.modelElemStructureType = API_BasicStructure;
@@ -805,6 +873,71 @@ static std::string Ujjlenyomat (const API_Guid& g)
 	return "h" + h + "|m" + m + "|s" + s + "|a" + a + "|n" + n + "|f" + Ix (e.header.layer);
 }
 
+// Rétegrend létrehozása tetőhöz, ha ilyen nevű még nincs; a tollakat, vonaltípust a projekt egy meglévő rétegrendjéről veszi
+static GSErrCode UjReteg (const Ertek& v, Keszen& k)
+{
+	const std::string nev = Szov (v, "n");
+	const Ertek* r = Tomb (v, "r");
+	if (nev.empty () || r == nullptr || r->Size () == 0 || r->Size () > 12)
+		return APIERR_BADPARS;
+	if (k.reteg.count (nev) != 0)
+		return NoError;
+	const short n = (short) r->Size ();
+	short toll = 1, vonalToll = 1;
+	API_AttributeIndex vonal = {};
+	bool vanVonal = false;
+	for (const auto& m : k.reteg) {
+		API_AttributeDefExt minta = {};
+		if (ACAPI_Attribute_GetDefExt (API_CompWallID, m.second, &minta) != NoError)
+			continue;
+		if (minta.cwall_compItems != nullptr && minta.cwall_compLItems != nullptr) {
+			toll = (*minta.cwall_compItems)[0].framePen;
+			vonal = (*minta.cwall_compLItems)[0].ltypeInd;
+			vonalToll = (*minta.cwall_compLItems)[0].linePen;
+			vanVonal = true;
+		}
+		ACAPI_DisposeAttrDefsHdlsExt (&minta);
+		if (vanVonal)
+			break;
+	}
+	if (!vanVonal)
+		return APIERR_GENERAL;
+	API_Attribute a = {};
+	API_AttributeDefExt d = {};
+	GS::UniString u (nev.c_str (), CC_UTF8);
+	a.header.typeID = API_CompWallID;
+	a.header.flags = APICWall_ForRoof | APICWall_ForSlab | APICWall_ForShell;
+	a.header.uniStringNamePtr = &u;
+	d.cwall_compItems = reinterpret_cast<API_CWallComponent**> (BMAllocateHandle (n * sizeof (API_CWallComponent), ALLOCATE_CLEAR, 0));
+	d.cwall_compLItems = reinterpret_cast<API_CWallLineComponent**> (BMAllocateHandle ((n + 1) * sizeof (API_CWallLineComponent), ALLOCATE_CLEAR, 0));
+	GSErrCode err = d.cwall_compItems == nullptr || d.cwall_compLItems == nullptr ? APIERR_MEMFULL : NoError;
+	double ossz = 0.0;
+	for (short i = 0; err == NoError && i < n; ++i) {
+		const Ertek& s = (*r)[(rapidjson::SizeType) i];
+		API_CWallComponent& c = (*d.cwall_compItems)[i];
+		if (!s.IsArray () || s.Size () < 3 || !s[0u].IsString () || !s[1u].IsNumber () || !s[2u].IsNumber () || !Index (k.anyag, s[0u].GetString (), c.buildingMaterial)) {
+			err = APIERR_BADNAME;
+			break;
+		}
+		c.framePen = toll;
+		c.fillThick = s[1u].GetDouble ();
+		c.flagBits = s[2u].GetDouble () > 0.5 ? APICWallComp_Core : 0;
+		ossz += c.fillThick;
+	}
+	for (short i = 0; err == NoError && i <= n; ++i) {
+		(*d.cwall_compLItems)[i].ltypeInd = vonal;
+		(*d.cwall_compLItems)[i].linePen = vonalToll;
+	}
+	a.compWall.nComps = n;
+	a.compWall.totalThick = ossz;
+	if (err == NoError)
+		err = ACAPI_Attribute_CreateExt (&a, &d);
+	ACAPI_DisposeAttrDefsHdlsExt (&d);
+	if (err == NoError)
+		k.reteg.emplace (nev, a.header.index);
+	return err;
+}
+
 static API_ElemType RacsTipus ();
 
 // A csarnok minden eleme, típusonként
@@ -961,6 +1094,13 @@ GS::UniString Epit (const GS::UniString& param)
 		}
 		TerepRajz::RegiTorol (regi, torolt, maradt);
 
+		const Ertek* ujr = Tomb (d, "uj");
+		for (rapidjson::SizeType i = 0; ujr != nullptr && i < ujr->Size (); ++i) {
+			const GSErrCode h = (*ujr)[i].IsObject () ? UjReteg ((*ujr)[i], k) : APIERR_BADPARS;
+			if (h != NoError)
+				Rossz ("reteg", h);
+		}
+
 		std::vector<API_Guid> uj (l->Size (), APINULLGuid);
 		for (rapidjson::SizeType i = 0; i < l->Size (); ++i) {
 			const Ertek& v = (*l)[i];
@@ -979,7 +1119,9 @@ GS::UniString Epit (const GS::UniString& param)
 			if (h == NoError) {
 				h = ACAPI_Element_Create (&e, &memo);
 				if (h == NoError) {
-					h = TerepRajz::Jelol (e.header.guid, Jel);
+					h = t == "rud" && Num (v, "h2", 0.0) > 0.0 ? Aranyok (e.header.guid, std::min (0.95, std::max (0.05, Num (v, "ar", 0.5)))) : NoError;
+					if (h == NoError)
+						h = TerepRajz::Jelol (e.header.guid, Jel);
 					if (h != NoError)				// jelölés nélkül a következő frissítés nem találná meg
 						Torles (e.header.guid);
 				}
