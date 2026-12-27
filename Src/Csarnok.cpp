@@ -4,6 +4,10 @@
 
 #include "ProfileVectorImage.hpp"
 #include "ProfileVectorImageOperations.hpp"
+#include "ProfileAdditionalInfo.hpp"
+#include "SyHatchObject.hpp"
+#include "SyHatch.hpp"
+#include "API_AttributeIndexUtils.hpp"
 #include "Box2DData.h"
 
 #include <algorithm>
@@ -959,6 +963,78 @@ static GSErrCode UjReteg (const Ertek& v, Keszen& k)
 	return err;
 }
 
+// Saját profil gerendához, pillérhez (lemezszegés, vasbeton tartó): { n: név, an: építőanyag, p: [[x, y], …] }.
+// Csak egyszer jön létre; ha a projektben már van ilyen nevű, az marad.
+static GSErrCode UjProfil (const Ertek& v, Keszen& k)
+{
+	const std::string nev = Szov (v, "n");
+	const Ertek* p = Tomb (v, "p");
+	API_AttributeIndex anyag = {};
+	if (nev.empty () || p == nullptr || p->Size () < 3 || p->Size () > 60)
+		return APIERR_BADPARS;
+	if (k.profil.count (nev) != 0)
+		return NoError;
+	if (!Index (k.anyag, Szov (v, "an"), anyag))
+		return APIERR_BADNAME;
+
+	// a körvonal előtt egy üres kezdőpont áll, a végén az első pont ismétlődik
+	GS::Array<Coord> pontok;
+	GS::Array<PolyArcRec> ivek;
+	GS::Array<UInt32> vegek;
+	pontok.Push (Coord (0.0, 0.0));
+	vegek.Push (0);
+	for (rapidjson::SizeType i = 0; i < p->Size (); ++i) {
+		double c[2];
+		if (!Pont (&(*p)[i], c, 2))
+			return APIERR_BADPARS;
+		pontok.Push (Coord (c[0], c[1]));
+	}
+	const Coord elso = pontok[1];
+	pontok.Push (elso);
+	vegek.Push ((UInt32) (pontok.GetSize () - 1));
+
+	GSErrCode err = NoError;
+	API_Attribute a = {};
+	API_AttributeDefExt d = {};
+	GS::UniString u (nev.c_str (), CC_UTF8);
+	a.header.typeID = API_ProfileID;
+	a.header.uniStringNamePtr = &u;
+	a.profile.beamType = true;
+	a.profile.coluType = true;
+	try {
+		HatchObject h;
+		h.SetPolygonGeometry (pontok, ivek, vegek);
+		h.SetBuildMatIdx (API2AC_AttrIndex (anyag));
+		h.buildMatFlags = SyHatchFlag_BuildingMaterialHatch;
+		h.SetContPen (VBAttr::ExtendedPen ((short) 1));
+		h.SetContVis (true);
+		ProfileItem elem;
+		elem.SetCore (true);
+		elem.SetFinish (false);
+		elem.SetVisibleCutEndLines (true);
+		std::vector<ProfileEdgeData> elek (pontok.GetSize ());
+		for (ProfileEdgeData& e : elek) {
+			e.SetVisibleLine (true);
+			e.SetSurfaceFromBuildMat (true);
+		}
+		HatchProfileData adat;
+		adat.SetProfileItem (elem);
+		adat.SetProfileEdgeData (elek);
+		h.SetProfileData (std::move (adat));
+		d.profile_vectorImageItems = new ProfileVectorImage ();
+		Sy_HatchType ref;
+		err = d.profile_vectorImageItems->AddHatch (ref, h);
+	} catch (const GS::Exception&) {
+		err = APIERR_GENERAL;
+	}
+	if (err == NoError)
+		err = ACAPI_Attribute_CreateExt (&a, &d);
+	ACAPI_DisposeAttrDefsHdlsExt (&d);
+	if (err == NoError)
+		k.profil.emplace (nev, a.header.index);
+	return err;
+}
+
 static API_ElemType RacsTipus ();
 
 // Több csarnok: az elsőnek a kulcsa magában áll, a többié elé a sorszám kerül („2|P0h”). Igaz, ha az elem ezé a csarnoké; ekkor a kulcsból a sorszám lekerül.
@@ -1147,6 +1223,12 @@ GS::UniString Epit (const GS::UniString& param)
 			if (h != NoError)
 				Rossz ("reteg", h);
 		}
+		const Ertek* ujp = Tomb (d, "ujp");
+		for (rapidjson::SizeType i = 0; ujp != nullptr && i < ujp->Size (); ++i) {
+			const GSErrCode h = (*ujp)[i].IsObject () ? UjProfil ((*ujp)[i], k) : APIERR_BADPARS;
+			if (h != NoError)
+				Rossz ("profil", h);
+		}
 
 		std::vector<API_Guid> uj (l->Size (), APINULLGuid);
 		for (rapidjson::SizeType i = 0; i < l->Size (); ++i) {
@@ -1195,9 +1277,10 @@ GS::UniString Epit (const GS::UniString& param)
 					Rossz ("nyil", h);
 			}
 		}
-		// a fal tető fölé nyúló része
+		// vágások: a fal tető fölé nyúló része, a keret sarkai; vag: a vágó elem fölötti, vagle: az alatta lévő rész esik le
+		for (const char* mezo : { "vag", "vagle" })
 		for (rapidjson::SizeType i = 0; i < l->Size (); ++i) {
-			const Ertek* vag = (*l)[i].IsObject () ? Tomb ((*l)[i], "vag") : nullptr;
+			const Ertek* vag = (*l)[i].IsObject () ? Tomb ((*l)[i], mezo) : nullptr;
 			for (rapidjson::SizeType j = 0; vag != nullptr && uj[i] != APINULLGuid && j < vag->Size (); ++j) {
 				const int c = (*vag)[j].IsInt () ? (*vag)[j].GetInt () : -1;
 				if (c < 0 || c >= (int) uj.size () || uj[c] == APINULLGuid)
@@ -1205,7 +1288,7 @@ GS::UniString Epit (const GS::UniString& param)
 				const std::string kf = Szov ((*l)[i], "ku"), kt = Szov ((*l)[(rapidjson::SizeType) c], "ku");
 				if (marad.count (kf) != 0 && marad.count (kt) != 0)
 					continue;				// mindkettő a helyén maradt, a köztük lévő vágás is megvan
-				const GSErrCode h = ACAPI_Element_SolidLink_Create (uj[i], uj[c], APISolid_SubstUp, APISolidFlag_SkipPolygonHoles);
+				const GSErrCode h = ACAPI_Element_SolidLink_Create (uj[i], uj[c], mezo[3] == '\0' ? APISolid_SubstUp : APISolid_SubstDown, APISolidFlag_SkipPolygonHoles);
 				if (h != NoError)
 					Rossz ("vagas", h);
 			}
