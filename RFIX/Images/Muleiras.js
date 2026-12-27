@@ -1546,6 +1546,7 @@ var MUVELET = {
   cnalap: function () { if (!cnAll.biztos) { cnAll.biztos = 1; SzerkRajz (); setTimeout (function () { if (cnAll.biztos) { cnAll.biztos = 0; if (akt === 'csarnok') SzerkRajz (); } }, 5000); return; } cnAll.biztos = 0; var c = Cn (), m = { lap: c.lap, volt: c.volt, papir: c.papir, kulcs: c.kulcs, belyeg: c.belyeg, cs: c.cs, pont: c.pont, x0: c.x0, y0: c.y0, forg: c.forg, me: c.me }; doc.auto.csarnok = {}; Object.keys (m).forEach (function (k) { if (m[k]) doc.auto.csarnok[k] = m[k]; }); CnFriss (); },
   cnhely: function () { CnHelyre (); },
   cnuj: function () { if (!cnAll.epul && !cnAll.pontVar) CnUj (); },
+  cnbe: function () { FajlValaszt ('.json', false, function (l) { if (l[0]) Olvas (l[0], true).then (CnFajlbol); }); },
   cnpont: function (g) { CnPontKer (g.dataset.s); },
   cntorol: function () { if (!cnAll.epul && !cnAll.pontVar) CnTorolCs ().catch (function (e) { Allapot (e.message, true); }); },
   avpdf: function () { var id = akt; if (AV_TERV[id].onallo) AvUjra (id); Futtat ('PDF készül…', function () { return AvPdf (id).then (function (b) { return window.MLE.FajlMentes (FajlNev (AV_TERV[id].fajl, 'pdf') + '\n' + b); }); }); },
