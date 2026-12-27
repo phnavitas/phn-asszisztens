@@ -531,7 +531,7 @@ GS::UniString Rajzol (const GS::UniString& param)
 
 static const char* const TomegJel = "PHN-TOMEG";
 
-static GSErrCode Jelol (const API_Guid& g, const char* jel)
+GSErrCode Jelol (const API_Guid& g, const char* jel)
 {
 	API_Elem_Head fej = {};
 	fej.guid = g;
@@ -548,7 +548,7 @@ static GSErrCode Jelol (const API_Guid& g, const char* jel)
 	return err;
 }
 
-static bool Jelolt (const API_Guid& g, const char* jel)
+bool Jelolt (const API_Guid& g, const char* jel)
 {
 	API_Elem_Head fej = {};
 	fej.guid = g;
@@ -618,15 +618,9 @@ static bool TestEpit (const rapidjson::Value& v, bool vanFelulet, API_AttributeI
 
 // --- Fólia a modellbe kerülő elemeknek ----------------------------------------------------------------------------------------
 
-struct ValasztottReteg {
-	API_AttributeIndex index;
-	std::string nev;
-	std::string helyett;		// a kért fólia, ha rejtett, zárolt vagy nincs meg
-};
-
 // A kért fólia; kérés nélkül a környezet fóliája (csak az épülettömegeknél), majd az eszköz alapbeállítása.
 // Rejtett vagy zárolt fóliára nem készíthető elem, olyankor az Archicad saját fóliájára kerül: az mindig látszik.
-static ValasztottReteg RetegValaszt (const std::string& kert, const API_AttributeIndex& alap, bool kornyezet)
+ValasztottReteg RetegValaszt (const std::string& kert, const API_AttributeIndex& alap, bool kornyezet)
 {
 	ValasztottReteg r = { APIApplicationLayerAttributeIndex, "", kert };
 	int legjobb = 0;
@@ -688,7 +682,7 @@ GS::UniString Foliak ()
 }
 
 // Az előző saját elemek törlése; ha egyben nem megy (rejtett vagy zárolt fólia), egyenként, és a maradékot megszámolja
-static void RegiTorol (const GS::Array<API_Guid>& regi, int& torolt, int& maradt)
+void RegiTorol (const GS::Array<API_Guid>& regi, int& torolt, int& maradt)
 {
 	if (regi.IsEmpty ())
 		return;
