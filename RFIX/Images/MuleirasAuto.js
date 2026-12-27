@@ -239,7 +239,7 @@ function AvPapirBe (id, k, ert) {
   var a = AvAll (id), p = a.papir = a.papir || {}; if (k === 'mind') Object.keys (AV_TERV).concat (['tereprend']).forEach (function (x) { if (x === id) return; AvAll (x).papir = JSON.parse (JSON.stringify (p)); if (AV_TERV[x]) delete avAll.er[x]; });
   else if (ert === '' || ert == null) delete p[k]; else p[k] = ert;
   if (k === 'mind') { if (id !== 'tereprend' && terepAdat && (doc.tereprend || {}).er) TrUjra (); Valtozas (true); SzerkRajz (); Allapot ('A méretarány és a papírlap minden automatikus terven ugyanez.'); return; }
-  if (!terepAdat) { Valtozas (true); TrIndit (); return; } if (id === 'tereprend') TrUjra (); else AvUjra (id); SzerkRajz ();
+  if (!terepAdat && !(AV_TERV[id] || {}).onallo) { Valtozas (true); TrIndit (); return; } if (id === 'tereprend') TrUjra (); else AvUjra (id); SzerkRajz ();
 }
 // o = { lep, lap, oldal, baj } a kész tervről
 function AvPapirSzerk (id, o) {
@@ -271,7 +271,7 @@ function AvOldal (r, t, x, y) {
 
 // --- Számítás és tárolás ----------------------------------------------------------------------------------------------------
 function AvUjra (id) {
-  avAll.uzenet[id] = ''; avAll.rajz[id] = ''; if (!terepAdat) return; if (GdJo () && GdEltolt ()) { delete avAll.er[id]; return; }
+  avAll.uzenet[id] = ''; avAll.rajz[id] = ''; var on = AV_TERV[id].onallo; if (!terepAdat && !on) return; if (!on && GdJo () && GdEltolt ()) { delete avAll.er[id]; return; }
   var t; try { t = AvSzamolLap (id); } catch (e) { t = { baj: 'A számítás nem futott le: ' + e.message }; if (window.console) console.error (e); }
   if (t.baj) { avAll.uzenet[id] = t.baj; return; }
   function Kep (x, m) { x.hatter = t.r.hatter; var c = TrKirajzol (x, m, t.r.mm); return { src: c.toDataURL ('image/png'), w: c.width, h: c.height, L: x.x1 - x.x0, H: x.y1 - x.y0, sor: x.sor, x0: x.x0, y0: x.y0 }; }
@@ -386,8 +386,8 @@ function AvPdf (id) {
 function AvRajzol (id) {
   if (!window.MLE.TerepRajz) return Promise.reject (new Error ('A bővítmény régebbi, frissítsd.'));
   var T0 = AV_TERV[id], st = AvAll (id);
-  return (terepAdat ? Promise.resolve () : TrIndit ()).then (function () {
-    if (!terepAdat) throw new Error (trAll.uzenet || 'A modell nem olvasható.'); var t = AvSzamolLap (id); if (t.baj) throw new Error (t.baj);
+  return (terepAdat || T0.onallo ? Promise.resolve () : TrIndit ()).then (function () {
+    if (!terepAdat && !T0.onallo) throw new Error (trAll.uzenet || 'A modell nem olvasható.'); var t = AvSzamolLap (id); if (t.baj) throw new Error (t.baj);
     var r = t.r, b = r.reszek[0], jx = -Infinity; r.reszek.forEach (function (x) { jx = Math.max (jx, x.x1); });
     r.Sz (b.x0 + 4 * r.mm, b.y1 + 6 * r.mm, T0.cim, 5, { h: 'b', f: 1 }); r.Sz (b.x0 + 90 * r.mm, b.y1 + 6 * r.mm, 'M = 1:' + r.lep + (A ('nullaszint') ? '     ±0,00 = ' + A ('nullaszint') : ''), 2.5, { h: 'b' });
     AvOldal (r, t, jx + 10 * r.mm, b.y1 - 4 * r.mm);

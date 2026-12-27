@@ -823,7 +823,7 @@ function Ellenorzes () {
 
 // --- Bal oldali lista ---------------------------------------------------------------------
 // Négy főfül, alattuk a nézetek. A Műleírás „fejezetek” nézete a bal oldali listából nyíló bármelyik fejezet.
-var FULEK = { projekt: [['adatlap', 'Adatlap'], ['dontesek', 'Döntések'], ['tervezok', 'Tervezők'], ['architools', 'Architools']], muleiras: [['fejezetek', 'Fejezetek'], ['stilus', 'Stílus']], ellenorzes: [['ellenorzes', 'Műleírás és jogszabály'], ['tervell', 'Tervek a modellből'], ['rajz', 'Tervlapok']], autoterv: [['geod', 'Geodézia', 'Adatok a helyszínről'], ['kornyezo', 'Környező épületek'], ['kozmuv', 'Közművek'], ['elhely', 'Elhelyezkedés', 'Telek és beépítés'], ['ephely', 'Építési hely'], ['helyrajz', 'Helyszínrajz'], ['terulet', 'Terület és beépítés'], ['idom', 'Idomtervek'], ['zold', 'Zöldfelület'], ['kituzes', 'Kitűzés', 'Föld és kitűzés'], ['kiemeles', 'Földkiemelés'], ['tereprend', 'Tereprendezés']] };
+var FULEK = { projekt: [['adatlap', 'Adatlap'], ['dontesek', 'Döntések'], ['tervezok', 'Tervezők'], ['architools', 'Architools']], muleiras: [['fejezetek', 'Fejezetek'], ['stilus', 'Stílus']], ellenorzes: [['ellenorzes', 'Műleírás és jogszabály'], ['tervell', 'Tervek a modellből'], ['rajz', 'Tervlapok']], autoterv: [['geod', 'Geodézia', 'Adatok a helyszínről'], ['kornyezo', 'Környező épületek'], ['kozmuv', 'Közművek'], ['elhely', 'Elhelyezkedés', 'Telek és beépítés'], ['ephely', 'Építési hely'], ['helyrajz', 'Helyszínrajz'], ['terulet', 'Terület és beépítés'], ['idom', 'Idomtervek'], ['zold', 'Zöldfelület'], ['kituzes', 'Kitűzés', 'Föld és kitűzés'], ['kiemeles', 'Földkiemelés'], ['tereprend', 'Tereprendezés'], ['csarnok', 'Csarnok', 'Épület']] };
 var fulUtolso = {}, fejUtolso = 'bevezetes';
 function FulNeve (id) { return Object.keys (FULEK).filter (function (f) { return FULEK[f].some (function (n) { return n[0] === id; }); })[0] || 'muleiras'; }
 function NezetE (id) { return FULEK[FulNeve (id)].some (function (n) { return n[0] === id; }); }
@@ -958,6 +958,7 @@ function SzerkRajz () {
   if (akt === 'adatlap') h = '<div class="egylap">' + AdatlapSzerk () + '</div>';
   else if (akt === 'tervezok') h = '<div class="egylap">' + TervezokSzerk () + '</div>';
   else if (akt === 'architools') h = '<div class="egylap">' + AtSzerk () + '</div>';
+  else if (akt === 'csarnok') h = '<div class="egylap">' + CnSzerk () + '</div>';
   else if (AV_TERV[akt]) { h = '<div class="egylap">' + AvSzerk (akt) + '</div>'; if (!avAll.er[akt] && !trAll.fut && !avAll.uzenet[akt] && !trAll.uzenet && !(GdJo () && GdEltolt ())) setTimeout (terepAdat ? function () { AvUjra (akt); SzerkRajz (); } : TrIndit, 0); }
   else if (akt === 'tereprend') { h = '<div class="egylap">' + TrSzerk () + '</div>'; if (!terepAdat && !(doc.tereprend || {}).er && !trAll.fut && !trAll.uzenet) setTimeout (TrIndit, 0); }
   else if (akt === 'elhely') { h = '<div class="egylap">' + EhSzerk () + '</div>'; if (!gdAll.proba && !gdAll.fut && Gd ().fajlok.length && !GdElemek ().length) setTimeout (GdUjra, 0); }
@@ -977,7 +978,7 @@ function SzerkRajz () {
     h += TipusSzerk (f, st);
   }
   // a térkép a képernyőn a helyén marad, akkor is, ha a fölötte lévő szöveg hossza változik
-  var TK = '#gdTerkep,#ttTerkep,img.avkatt', e0 = szerkUtolso === akt ? s.querySelector (TK) : null, y0 = e0 ? e0.getBoundingClientRect ().top : 0; szerkUtolso = akt;
+  var TK = '#gdTerkep,#ttTerkep,#cnKep,img.avkatt', e0 = szerkUtolso === akt ? s.querySelector (TK) : null, y0 = e0 ? e0.getBoundingClientRect ().top : 0; szerkUtolso = akt;
   s.innerHTML = h; var e1 = e0 && s.querySelector (TK); if (e1) { var dy = e1.getBoundingClientRect ().top - y0; if (Math.abs (dy) > 0.5) s.scrollTop += dy; }
 }
 var szerkUtolso = '';
@@ -1541,7 +1542,10 @@ var MUVELET = {
   trszerep: function (g) { var t = doc.tereprend = doc.tereprend || {}; t.szerep = t.szerep || {}; t.szerep[g.dataset.k] = g.dataset.s; TrUjra (); SzerkRajz (); },
   trpdf: function () { Futtat ('PDF készül…', function () { return TrPdf ().then (function (b) { return window.MLE.FajlMentes (FajlNev ('Tereprendezesi_terv', 'pdf') + '\n' + b); }); }); },
   avujra: function () { TrIndit (); },
-  avpdf: function () { var id = akt; Futtat ('PDF készül…', function () { return AvPdf (id).then (function (b) { return window.MLE.FajlMentes (FajlNev (AV_TERV[id].fajl, 'pdf') + '\n' + b); }); }); },
+  cnmodell: function (g) { g.disabled = true; Allapot ('A csarnok készül az Archicadben…'); Ment ().then (CnModell).then (function () { Allapot (cnAll.uz || 'A csarnok a modellben van.', !!cnAll.uz); }).catch (function (e) { Allapot (e.message, true); }).then (function () { if (g.isConnected) g.disabled = false; }); },
+  cnalap: function () { if (!cnAll.biztos) { cnAll.biztos = 1; SzerkRajz (); setTimeout (function () { if (cnAll.biztos) { cnAll.biztos = 0; if (akt === 'csarnok') SzerkRajz (); } }, 5000); return; } cnAll.biztos = 0; var c = Cn (), m = { lap: c.lap, volt: c.volt, papir: c.papir }; doc.auto.csarnok = {}; Object.keys (m).forEach (function (k) { if (m[k]) doc.auto.csarnok[k] = m[k]; }); CnFriss (); },
+  cnhely: function () { CnHelyre (); },
+  avpdf: function () { var id = akt; if (AV_TERV[id].onallo) AvUjra (id); Futtat ('PDF készül…', function () { return AvPdf (id).then (function (b) { return window.MLE.FajlMentes (FajlNev (AV_TERV[id].fajl, 'pdf') + '\n' + b); }); }); },
   avrajz: function (g) { var id = akt; g.disabled = true; Allapot ('Rajz készül az Archicadben…'); Ment ().then (function () { return AvRajzol (id); }).then (function () { Allapot (avAll.rajz[id]); }).catch (function (e) { Allapot (e.message, true); g.disabled = false; }); },
   avtaj: function (g) { AvPapirBe (akt, 'allo', g.dataset.s); },
   avlapmind: function () { AvPapirBe (akt, 'mind'); },
