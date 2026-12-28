@@ -26,5 +26,6 @@
 #define ID_KOZMU_JS			127
 #define ID_KEPFEL_JS		128
 #define ID_CSARNOK_JS		129
+#define ID_CSARNOKR_JS		130
 
 #endif

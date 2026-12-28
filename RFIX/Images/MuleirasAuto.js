@@ -179,7 +179,7 @@ function AvTabla (lep) {
   r.Zart = function (l, m, o) { r.Vo (l.concat ([l[0]]), m, o); };
   r.Folt = function (g, sz) { r.k.push ({ sz: sz, g: g }); };
   r.Vonalka = function (g, ir, koz, m, o) { TrVonalka (g, ir, koz * mm).forEach (function (p) { r.Vo (p, m || 0.1, o); }); };
-  r.Kor = function (p, su, m, o) { var l = []; for (var i = 0; i < 12; i++) l.push ([p[0] + su * mm * Math.cos (i * Math.PI / 6), p[1] + su * mm * Math.sin (i * Math.PI / 6)]); if (o && o.tele) r.Folt ([l], o.sz || AV_FEK); r.Zart (l, m || 0.18, o); };
+  r.Kor = function (p, su, m, o) { var l = [], n = o && o.n || 12; for (var i = 0; i < n; i++) l.push ([p[0] + su * mm * Math.cos (i * 2 * Math.PI / n), p[1] + su * mm * Math.sin (i * 2 * Math.PI / n)]); if (o && o.tele) r.Folt ([l], o.sz || AV_FEK); r.Zart (l, m || 0.18, o); };
   r.Szabad = function (x, y, w, h, proba) { if (r.foglalt.some (function (f) { return Math.abs (f[0] - x) < (f[2] + w) / 2 && Math.abs (f[1] - y) < (f[3] + h) / 2; })) return false; if (!proba) r.foglalt.push ([x, y, w, h]); return true; };
   // akadály: vonal, amelyet felirat nem takarhat
   r.Akadaly = function (l, zart) { for (var i = 0; i < l.length - (zart ? 0 : 1); i++) r.akad.push ([l[i], l[(i + 1) % l.length]]); };
@@ -269,12 +269,25 @@ function AvOldal (r, t, x, y) {
   t.megj.forEach (function (s) { var sor = ''; function Ki () { r.Sz (x, y, sor, 1.6, { h: 'b', sz: [85, 85, 85] }); y -= 2.8 * mm; } s.split (' ').forEach (function (w) { if ((sor + ' ' + w).length > 88) { Ki (); sor = w; } else sor = sor ? sor + ' ' + w : w; }); Ki (); y -= 1.2 * mm; });
 }
 
+// Egy rajz vonalasan a PDF-be: papír-milliméteres SVG, így bármekkora nagyításban éles marad
+function AvSvg (x, mm) {
+  var h = [], W = (x.x1 - x.x0) / mm, H = (x.y1 - x.y0) / mm, n = function (v) { return String (Math.round (v * 1000) / 1000); }, X = function (p) { return n ((p[0] - x.x0) / mm) + ' ' + n ((x.y1 - p[1]) / mm); }, sz = function (c) { return '#' + c.map (function (v) { return ('0' + Math.round (v).toString (16)).slice (-2); }).join (''); }, g = AvSvg.g = AvSvg.g || document.createElement ('canvas').getContext ('2d');
+  x.k.forEach (function (f) { h.push ('<path fill="' + sz (f.sz) + '" fill-rule="evenodd" d="' + f.g.map (function (l) { return 'M' + l.map (X).join ('L') + 'Z'; }).join ('') + '"/>'); });
+  var cs = null, d = []; function Ki () { if (d.length) h.push ('<path fill="none" stroke-linejoin="round" stroke="' + cs[0] + '" stroke-width="' + cs[1] + '"' + (cs[2] ? ' stroke-dasharray="1.6 0.9"' : '') + ' d="' + d.join ('') + '"/>'); d = []; } // az azonos vonalak egy úton
+  x.v.forEach (function (l) { var s = [sz (l.sz), n (Math.max (0.05, l.mm)), l.szagg ? 1 : 0]; if (!cs || cs.join () !== s.join ()) { Ki (); cs = s; } d.push ('M' + l.p.map (X).join ('L')); }); Ki ();
+  x.t.forEach (function (t) {
+    var m = t.mm * 1.35, px = (t.x - x.x0) / mm, py = (x.y1 - t.y) / mm, w; g.font = (t.f ? 'bold ' : '') + '100px Arial, sans-serif'; w = g.measureText (t.s).width * m / 100; var e = t.h === 'k' ? w / 2 : t.h === 'j' ? w : 0;
+    h.push ('<g transform="translate(' + n (px) + ',' + n (py) + ')' + (t.r ? ' rotate(' + n (-t.r) + ')' : '') + '">' + (t.hat ? '<rect fill="#ffffff" x="' + n (-e - 0.3) + '" y="' + n (-m * 0.55) + '" width="' + n (w + 0.6) + '" height="' + n (m * 1.1) + '"/>' : '') + '<text x="0" y="' + n (m * 0.35) + '" text-anchor="' + (t.h === 'k' ? 'middle' : t.h === 'j' ? 'end' : 'start') + '" font-size="' + n (m) + '"' + (t.f ? ' font-weight="bold"' : '') + ' fill="' + sz (t.sz) + '">' + Esc (t.s) + '</text></g>'); });
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + n (W) + ' ' + n (H) + '" width="' + n (W) + '" height="' + n (H) + '" font-family="@BETU@">' + h.join ('') + '</svg>';
+}
+function AvPdfKep (k, w, betu) { return k.svg ? { svg: k.svg.replace ('@BETU@', betu), width: w } : { image: k.src, width: w }; }
+
 // --- Számítás és tárolás ----------------------------------------------------------------------------------------------------
 function AvUjra (id) {
   avAll.uzenet[id] = ''; avAll.rajz[id] = ''; var on = AV_TERV[id].onallo; if (!terepAdat && !on) return; if (!on && GdJo () && GdEltolt ()) { delete avAll.er[id]; return; }
   var t; try { t = AvSzamolLap (id); } catch (e) { t = { baj: 'A számítás nem futott le: ' + e.message }; if (window.console) console.error (e); }
   if (t.baj) { avAll.uzenet[id] = t.baj; return; }
-  function Kep (x, m) { x.hatter = t.r.hatter; var c = TrKirajzol (x, m, t.r.mm); return { src: c.toDataURL ('image/png'), w: c.width, h: c.height, L: x.x1 - x.x0, H: x.y1 - x.y0, sor: x.sor, x0: x.x0, y0: x.y0 }; }
+  function Kep (x, m) { x.hatter = t.r.hatter; var c = TrKirajzol (x, m, t.r.mm); return { src: c.toDataURL ('image/png'), svg: t.vektor ? AvSvg (x, t.r.mm) : null, w: c.width, h: c.height, L: x.x1 - x.x0, H: x.y1 - x.y0, sor: x.sor, x0: x.x0, y0: x.y0 }; }
   var jr = AvTabla (1000), jelek = t.jelek.map (function (j) { var x = AvTabla (1000); AvJel (x, 0, 0, j[0]); x.Resz ([-0.3, -2, 8.3, 2]); var c = TrKirajzol (x.reszek[0], 14, 1); return [c.toDataURL ('image/png'), j[1]]; });
   avAll.er[id] = { ideje: new Date ().toISOString (), lep: t.r.lep, kepek: t.r.reszek.map (function (x) { return Kep (x, Math.min (60, 3000 / Math.max (x.x1 - x.x0, x.y1 - x.y0))); }), jelek: jelek, tablak: t.tablak, megj: t.megj, adat: t.adat || {} };
   var o = AvTordel (avAll.er[id], AvLapMeret (AvPapir (id))); avAll.er[id].papir = { lep: t.r.lep, lap: o.lap, oldal: o.oldalak.length, baj: o.baj };
@@ -351,9 +364,9 @@ function AvTordel (e, kert) {
   }
   function Probal (l) {
     var aw = l[0] - 30, ah = l[1] - 2 * l[2] - 1, o = [{ s: [], szel: 0, mag: 9 }], baj = '', oszl = Oszt (ah), i = 0;
-    [].concat.apply ([], sorok.map (function (s) { return Szel (s) > aw ? s.map (function (k) { return [k]; }) : [s]; })).forEach (function (s) {
+    [].concat.apply ([], sorok.map (function (s) { return s.reduce (function (ki, k) { var u = ki[ki.length - 1]; if (u && Szel (u.concat ([k])) <= aw) u.push (k); else ki.push ([k]); return ki; }, []); })).forEach (function (s) { // a széles sor tördelve; a 100-as sorszámnál új oldal kezdődik
       var w = Szel (s), m = Mag (s), q = o[o.length - 1]; if ((w > aw || m + 9 > ah) && !baj) baj = AvNemFer (w, m + 9, e.lep);
-      if (q.s.length && q.mag + m > ah) o.push (q = { s: [], szel: 0, mag: 9 }); q.s.push (s); q.szel = Math.max (q.szel, w); q.mag += m;
+      var resz = Math.floor ((s[0].sor || 0) / 100); if (q.s.length && (q.mag + m > ah || resz !== q.resz)) o.push (q = { s: [], szel: 0, mag: 9 }); q.resz = resz; q.s.push (s); q.szel = Math.max (q.szel, w); q.mag += m;
     });
     // kért lapon, ha az adatok a rajz mellé nem férnek, de alá igen (álló lap), alulra kerülnek
     if (kert && o.length === 1 && o[0].szel + oszl.length * (cw + 7) > aw) {
@@ -373,8 +386,8 @@ function AvPdf (id) {
     var MM = 72 / 25.4, P = 1000 / e.lep, d = PdfAlap (betu, T0.cim, []), nul = A ('nullaszint'), o = AvTordel (e, AvLapMeret (AvPapir (id))), lap = o.lap, db = o.oldalak.length;
     d.pageSize = { width: lap[0] * MM, height: lap[1] * MM }; d.pageMargins = [15 * MM, lap[2] * MM, 15 * MM, lap[2] * MM]; delete d.header; delete d.footer; d.defaultStyle.lineHeight = 1.05;
     d.content = o.oldalak.map (function (q, i) {
-      var fej = { columns: [{ width: 'auto', text: T0.cim, fontSize: 17, bold: true, color: doc.stilus.szin }, { width: '*', text: 'M = 1:' + e.lep + (nul ? '     ±0,00 = ' + nul : '') + (db > 1 ? '     ' + (i + 1) + '/' + db + '. lap' : ''), fontSize: 10, margin: [14, 7, 0, 0] }], margin: [0, 0, 0, 2] };
-      var rajz = q.s.map (function (s) { return s.length === 1 ? { image: s[0].src, width: s[0].L * P * MM } : { columns: s.map (function (k) { return { width: k.L * P * MM, image: k.src }; }), columnGap: 4 * MM }; }), sav = q.oszl.map (function (x) { return { width: o.cw * MM, stack: x }; });
+      var fej = { columns: [{ width: 'auto', text: T0.cim + (T0.fazis ? ' – ' + T0.fazis.toLowerCase () : ''), fontSize: 17, bold: true, color: doc.stilus.szin }, { width: '*', text: 'M = 1:' + e.lep + (nul ? '     ±0,00 = ' + nul : '') + (db > 1 ? '     ' + (i + 1) + '/' + db + '. lap' : ''), fontSize: 10, margin: [14, 7, 0, 0] }], margin: [0, 0, 0, 2] };
+      var rajz = q.s.map (function (s) { return s.length === 1 ? AvPdfKep (s[0], s[0].L * P * MM, betu) : { columns: s.map (function (k) { return AvPdfKep (k, k.L * P * MM, betu); }), columnGap: 4 * MM }; }), sav = q.oszl.map (function (x) { return { width: o.cw * MM, stack: x }; });
       if (q.alul) rajz.push ({ columns: q.alul.map (function (x) { return { width: o.cw * MM, stack: x }; }), columnGap: 7 * MM, margin: [0, 4 * MM, 0, 0] });
       var n = rajz.length ? { columns: [{ width: '*', stack: [fej].concat (rajz) }].concat (sav), columnGap: 7 * MM } : { stack: [fej, { columns: sav, columnGap: 7 * MM }] }; if (i) n.pageBreak = 'before'; return n;
     });
@@ -389,7 +402,7 @@ function AvRajzol (id) {
   return (terepAdat || T0.onallo ? Promise.resolve () : TrIndit ()).then (function () {
     if (!terepAdat && !T0.onallo) throw new Error (trAll.uzenet || 'A modell nem olvasható.'); var t = AvSzamolLap (id); if (t.baj) throw new Error (t.baj);
     var r = t.r, b = r.reszek[0], jx = -Infinity; r.reszek.forEach (function (x) { jx = Math.max (jx, x.x1); });
-    r.Sz (b.x0 + 4 * r.mm, b.y1 + 6 * r.mm, T0.cim, 5, { h: 'b', f: 1 }); r.Sz (b.x0 + 90 * r.mm, b.y1 + 6 * r.mm, 'M = 1:' + r.lep + (A ('nullaszint') ? '     ±0,00 = ' + A ('nullaszint') : ''), 2.5, { h: 'b' });
+    r.Sz (b.x0 + 4 * r.mm, b.y1 + 6 * r.mm, T0.cim, 5, { h: 'b', f: 1 }); if (T0.fazis) r.Sz (b.x0 + 45 * r.mm, b.y1 + 6 * r.mm, T0.fazis.toLowerCase (), 3.5, { h: 'b' }); r.Sz (b.x0 + 90 * r.mm, b.y1 + 6 * r.mm, 'M = 1:' + r.lep + (A ('nullaszint') ? '     ±0,00 = ' + A ('nullaszint') : ''), 2.5, { h: 'b' });
     AvOldal (r, t, jx + 10 * r.mm, b.y1 - 4 * r.mm);
     return window.MLE.TerepRajz (projekt + '\n' + JSON.stringify ({ nev: T0.cim, ref: T0.ref, lep: r.lep, k: r.k, v: r.v, t: r.t, lap: st.lap || '' }));
   }).then (function (v) {
