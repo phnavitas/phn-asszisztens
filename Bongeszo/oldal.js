@@ -29,43 +29,9 @@ var SZELV = {}; // név → [b, h, tw, tf] mm
 // Elv: egy adatból (alapterület) kész terv; a fő út három lépés, a finomítás utána jön, és elhagyható
 var LEPES = [['igeny', 'Igény'], ['valt', 'Változat'], ['terv', 'Terv'], null, ['telek', 'Telek'], ['szerk', 'Szerkezet'], ['burk', 'Burkolat, nyílások']], NEZET = [['kesz', 'Kész'], ['vaz', 'Váz'], ['tomeg', 'Tömeg'], ['alap', 'Alaprajz'], ['metsz', 'Metszet'], ['homl', 'Homlokzat']], LEPNEZ = { igeny: 'kesz', valt: 'valt', telek: 'tomeg', szerk: 'vaz', burk: 'alap', terv: 'lap' };
 var KEZDO = { mod: 'ter', ter: '1200', rend: 'raktar' };
-var UI = { lepes: 'igeny', nezet: 'kesz' }, elozmeny = [], utolso = '', KULCS = 'phn-csarnok-1', letolt = null;
-var REND = { raktar: ['Raktár', { hb: '7' }, [['kapu', 0, 1], ['kapu', 0, -2], ['ajto', 1, 0]]], gyarto: ['Gyártás', { hb: '6' }, [['kapu', 1, 1], ['ajto', 1, 0], ['ablak', 0, 'mind']]], gep: ['Gépszín', { hb: '5' }, [['kapu', 0, 'minden2'], ['ajto', 1, 0]]] };
+var UI = { lepes: 'igeny', nezet: 'kesz' }, KULCS = 'phn-csarnok-1', letolt = null;
 function Allas () { return JSON.stringify ({ c: Cn (), ui: UI }); }
-function Mentes () { var c = JSON.stringify (Cn ()); if (c !== utolso) { if (utolso) { elozmeny.push (utolso); if (elozmeny.length > 60) elozmeny.shift (); } utolso = c; } try { localStorage.setItem (KULCS, Allas ()); } catch (e) { } }
-function Vissza () { var c = elozmeny.pop (); if (!c) return; doc.auto.csarnok = JSON.parse (c); utolso = c; CnFriss (); }
-function Telek (o) { if (Cn ().tbe !== '1') return { nincs: 1, a: o.L + 60, b: o.W + 60, k: [o.L / 2 + 30, o.W / 2 + 30], L: o.L, W: o.W, fer: true, jo: true, ell: [] }; // { a, b: a telek szélessége, mélysége; s: az építési hely [x0, y0, x1, y1]; k: a csarnok közepe; L, W: a csarnok a telek irányaiban; ell: [[mi, mennyi, jó-e]] }
-  var a = CnSz ('ta', 90), b = CnSz ('tb', 60), ok = CnSz ('tok', 6), s = [ok, CnSz ('tek', 10), a - ok, b - CnSz ('thk', 6)], f = Cn ().tforg === '90', L = f ? o.W : o.L, W = f ? o.L : o.W, sz = s[2] - s[0], me = s[3] - s[1], pct = CnSz ('tpct', 40), hm = CnSz ('thm', 12), be = o.L * o.W / (a * b) * 100, fer = L <= sz + 0.005 && W <= me + 0.005;
-  var ford = !fer && W <= sz + 0.005 && L <= me + 0.005; return { a: a, b: b, s: s, f: f, k: [(s[0] + s[2]) / 2, (s[1] + s[3]) / 2], L: L, W: W, fer: fer, ford: ford, be: be, jo: fer && be <= pct + 0.005 && o.zmax <= hm + 0.005, ell: [['Építési hely ' + F (Math.max (0, sz), 1) + ' × ' + F (Math.max (0, me), 1) + ' m', fer ? 'belefér' : ford ? 'elforgatva belefér' : 'nem fér bele', fer], ['Beépítettség, legfeljebb ' + F (pct, 0) + '%', F (be, 1) + '%', be <= pct + 0.005], ['Legmagasabb pont, legfeljebb ' + F (hm, 1) + ' m', F (o.zmax) + ' m', o.zmax <= hm + 0.005]] };
-}
-function Rendelt (k) { var st = Cn (); st.rend = k; st.hb = REND[k][1].hb; delete st.ny; Nyilaz (); }
-function Nyilaz () { // a rendeltetés szokásos nyílásai a mostani raszteren; amit kézzel átrajzoltak, ahhoz nem nyúl
-  var st = Cn (), R = REND[st.rend]; if (!R || st.ny && JSON.stringify (st.ny) !== st.nyk) return; var o = CnTerv (), l = [], v = {}; if (o.baj) return;
-  R[2].forEach (function (q) { var n = CnMezok (o, q[1]).length, i; if (q[2] === 'mind') { for (i = 1; i < n - 1; i++) { if (n > 10 && i % 5 === 0 && i < n - 4 && o.vaz !== 'vb') continue; /* itt lesz a közbenső merevítő mező */ l.push ({ o: q[1], m: i, t: q[0] }, { o: q[1] + 2, m: n - 1 - i, t: q[0] }); } } else if (q[2] === 'minden2') { for (i = 1; i < n - 1; i += 2) l.push ({ o: q[1], m: i, t: q[0] }); } else l.push ({ o: q[1], m: q[2] < 0 ? Math.max (0, n + q[2]) : Math.min (n - 1, q[2]), t: q[0] }); });
-  st.ny = l.filter (function (q) { var x = q.o + '.' + q.m; return v[x] ? false : v[x] = 1; }); st.nyk = JSON.stringify (st.ny);
-}
-// Az alapterületből a legkedvezőbb változat; ha a vázat már kiválasztották, azon belül
-function Ajanl () { var st = Cn (), v = Valtozatok ().filter (function (x) { return !st.kv || x.v[0] === st.kv; }).sort (function (a, b) { return a.p - b.p; })[0]; if (v) doc.auto.csarnok = JSON.parse (JSON.stringify (v.st)); }
-
-// --- Változatok: minden vázfajtára a legkedvezőbb szélesség, amely a telekre is ráfér -----------------------------------------------------------------
-function Valtozatok () {
-  var most = JSON.parse (JSON.stringify (Cn ())), ered = Cn (), ki = [], hat = { acel: [12, 24], racsos: [18, 36], vb: [12, 30], fa: [12, 26] }; if (most.av) { most.mod = 'ter'; ['L', 'W', 'javW', 'av'].forEach (function (x) { delete most[x]; }); } // hat: szokásos fesztávtartomány, m
-  CN_VAZ.forEach (function (v) {
-    var jo = null; (most.mod === 'ter' ? [12, 15, 18, 20, 24, 30, 36, 40, 48, 60, 72, 96, 120].filter (function (W) { var a = CnTerulet (most) / W / W; return a > 0.7 && a < 7; }) : [0]).forEach (function (W) { ['0', '1', '2', '3', '4'].forEach (function (bk) { var fe = W / (+bk + 1), hh = hat[v[0]]; if (W && (fe > hh[1] * 1.25 || +bk && fe < hh[0])) return;
-      var st = JSON.parse (JSON.stringify (most)); if (v[0] !== CnXv (most)) ['val', 'fok', 'alap', 'labt', 'zal', 'r', 'mezx', 'mezy', 'kihagy', 'bszak', 'mvk'].concat (['pil', 'ger', 'bel', 'ros'].reduce (function (a, x) { return a.concat ([x + 'b', x + 'h']); }, [])).forEach (function (x) { delete st[x]; }); if (most.mezx == null && most.mezy == null) st.bk = bk; else if (+bk) return; st.vaz = v[0]; if (W) st.javW = W; doc.auto.csarnok = st; var o = CnTerv (); if (o.baj) return;
-      if (W) { var r = CnSz ('r', 0) || (v[0] === 'acel' ? 5 : 6), n = Math.max (2, Math.ceil ((CnSz ('ter', 1000) / W - 0.2) / r - 0.02)); delete st.mod; delete st.javW; st.av = 1; st.L = CnSzoveg (n * r + 0.2); st.W = CnSzoveg (W); Nyilaz (); o = CnTerv (); if (o.baj) return; }
-      var t = Telek (o); if (!t.fer && t.ford) { st.tforg = st.tforg === '90' ? '0' : '90'; t = Telek (o); } var h = hat[v[0]], p = o.m.hom / o.m.br * 4 + Math.pow (o.fesz / 20, 2) * 0.45 + (t.jo ? 0 : 6) + (o.fesz < h[0] ? (h[0] - o.fesz) * 0.15 : 0) + (o.fesz > h[1] + 0.5 ? (o.fesz - h[1]) * 0.6 : 0) + o.m.bel * 0.12 + Math.max (0, o.L / o.W - 3.2) * 0.8 + (o.ger && o.ger.kicsi ? 4 : 0) + (most.mod === 'ter' ? (o.m.br / CnSz ('ter', 1000) - 1) * 2 : 0);
-      if (!jo || p < jo.p) jo = { p: p, st: st, o: o, t: t, v: v }; }); }); if (jo) ki.push (jo);
-  }); doc.auto.csarnok = ered; return ki;
-}
-// Ugyanekkora csarnok másik arányban vagy vázzal; ha úgy sem megy, a legnagyobb, ami még szabályos
-function TelekreIgazit () {
-  var st = Cn (), kert = CnTerulet (st), a = CnSz ('ta', 90), b = CnSz ('tb', 60), hat = Math.min (a * b * CnSz ('tpct', 40) / 100, Math.max (0, a - 2 * CnSz ('tok', 6)) * Math.max (0, b - CnSz ('tek', 10) - CnSz ('thk', 6))), t = kert, mind = JSON.stringify (st);
-  function Jo () { return Telek (CnTerv ()).jo; } for (var i = 0; i < 40 && t >= 60; i++) { st = Cn (); st.ter = CnSzoveg (Math.round (t)); st.mod = 'ter'; ['L', 'W', 'av', 'javW'].forEach (function (x) { delete st[x]; }); Ajanl (); if (Jo ()) break; if (!i) t = Math.min (t, hat) / 0.97; t *= 0.97; }
-  if (!Jo ()) { doc.auto.csarnok = JSON.parse (mind); CnFriss (); Allapot ('A telek adataival nem fér el szabályos csarnok. Ellenőrizd a kerteket és a magasságot.', true); return; } CnFriss (); Allapot (Math.abs (t - kert) < 1 ? 'Ugyanekkora csarnok, a telekhez illő arányban.' : 'A kért ' + F (kert, 0) + ' m² nem fér el szabályosan, a legnagyobb megfelelő csarnok ' + F (cnAll.T.m.br, 0) + ' m².');
-}
-function CnTerulet (st) { return Szam (st.ter) || 1000; }
-function CnXv (st) { return st.vaz || 'acel'; }
+function Mentes () { try { localStorage.setItem (KULCS, Allas ()); } catch (e) { } var v = $ ('vissza'); if (v) v.disabled = !(cnAll.elo || []).length; }
 
 // --- Testek: minden elem egy kihúzott sokszög a saját keretében; ebből lesz a 3D kép és az IFC is ------------------------------------------------------
 // { c: csoport, sz: szín, ku, id, n: megnevezés, an: anyag, ifc: osztály, o: [x, y, z] kezdőpont, x, z: egységvektorok (y = z × x), p: [[u, v]], ly: [[…]], m: kihúzás, szelv: szabványos szelvény }
@@ -153,7 +119,7 @@ function Bordarajz (o) { // a panelillesztések és a bordázat vonalai a falak 
 }
 function Dob (g) { g.traverse (function (x) { if (x.geometry) x.geometry.dispose (); if (x.material) x.material.dispose (); }); }
 function D3Epit (o, nez, tartKam) {
-  D3Indit (); if (!D3) return; if (D3.g) { D3.s.remove (D3.g); Dob (D3.g); } var G = D3.g = new THREE.Group (), t = Telek (o), T = Testek (o), cs = new THREE.Group ();
+  D3Indit (); if (!D3) return; if (D3.g) { D3.s.remove (D3.g); Dob (D3.g); } var G = D3.g = new THREE.Group (), t = CnTelek (o), T = Testek (o), cs = new THREE.Group ();
   if (nez === 'tomeg') { var w = o.W / 2, zt = o.att ? o.zatt : 0, p = o.att ? [[-w, 0], [w, 0], [w, zt], [-w, zt]] : [[-w, 0], [w, 0], [w, o.zT (w) + o.tvf]].concat (o.teto === 'fel' ? [] : [[0, o.zger]], [[-w, o.zT (-w) + o.tvf]]); cs.add (Halo ([{ sz: SZIN.fal, o: [-o.L / 2, 0, 0], x: [0, 1, 0], z: [1, 0, 0], p: p, m: o.L }])); cs.add (Halo (T.filter (function (x) { return x.c === 'nyil'; }).map (function (x) { return Object.assign ({}, x, { m: x.vt + 0.08, o: [x.fo[0] - x.z[0] * 0.04, x.fo[1] - x.z[1] * 0.04, 0] }); }))); }
   else if (nez === 'vaz') cs.add (Halo (T.filter (function (x) { return /vaz|alap|lab|padlo|bf/.test (x.c); })), Halo (T.filter (function (x) { return x.c === 'nyil' && !/^B/.test (x.gazda); }), 0.25)); else cs.add (Halo (T.filter (function (x) { return x.c !== 'alap'; })), Bordarajz (o));
   if (t.f) cs.rotation.z = Math.PI / 2; G.add (cs); var k = t.k, Z = nez === 'vaz' ? o.zal - 0.02 : -0.15, vaz = nez === 'vaz';
@@ -206,7 +172,7 @@ function Mezo (cim, k, alap, me, w) { return '<label>' + cim + ' ' + CnBe (k, Cn
 function Tovabb (k, sz) { return '<div class="gsor" style="margin-top:16px"><button class="gomb" data-lep="' + k + '">' + sz + '</button></div>'; }
 var OLDAL = {
   igeny: function (o, st) {
-    var be = '<h2>Hány m² csarnok kell?</h2><div class="gsor"><input id="igter" data-ig="ter" inputmode="decimal" aria-label="Alapterület, m²" value="' + Esc (CnSzoveg (CnSz ('ter', 1200))) + '" style="width:120px;height:44px;font-size:24px;font-weight:600"> <b style="font-size:18px">m²</b></div><div class="gsor"><span class="vag">' + Object.keys (REND).map (function (k) { return '<button data-rend="' + k + '" class="' + (st.rend === k ? 'akt' : '') + '">' + REND[k][0] + '</button>'; }).join ('') + '</span></div>'; if (!o.L) return be;
+    var be = '<h2>Hány m² csarnok kell?</h2><div class="gsor"><input id="igter" data-ig="ter" inputmode="decimal" aria-label="Alapterület, m²" value="' + Esc (CnSzoveg (CnSz ('ter', 1200))) + '" style="width:120px;height:44px;font-size:24px;font-weight:600"> <b style="font-size:18px">m²</b></div><div class="gsor"><span class="vag">' + Object.keys (CN_REND).map (function (k) { return '<button data-rend="' + k + '" class="' + (st.rend === k ? 'akt' : '') + '">' + CN_REND[k][0] + '</button>'; }).join ('') + '</span></div>'; if (!o.L) return be;
     var db = {}; o.ny.forEach (function (q) { db[q.t] = (db[q.t] || 0) + 1; });
     return be + '<h2>Ezt adta hozzá a program</h2>' + Sor ('Méret', '<b>' + F (o.L, 1) + ' × ' + F (o.W, 1) + ' m</b>, ' + F (o.m.br, 0) + ' m²') + Sor ('Váz', CnTip ('vaz', CN_VAZ, o.vaz, 'Vázszerkezet')) + Sor ('Belmagasság', CnBe ('hb', CnSzoveg (o.hb), 56, 'Belmagasság') + ' m') + Sor ('Tető', CnTip ('teto', CN_TETO, o.teto, 'Tetőforma')) + Sor ('Raszter', CnRasztSz (o)) + Sor ('Szelvények', Esc (o.pil.n) + ', ' + Esc (o.vaz === 'racsos' ? 'rácsos tartó ' + F (o.dv) + ' m' : o.ger.n)) + Sor ('Alapozás', CnNev (CN_ALAP, o.alap) + ', ' + CnJel (o.zal) + ' m') + Sor ('Nyílások', [['kapu', 'kapu'], ['ajto', 'ajtó'], ['ablak', 'ablak']].filter (function (x) { return db[x[0]]; }).map (function (x) { return db[x[0]] + ' ' + x[1]; }).join (', ') || 'nincs') + Sor ('Burkolat', Esc (o.kf.n)) + '<p class="halv">Mind becsült, szokásos kiinduló érték. A többi a Finomítás alatt módosítható.</p><div class="gsor" style="margin-top:14px"><button class="gomb" data-lep="terv">Kész terv</button><button class="gomb m" data-lep="valt">Másik váz összehasonlítása</button></div>';
   },
@@ -238,7 +204,7 @@ var OLDAL = {
 function Lapkep (rajzol, W, H, px) { var r = AvTabla (Math.max (40, W / 200 * 1000, H / 100 * 1000)), b = rajzol (r), m = px / (b[2] - b[0]); return TrKirajzol ({ k: r.k, v: r.v, t: r.t, x0: b[0], y0: b[1], x1: b[2], y1: b[3] }, m, r.mm).toDataURL ('image/png'); }
 var elozoNez = '', valtTar = { k: '', l: null };
 function SzerkRajz () {
-  var o = cnAll.T, st = Cn (), s = $ ('szerk'), l = $ ('lapok'), c = $ ('c3'), t = o && !o.baj ? Telek (o) : null, n = UI.nezet; if (!o) return;
+  var o = cnAll.T, st = Cn (), s = $ ('szerk'), l = $ ('lapok'), c = $ ('c3'), t = o && !o.baj ? CnTelek (o) : null, n = UI.nezet; if (!o) return;
   $ ('lepesek').innerHTML = LEPES.map (function (x) { return !x ? '<span class="halv" style="align-self:center;padding:0 4px 0 12px">Finomítás:</span>' : '<button data-lep="' + x[0] + '" class="' + (UI.lepes === x[0] ? 'akt' : '') + '"' + (UI.lepes === x[0] ? ' aria-current="step"' : '') + '>' + x[1] + '</button>'; }).join (''); $ ('vissza').disabled = !elozmeny.length;
   s.innerHTML = o.baj ? OLDAL.igeny ({}, st) + '<div class="uzi">' + Esc (o.baj) + '</div>' : OLDAL[UI.lepes] (o, st, t) + (UI.lepes === 'igeny' ? o.figy.slice (0, 2) : o.figy).map (function (f) { return '<div class="uzi">' + Esc (f) + '</div>'; }).join (''); if (o.baj) return;
   $ ('mod').innerHTML = n === 'valt' || n === 'lap' ? '<span class="halv">' + (n === 'valt' ? 'Négy váz, ugyanarra az igényre' : 'Tervlap') + '</span>' : '<span class="vag">' + NEZET.map (function (x) { return '<button data-nez="' + x[0] + '" class="' + (n === x[0] ? 'akt' : '') + '">' + x[1] + '</button>'; }).join ('') + '</span>' + (/kesz|vaz|tomeg/.test (n) ? '<span class="halv sugo">húzás: forgatás, görgő: nagyítás, jobb gomb: eltolás, dupla kattintás: alapnézet</span>' : '');
@@ -258,7 +224,7 @@ function VazAnyag (x) {
 }
 function ValtRajz (l) {
   var st = Cn (), k = JSON.stringify (['mod', 'ter', 'L', 'W', 'hb', 'teto', 'fv', 'ny', 'av', 'vaz', 'fok', 'r', 'mezx', 'mezy', 'val', 'tbe', 'tforg', 'ta', 'tb', 'tek', 'tok', 'thk', 'tpct', 'thm', 'kapub', 'kapuh', 'sarok', 'told', 'gprof', 'kfir'].map (function (x) { return st[x]; }).concat (Sotet ())), v = valtTar.k === k ? valtTar.l : null;
-  if (!v) { v = Valtozatok (); D3Indit (); if (D3) { var nk = JSON.stringify (kam); v.forEach (function (x) { var most = Cn (); doc.auto.csarnok = x.st; D3Epit (x.o, 'vaz'); kam.t = 0.8; D3Fest (720, 330); x.kep = $ ('c3').toDataURL ('image/jpeg', 0.86); doc.auto.csarnok = most; }); kam = JSON.parse (nk); elozoNez = ''; } valtTar = { k: k, l: v }; }
+  if (!v) { v = CnValtozatok (); D3Indit (); if (D3) { var nk = JSON.stringify (kam); v.forEach (function (x) { var most = Cn (); doc.auto.csarnok = x.st; D3Epit (x.o, 'vaz'); kam.t = 0.8; D3Fest (720, 330); x.kep = $ ('c3').toDataURL ('image/jpeg', 0.86); doc.auto.csarnok = most; }); kam = JSON.parse (nk); elozoNez = ''; } valtTar = { k: k, l: v }; }
   var M = [['Homlokzat', function (x) { return x.o.m.hom / x.o.m.br; }, ' m²/m²', 2], ['Legmagasabb pont', function (x) { return x.o.zmax; }, ' m', 1], ['Belső légtér', function (x) { return x.o.m.lm / x.o.m.br; }, ' m³/m²', 1]];
   l.innerHTML = '<div id="valt">' + v.map (function (x, i) { var o = x.o, ez = CnXv (st) === x.v[0], azonos = ez && Math.abs (cnAll.T.L - o.L) < 0.01 && Math.abs (cnAll.T.W - o.W) < 0.01; return '<article class="kart' + (azonos ? ' akt' : '') + '">' + (x.kep ? '<img alt="' + Esc (x.v[1]) + ' váza" src="' + x.kep + '">' : '') + '<div><h3>' + Esc (x.v[1]) + '</h3><div>' + F (o.L, 1) + ' × ' + F (o.W, 1) + ' m, ' + F (o.m.br, 0) + ' m², ' + (o.m.bel ? o.m.bel + ' belső pillér' : 'belső pillér nélkül') + '</div>' + M.map (function (m) { var mx = Math.max.apply (null, v.map (m[1])); return '<div class="sav"><span>' + m[0] + '</span><i style="width:' + (m[1] (x) / mx * 100).toFixed (0) + '%"></i><b>' + F (m[1] (x), m[3]) + m[2] + '</b></div>'; }).join ('') + '<div class="halv">' + Esc (o.modell.split (/[.:]/)[0]) + '. Váz, becsülve: ' + VazAnyag (x) + '</div>' + (x.t.jo ? '' : '<div class="uzi" style="margin:0">Telek: ' + x.t.ell.filter (function (q) { return !q[2]; }).map (function (q) { return q[0].split (',')[0].toLowerCase () + ' ' + q[1]; }).join (', ') + '</div>') + '<button class="gomb' + (azonos ? ' m' : '') + '" data-valt="' + i + '">' + (azonos ? 'Ez van kiválasztva' : 'Ezt választom') + '</button></div></article>'; }).join ('') + '</div>';
 }
@@ -283,25 +249,24 @@ function Pdf () {
 }
 document.addEventListener ('click', function (ev) {
   var g = ev.target.closest ('button'); if (!g) return; var d = g.dataset;
-  if (d.lep) Lep (d.lep); else if (d.nez) { UI.nezet = d.nez; SzerkRajz (); Mentes (); } else if (d.rend) { Rendelt (d.rend); if (Cn ().av || Cn ().mod === 'ter') Ajanl (); CnFriss (); }
-  else if (d.valt) { var x = valtTar.l[+d.valt]; doc.auto.csarnok = JSON.parse (JSON.stringify (x.st)); Cn ().kv = x.v[0]; CnFriss (); }
+  if (d.lep) Lep (d.lep); else if (d.nez) { UI.nezet = d.nez; SzerkRajz (); Mentes (); } else if (d.rend) { CnRendelt (d.rend); if (Cn ().av || Cn ().mod === 'ter') CnAjanl (); CnFriss (); }
+  else if (d.valt) CnValaszt (valtTar.l[+d.valt]);
   else if (d.ki === 'mv') { cnAll.eszk = 'mv'; Lep ('burk'); }
-  else if (d.ki === 'ajanl') TelekreIgazit ();
-  else if (d.cng === 'mod') { var c = Cn (); if (d.s === 'ter') { delete c.L; delete c.W; Ajanl (); } else { c.L = CnSzoveg (cnAll.T.L); c.W = CnSzoveg (cnAll.T.W); delete c.av; } CnFriss (); }
-  else if (g.id === 'vissza') Vissza (); else if (g.id === 'uj') { Mentes (); doc.auto.csarnok = JSON.parse (JSON.stringify (KEZDO)); Rendelt ('raktar'); Ajanl (); CnFriss (); Lep ('igeny'); Allapot ('Új terv. A Visszavonás visszahozza az előzőt.'); }
+  else if (d.ki === 'ajanl') CnTelekre ();
+  else if (d.cng === 'mod') { var c = Cn (); if (d.s === 'ter') { delete c.L; delete c.W; CnAjanl (); } else { c.L = CnSzoveg (cnAll.T.L); c.W = CnSzoveg (cnAll.T.W); delete c.av; } CnFriss (); }
+  else if (g.id === 'vissza') CnVissza (); else if (g.id === 'uj') { doc.auto.csarnok = JSON.parse (JSON.stringify (KEZDO)); CnRendelt ('raktar'); CnAjanl (); CnFriss (); Lep ('igeny'); Allapot ('Új terv. A Visszavonás visszahozza az előzőt.'); }
   else if (d.ki === 'json') Ment2 ('csarnok_terv.json', Fajl ()); else if (d.ki === 'masol') navigator.clipboard.writeText (Fajl ()).then (function () { Allapot ('A tervfájl a vágólapon van.'); }, function () { Allapot ('A böngésző nem engedte a másolást.', true); });
   else if (d.ki === 'ifc') { g.disabled = true; Zip ('csarnok.ifc', Ifc (cnAll.T)).then (function (z) { return Ment2 ('csarnok_ifc.zip', z); }).catch (function (e) { Allapot ('Az IFC nem készült el: ' + e.message, true); }).then (function () { g.disabled = false; }); }
   else if (d.ki === 'pdf') { g.disabled = true; Allapot ('PDF készül…'); Pdf ().then (function (b) { return Ment2 ('csarnok_terv.pdf', b); }).catch (function (e) { Allapot ('A PDF nem készült el: ' + e.message, true); }).then (function () { g.disabled = false; }); }
 });
 document.addEventListener ('change', function (ev) {
-  var d = ev.target.dataset; if (d.ig === 'ter') { var v = Szam (ev.target.value), c = Cn (); if (!(v >= 60 && v <= 30000)) { Allapot ('Az alapterület 60 és 30 000 m² között lehet.', true); return; } c.ter = CnSzoveg (v); c.mod = 'ter'; ['L', 'W', 'av', 'javW', 'mezx', 'mezy', 'kihagy', 'bszak', 'mvk'].forEach (function (x) { delete c[x]; }); CnNyugodt ('#igter', function () { Ajanl (); CnFriss (); }); return; }
-  if (d.cn === 'vaz') { Cn ().kv = ev.target.value; if (Cn ().av) setTimeout (function () { Ajanl (); CnFriss (); }, 0); }
+  var d = ev.target.dataset; if (d.ig === 'ter') { var v = Szam (ev.target.value), c = Cn (); if (!(v >= 60 && v <= 30000)) { Allapot ('Az alapterület 60 és 30 000 m² között lehet.', true); return; } c.ter = CnSzoveg (v); c.mod = 'ter'; ['L', 'W', 'av', 'javW', 'mezx', 'mezy', 'kihagy', 'bszak', 'mvk'].forEach (function (x) { delete c[x]; }); CnNyugodt ('#igter', function () { CnAjanl (); CnFriss (); }); return; }
   if (ev.target.id === 'be' && ev.target.files[0]) ev.target.files[0].text ().then (Betolt);
 });
-document.addEventListener ('keydown', function (ev) { if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.key.toLowerCase () === 'z' && !/INPUT|SELECT/.test (ev.target.tagName)) { ev.preventDefault (); Vissza (); } });
+document.addEventListener ('keydown', function (ev) { if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.key.toLowerCase () === 'z' && !/INPUT|SELECT/.test (ev.target.tagName)) { ev.preventDefault (); CnVissza (); } });
 function Indul (m) {
-  var a = m && m.c ? m : null; if (!a) { try { a = JSON.parse (localStorage.getItem (KULCS) || 'null'); } catch (e) { } } cnAll.k = VALASZTEK; cnAll.pr = projekt; doc.auto.csarnok = a && a.c ? a.c : JSON.parse (JSON.stringify (KEZDO)); if (a && a.ui && OLDAL[a.ui.lepes]) UI = a.ui; else { Rendelt ('raktar'); Ajanl (); }
-  CnFriss (); utolso = JSON.stringify (Cn ()); elozmeny = []; $ ('vissza').disabled = true;
+  var a = m && m.c ? m : null; if (!a) { try { a = JSON.parse (localStorage.getItem (KULCS) || 'null'); } catch (e) { } } cnAll.k = VALASZTEK; cnAll.pr = projekt; doc.auto.csarnok = a && a.c ? a.c : JSON.parse (JSON.stringify (KEZDO)); if (a && a.ui && OLDAL[a.ui.lepes]) UI = a.ui; else { CnRendelt ('raktar'); CnAjanl (); }
+  cnAll.elo = []; cnAll.utolso = null; CnFriss (); $ ('vissza').disabled = true;
 }
 if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot (function () { return JSON.parse (Allas ()); });
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready (Indul); else Indul ((window.claude && window.claude.hot && window.claude.hot.data) || null);
