@@ -27,5 +27,6 @@
 #define ID_KEPFEL_JS		128
 #define ID_CSARNOK_JS		129
 #define ID_CSARNOKR_JS		130
+#define ID_CSARNOKS_JS		131
 
 #endif

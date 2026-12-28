@@ -992,6 +992,19 @@ static GSErrCode UjProfil (const Ertek& v, Keszen& k)
 	const Coord elso = pontok[1];
 	pontok.Push (elso);
 	vegek.Push ((UInt32) (pontok.GetSize () - 1));
+	const Ertek* ly = Tomb (v, "ly");			// zártszelvény belső körvonala, a külsővel ellentétes körüljárással
+	if (ly != nullptr && ly->Size () >= 3 && ly->Size () <= 60) {
+		const UInt32 kezd = pontok.GetSize ();
+		for (rapidjson::SizeType i = 0; i < ly->Size (); ++i) {
+			double c[2];
+			if (!Pont (&(*ly)[i], c, 2))
+				return APIERR_BADPARS;
+			pontok.Push (Coord (c[0], c[1]));
+		}
+		const Coord lyelso = pontok[kezd];
+		pontok.Push (lyelso);
+		vegek.Push ((UInt32) (pontok.GetSize () - 1));
+	}
 
 	GSErrCode err = NoError;
 	API_Attribute a = {};

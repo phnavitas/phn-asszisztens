@@ -1543,7 +1543,7 @@ var MUVELET = {
   trpdf: function () { Futtat ('PDF készül…', function () { return TrPdf ().then (function (b) { return window.MLE.FajlMentes (FajlNev ('Tereprendezesi_terv', 'pdf') + '\n' + b); }); }); },
   avujra: function () { TrIndit (); },
   cnmodell: function (g) { g.disabled = true; Allapot ('A csarnok készül az Archicadben…'); Ment ().then (CnModell).then (function () { Allapot (cnAll.uz || 'A csarnok a modellben van.', !!cnAll.uz); }).catch (function (e) { Allapot (e.message, true); }).then (function () { if (g.isConnected) g.disabled = false; }); },
-  cnalap: function () { if (!cnAll.biztos) { cnAll.biztos = 1; SzerkRajz (); setTimeout (function () { if (cnAll.biztos) { cnAll.biztos = 0; if (akt === 'csarnok') SzerkRajz (); } }, 5000); return; } cnAll.biztos = 0; var c = Cn (), m = { lap: c.lap, volt: c.volt, papir: c.papir, tsz: c.tsz, kulcs: c.kulcs, belyeg: c.belyeg, cs: c.cs, pont: c.pont, x0: c.x0, y0: c.y0, forg: c.forg, me: c.me }; doc.auto.csarnok = {}; Object.keys (m).forEach (function (k) { if (m[k]) doc.auto.csarnok[k] = m[k]; }); CnFriss (); },
+  cnalap: function () { if (!cnAll.biztos) { cnAll.biztos = 1; SzerkRajz (); setTimeout (function () { if (cnAll.biztos) { cnAll.biztos = 0; if (akt === 'csarnok') SzerkRajz (); } }, 5000); return; } cnAll.biztos = 0; var c = Cn (), m = { lap: c.lap, volt: c.volt, papir: c.papir, tsz: c.tsz, mer: c.mer, kulcs: c.kulcs, belyeg: c.belyeg, cs: c.cs, pont: c.pont, x0: c.x0, y0: c.y0, forg: c.forg, me: c.me }; doc.auto.csarnok = {}; Object.keys (m).forEach (function (k) { if (m[k]) doc.auto.csarnok[k] = m[k]; }); CnFriss (); },
   cnhely: function () { CnHelyre (); },
   cntsz: function (b) { CnTszValt (b.dataset.s); },
   cnnez: function (b) { cnAll.nez = b.dataset.s; SzerkRajz (); },

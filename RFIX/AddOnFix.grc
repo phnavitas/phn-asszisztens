@@ -89,6 +89,10 @@
 	"MuleirasCsarnokRajz.js"
 }
 
+'DATA' ID_CSARNOKS_JS "Csarnok statikaja" {
+	"MuleirasCsarnokStat.js"
+}
+
 'DATA' ID_JOG_JS "Jogszabalyi hivatkozasok" {
 	"MuleirasJog.js"
 }
