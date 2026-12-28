@@ -171,7 +171,7 @@ var SZAKAGAK = [
   ['gepesz', 'Épületgépészet', 't_gepesz', '281/2024. 1. m. 3.1.3', 'A vízellátás, szennyvíz- és csapadékvíz-elvezetés, gázellátás, fűtés, hűtés és szellőzés rendszere: […]'],
   ['villany', 'Épületvillamosság', 't_villany', '281/2024. 1. m. 3.1.4', 'Az erős- és gyengeáramú rendszer, a villámvédelem és az érintésvédelem: […]\nTervezett teljesítmény a csatlakozási ponton: {kva} kVA'],
   ['energia', 'Épületenergetika', '', '281/2024. 1. m. 3.1.3', 'Az energetikai számítás elkészült, a 9/2023. (V. 25.) ÉKM rendelet követelményei teljesülnek.\nAz alternatív energiaellátás megvalósíthatósági elemzése: […]'],
-  ['tuz', 'Tűzvédelem', 't_tuz', 'MÉK VI. 7.', 'Az épület mértékadó kockázati osztálya: {kockazat}\nTűzszakaszok, kiürítés, oltóvíz: […]'],
+  ['tuz', 'Tűzvédelem', 't_tuz', 'MÉK VI. 7.', '{tuz_leiras}'],
   ['zaj', 'Zaj- és rezgésvédelem', '', '', 'Az alkalmazott szerkezetek és anyagok megfelelnek az épület rendeltetéséhez tartozó akusztikai követelményeknek és a vonatkozó előírásoknak.']
 ];
 

@@ -18,14 +18,14 @@ for f in FORRAS:
         nev = [m.group(1)] if m.group(1) else re.findall(r'(?:^var |, )(\w+) ?=(?!=)', s[i])
         for n in nev: blokk.setdefault(n, (f, i, t))
         i = j
-cs = '\n'.join((K / f).read_text(encoding='utf8') for f in ('MuleirasCsarnok.js', 'MuleirasCsarnokRajz.js', 'MuleirasCsarnokStat.js'))
+cs = '\n'.join((K / f).read_text(encoding='utf8') for f in ('MuleirasCsarnok.js', 'MuleirasCsarnokRajz.js', 'MuleirasCsarnokStat.js', 'MuleirasTuz.js'))
 oldal = (GY / 'oldal.js').read_text(encoding='utf8')
 # a bővítmény saját nézete itt nem kell, ezért az általa hívott függvények sem
 def szo(t):
     t = re.sub(r"//[^\n]*", '', re.sub(r"'(?:[^'\\\n]|\\.)*'", "''", t))
     return set(re.findall(r'(?<![\w.$])(\$|[A-Za-z_]\w*)(?= \()', t)) | {n for n in re.findall(r'(?<![\w.$])[A-Za-z_]\w*(?!\w| ?:| \()', t) if n in blokk and not blokk[n][2].startswith(('function', 'async'))}
 nezet = re.search(r'^function CnSzerk \(\) \{.*?^\}', cs, re.S | re.M).group(0)
-kell, sor = {}, list(szo(cs.replace(nezet, '')) | szo(oldal))
+kell, sor = {}, list(szo(re.sub(r'^function TzSzerk [^\n]*|^function (?:TzEpulet|TzPdfMent) \(.*?^\}', '', cs.replace(nezet, ''), flags=re.S | re.M)) | szo(oldal))
 van = set(re.findall(r'^(?:function|var) (\w+)', cs + '\n' + oldal, re.M))
 while sor:
     n = sor.pop()

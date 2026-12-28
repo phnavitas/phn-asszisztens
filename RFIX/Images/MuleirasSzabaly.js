@@ -201,19 +201,8 @@ function EljarasAuto () {
 
 // --- Tűzvédelmi kockázati osztály, becslés: OTSZ 10–12. §, 1. melléklet -------------------------
 var OSZT = ['NAK', 'AK', 'KK', 'MK'];
-function KockazatAuto () {
-  return Memo ('kockazat', function () {
-    var s = SzintAdat (), o = 0, m = [], fo = Szam (A ('befogado')), hf = Szam (A ('helyfo'));
-    if (!isFinite (s.felso)) return D ('', '');
-    function E (n, t) { if (n > o) { o = n; m = [t]; } else if (n === o && n > 0) m.push (t); }
-    E (s.felso > 30 ? 3 : s.felso > 14 ? 2 : s.felso > 7 ? 1 : 0, 'legfelső szint ' + F (s.felso) + ' m');
-    E (s.also < -9 ? 3 : s.also < -6 ? 2 : s.also < -3 ? 1 : 0, 'legalsó szint ' + F (s.also) + ' m');
-    if (isFinite (hf)) E (hf > 1500 ? 3 : hf > 300 ? 2 : hf > 50 ? 1 : 0, 'legnagyobb helyiség ' + hf + ' fő');
-    if (VanRend (function (r, k) { return k === 'kollegium' || k === 'korhaz' || k === 'oktatas'; }).length) E (1, 'segítséggel menekülők lehetnek az épületben');
-    E (s.db > 15 ? 3 : s.db > 7 ? 2 : s.db > 4 ? 1 : 0, s.db + ' építményszint');
-    if (isFinite (fo) && fo > [500, 1500, 3000, Infinity][o]) { o++; m = ['befogadóképesség ' + fo + ' fő']; }
-    return D (OSZT[o], o ? m.join (', ') : 'legfelső szint ' + F (s.felso) + ' m, ' + s.db + ' építményszint');
-  });
+function KockazatAuto () { // a teljes számítás a MuleirasTuz.js-ben: kockázati egységenként, a hatályos 1. melléklettel
+  return Memo ('kockazat', function () { if (!isFinite (SzintAdat ().felso) && !(doc.tuz || {}).rend) return D ('', ''); var e = TzEpulet (); return e.baj ? D ('', '') : D (e.o, e.m); });
 }
 function Kockazat () { return A ('kockazat'); }
 

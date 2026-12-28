@@ -93,6 +93,10 @@
 	"MuleirasCsarnokStat.js"
 }
 
+'DATA' ID_TUZ_JS "Tuzvedelem" {
+	"MuleirasTuz.js"
+}
+
 'DATA' ID_JOG_JS "Jogszabalyi hivatkozasok" {
 	"MuleirasJog.js"
 }

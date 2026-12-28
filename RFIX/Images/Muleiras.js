@@ -438,6 +438,7 @@ function TervezoLista () {
 function Behelyettesit (t) {
   return String (t || '').replace (/\{(\w+)\}/g, function (m, k) {
     var mezo = ADATMEZOK.filter (function (x) { return x[0] === k; })[0];
+    if (k === 'tuz_leiras') return TzLeiras (TzEpulet ()) || Hanyzik ('rendeltetés vagy helyiségek'); if (k === 'tuz_csarnok') return cnAll.T && !cnAll.T.baj ? TzLeiras (TzCsarnok (cnAll.T)) : Hanyzik ('nyisd meg a Csarnok nézetet');
     if (k === 'kockazat') return Kockazat () || Hanyzik ('kockázati osztály');
     if (!mezo) return m;
     if (k.indexOf ('t_') === 0) { var v = Tervezo (k); return v ? v.nev + (v.jog ? ' (' + v.jog + ')' : '') : Hanyzik (mezo[1]); }
@@ -823,7 +824,7 @@ function Ellenorzes () {
 
 // --- Bal oldali lista ---------------------------------------------------------------------
 // Négy főfül, alattuk a nézetek. A Műleírás „fejezetek” nézete a bal oldali listából nyíló bármelyik fejezet.
-var FULEK = { projekt: [['adatlap', 'Adatlap'], ['dontesek', 'Döntések'], ['tervezok', 'Tervezők'], ['architools', 'Architools']], muleiras: [['fejezetek', 'Fejezetek'], ['stilus', 'Stílus']], ellenorzes: [['ellenorzes', 'Műleírás és jogszabály'], ['tervell', 'Tervek a modellből'], ['rajz', 'Tervlapok']], autoterv: [['geod', 'Geodézia', 'Adatok a helyszínről'], ['kornyezo', 'Környező épületek'], ['kozmuv', 'Közművek'], ['elhely', 'Elhelyezkedés', 'Telek és beépítés'], ['ephely', 'Építési hely'], ['helyrajz', 'Helyszínrajz'], ['terulet', 'Terület és beépítés'], ['idom', 'Idomtervek'], ['zold', 'Zöldfelület'], ['kituzes', 'Kitűzés', 'Föld és kitűzés'], ['kiemeles', 'Földkiemelés'], ['tereprend', 'Tereprendezés'], ['csarnok', 'Csarnok', 'Épület']] };
+var FULEK = { projekt: [['adatlap', 'Adatlap'], ['dontesek', 'Döntések'], ['tervezok', 'Tervezők'], ['architools', 'Architools']], muleiras: [['fejezetek', 'Fejezetek'], ['stilus', 'Stílus']], ellenorzes: [['ellenorzes', 'Műleírás és jogszabály'], ['tervell', 'Tervek a modellből'], ['rajz', 'Tervlapok']], autoterv: [['geod', 'Geodézia', 'Adatok a helyszínről'], ['kornyezo', 'Környező épületek'], ['kozmuv', 'Közművek'], ['elhely', 'Elhelyezkedés', 'Telek és beépítés'], ['ephely', 'Építési hely'], ['helyrajz', 'Helyszínrajz'], ['terulet', 'Terület és beépítés'], ['idom', 'Idomtervek'], ['zold', 'Zöldfelület'], ['kituzes', 'Kitűzés', 'Föld és kitűzés'], ['kiemeles', 'Földkiemelés'], ['tereprend', 'Tereprendezés'], ['csarnok', 'Csarnok', 'Épület'], ['tuz', 'Tűzvédelem']] };
 var fulUtolso = {}, fejUtolso = 'bevezetes';
 function FulNeve (id) { return Object.keys (FULEK).filter (function (f) { return FULEK[f].some (function (n) { return n[0] === id; }); })[0] || 'muleiras'; }
 function NezetE (id) { return FULEK[FulNeve (id)].some (function (n) { return n[0] === id; }); }
@@ -959,6 +960,7 @@ function SzerkRajz () {
   else if (akt === 'tervezok') h = '<div class="egylap">' + TervezokSzerk () + '</div>';
   else if (akt === 'architools') h = '<div class="egylap">' + AtSzerk () + '</div>';
   else if (akt === 'csarnok') h = '<div class="egylap">' + CnSzerk () + '</div>';
+  else if (akt === 'tuz') h = '<div class="egylap">' + TzSzerk () + '</div>';
   else if (AV_TERV[akt]) { h = '<div class="egylap">' + AvSzerk (akt) + '</div>'; if (!avAll.er[akt] && !trAll.fut && !avAll.uzenet[akt] && !trAll.uzenet && !(GdJo () && GdEltolt ())) setTimeout (terepAdat ? function () { AvUjra (akt); SzerkRajz (); } : TrIndit, 0); }
   else if (akt === 'tereprend') { h = '<div class="egylap">' + TrSzerk () + '</div>'; if (!terepAdat && !(doc.tereprend || {}).er && !trAll.fut && !trAll.uzenet) setTimeout (TrIndit, 0); }
   else if (akt === 'elhely') { h = '<div class="egylap">' + EhSzerk () + '</div>'; if (!gdAll.proba && !gdAll.fut && Gd ().fajlok.length && !GdElemek ().length) setTimeout (GdUjra, 0); }

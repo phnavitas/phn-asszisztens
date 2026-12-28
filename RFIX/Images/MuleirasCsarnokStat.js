@@ -241,7 +241,7 @@ var cnTar = {}, cnTarDb = 0;
 function CnTerv () {
   var mod = CnMerMod (), o, i, s, elozo = ''; cnAll.aj = null; if (cnAll.gyors) return CnTervAl (); // változatok keresése közben elég a becsült méret
   if (mod !== 'szam') { o = CnTervAl (); if (!o.baj) CnEllenoriz (o); return o; }
-  var st = Cn (), kul = JSON.stringify ([st, (cnAll.k || {}).profil ? cnAll.k.profil.length : 0, A ('nullaszint') || ''], function (k, v) { return /^(x0|y0|pont|forg|me|papir|kulcs|belyeg|csere|vissza|torolt|lap|cs|tsz|volt)$/.test (k) ? undefined : v; }); cnAll.aj = cnTar[kul] || null;
+  var st = Cn (), kul = JSON.stringify ([st, (cnAll.k || {}).profil ? cnAll.k.profil.length : 0, A ('nullaszint') || ''], function (k, v) { return /^(x0|y0|pont|forg|me|papir|kulcs|belyeg|csere|vissza|torolt|lap|cs|tsz|volt|tz)$/.test (k) ? undefined : v; }); cnAll.aj = cnTar[kul] || null;
   try { for (i = 0; i < 5; i++) { o = CnTervAl (); if (o.baj) return o; if (cnTar[kul]) break; s = CnMeretez (o); if (!s) break; var j = JSON.stringify (s); if (j === elozo) break; elozo = j; cnAll.aj = s; } if (!o.baj && !cnTar[kul] && cnAll.aj) { if (++cnTarDb > 400) { cnTar = {}; cnTarDb = 0; } cnTar[kul] = cnAll.aj; if (i === 5) o = CnTervAl (); } } finally { cnAll.aj = null; } CnEllenoriz (o); return o;
 }
 
