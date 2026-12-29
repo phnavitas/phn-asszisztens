@@ -93,6 +93,10 @@
 	"MuleirasCsarnokStat.js"
 }
 
+'DATA' ID_CSARNOKM_JS "Csarnok magasabb resze" {
+	"MuleirasCsarnokMag.js"
+}
+
 'DATA' ID_TUZ_JS "Tuzvedelem" {
 	"MuleirasTuz.js"
 }
