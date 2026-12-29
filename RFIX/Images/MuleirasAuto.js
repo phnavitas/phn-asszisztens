@@ -198,7 +198,7 @@ function AvTabla (lep) {
     x += -Math.sin (ra) * 1.35 * mm; y += Math.cos (ra) * 1.35 * mm; r.foglalt.push ([x, y, (Math.abs (Math.cos (ra)) * s.length * 1.2 + 2) * mm, (Math.abs (Math.sin (ra)) * s.length * 1.2 + 2) * mm]); r.Sz (x, y, s, kint ? 1.5 : 1.7, { hat: true, r: Math.round (sz * 100) / 100 });
   };
   // a rajz egy része kész: a benne lévő elemek és a kerete
-  r.Resz = function (b, o) { var e = r.reszek[r.reszek.length - 1] || { nk: 0, nv: 0, nt: 0 }; o = o || {}; r.reszek.push ({ k: r.k.slice (e.nk), v: r.v.slice (e.nv), t: r.t.slice (e.nt), nk: r.k.length, nv: r.v.length, nt: r.t.length, x0: b[0], y0: b[1], x1: b[2], y1: b[3], sor: o.sor || 0 }); };
+  r.Resz = function (b, o) { var e = r.reszek[r.reszek.length - 1] || { nk: 0, nv: 0, nt: 0 }; o = o || {}; r.reszek.push ({ k: r.k.slice (e.nk), v: r.v.slice (e.nv), t: r.t.slice (e.nt), nk: r.k.length, nv: r.v.length, nt: r.t.length, x0: b[0], y0: b[1], x1: b[2], y1: b[3], sor: o.sor || 0, cs: o.cs || '' }); };
   return r;
 }
 // A keret kitolása, hogy a (ferde) méretláncok is beleférjenek
@@ -325,7 +325,7 @@ function AvSzerk (id) {
   if (trAll.fut) return h + '<p>A modell olvasása: <span id="trHalad">' + Esc (trAll.halad) + '</span></p><p class="halv">Közben dolgozhatsz az Archicadben.</p>';
   if (avAll.rajz[id]) h += '<div class="uzi">' + Esc (avAll.rajz[id]) + '</div>'; h += GdEltoltSzerk (); if (T0.fent) h += T0.fent (st, e);
   if (avAll.uzenet[id] || trAll.uzenet && !terepAdat) h += '<div class="uzi figy">' + Esc (avAll.uzenet[id] || trAll.uzenet) + '</div>';
-  h += '<div class="gsor">' + (e ? '<button class="' + (id === 'ephely' && !st.jova ? '' : 'fo') + '" data-m="avpdf">Terv, PDF…</button><button data-m="avrajz" title="Külön munkalapra rajzol. Frissítéskor csak a saját elemeit cseréli.">' + (st.lap ? 'Rajz frissítése az Archicadben' : 'Rajz az Archicadbe') + '</button>' + (T0.gombok ? T0.gombok (st, e) : '') : '') + '<button class="' + (e ? '' : 'fo') + '" data-m="avujra">' + (e || terepAdat ? 'Újraszámolás' : 'Számítás indítása') + '</button>' + (e ? '<span class="halv">' + new Date (e.ideje).toLocaleString ('hu-HU', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</span>' : '') + '</div>';
+  h += '<div class="gsor">' + (e ? '<button class="' + (id === 'ephely' && !st.jova ? '' : 'fo') + '" data-m="avpdf">Terv, PDF…</button><button data-m="avrajz" title="Külön munkalapra rajzol. Frissítéskor csak a saját elemeit cseréli.">' + (st.lap ? 'Rajz frissítése az Archicadben' : 'Rajz az Archicadbe') + '</button><button data-m="avlapra" title="A rajz és a táblázatok a lehető legkisebb tervlapra, a projekt mesterlapjával. Meglévő lapját frissíti, ha nincs, készít.">Tervlapra</button>' + (T0.gombok ? T0.gombok (st, e) : '') : '') + '<button class="' + (e ? '' : 'fo') + '" data-m="avujra">' + (e || terepAdat ? 'Újraszámolás' : 'Számítás indítása') + '</button>' + (e ? '<span class="halv">' + new Date (e.ideje).toLocaleString ('hu-HU', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</span>' : '') + '</div>';
   if (e || terepAdat) h += AvLapFolia (id, e && e.papir); if (e && AV_MUT[id]) h += AvMutato (AV_MUT[id] (e));
   if (e && T0.katt) h += AvKattKep (T0, st, e); if (terepAdat && T0.beall) h += AvBeallNyilo (id, T0, st, e);
   if (e) {
