@@ -972,6 +972,53 @@ static GSErrCode UjReteg (const Ertek& v, Keszen& k)
 	return err;
 }
 
+// Meglévő profil másolata más építőanyaggal: { n: név, an: építőanyag, forras: a minta neve }. Az eredeti változatlan marad.
+static GSErrCode ProfilMasolat (const Ertek& v, const std::string& nev, const std::string& forras, Keszen& k)
+{
+	API_AttributeIndex anyag = {}, minta = {};
+	if (nev.empty ())
+		return APIERR_BADPARS;
+	if (k.profil.count (nev) != 0)
+		return NoError;
+	if (!Index (k.anyag, Szov (v, "an"), anyag) || !Index (k.profil, forras, minta))
+		return APIERR_BADNAME;
+	API_AttributeDefExt m = {}, d = {};
+	GSErrCode err = ACAPI_Attribute_GetDefExt (API_ProfileID, minta, &m);
+	if (err != NoError)
+		return err;
+	API_Attribute a = {};
+	GS::UniString u (nev.c_str (), CC_UTF8);
+	a.header.typeID = API_ProfileID;
+	a.header.uniStringNamePtr = &u;
+	a.profile.beamType = true;
+	a.profile.coluType = true;
+	UInt32 db = 0;
+	try {
+		d.profile_vectorImageItems = new ProfileVectorImage ();
+		if (m.profile_vectorImageItems != nullptr) {
+			for (ConstProfileVectorImageIterator it (*m.profile_vectorImageItems); !it.IsEOI () && err == NoError; ++it) {
+				if (it->item_Typ != SyHatch)
+					continue;
+				const HatchObject& eredeti = it;
+				HatchObject h (eredeti);
+				h.SetBuildMatIdx (API2AC_AttrIndex (anyag));
+				Sy_HatchType ref;
+				err = d.profile_vectorImageItems->AddHatch (ref, h);
+				++db;
+			}
+		}
+	} catch (const GS::Exception&) {
+		err = APIERR_GENERAL;
+	}
+	if (err == NoError)
+		err = db > 0 ? ACAPI_Attribute_CreateExt (&a, &d) : APIERR_BADPARS;
+	ACAPI_DisposeAttrDefsHdlsExt (&m);
+	ACAPI_DisposeAttrDefsHdlsExt (&d);
+	if (err == NoError)
+		k.profil.emplace (nev, a.header.index);
+	return err;
+}
+
 // Saját profil gerendához, pillérhez (lemezszegés, vasbeton tartó): { n: név, an: építőanyag, p: [[x, y], …] }.
 // Csak egyszer jön létre; ha a projektben már van ilyen nevű, az marad.
 static GSErrCode UjProfil (const Ertek& v, Keszen& k)
@@ -979,6 +1026,9 @@ static GSErrCode UjProfil (const Ertek& v, Keszen& k)
 	const std::string nev = Szov (v, "n");
 	const Ertek* p = Tomb (v, "p");
 	API_AttributeIndex anyag = {};
+	const std::string forras = Szov (v, "forras");
+	if (!forras.empty ())
+		return ProfilMasolat (v, nev, forras, k);
 	if (nev.empty () || p == nullptr || p->Size () < 3 || p->Size () > 60)
 		return APIERR_BADPARS;
 	if (k.profil.count (nev) != 0)
