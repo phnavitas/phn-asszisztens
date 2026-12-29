@@ -456,6 +456,17 @@ static GSErrCode Rud (const Ertek& v, Keszen& k, API_Element& e, API_ElementMemo
 			memo.assemblySegmentCuts[i].cutType = std::abs (f) > Pi / 4.0 ? APIAssemblySegmentCut_Horizontal : APIAssemblySegmentCut_Vertical;		// meredek rúdnál a függőleges vágás a végét messzire kihúzná
 	}
 	ProfilUrit (memo, e.beam.nProfiles);
+	const double hv = Num (v, "hv", 0.0);		// egyenletesen vékonyodó gerenda (a kiékelés gerince): a tengely az alsó éle, hv a végmagasság
+	if (hv > 0.0) {
+		if (e.beam.nSegments != 1)
+			return APIERR_GENERAL;
+		API_AssemblySegmentData& s = memo.beamSegments[0].assemblySegmentData;
+		s.isHomogeneous = false;
+		s.isWidthAndHeightLinked = s.isEndWidthAndHeightLinked = false;
+		s.endWidth = s.nominalWidth;
+		s.endHeight = hv;
+		e.beam.anchorPoint = APIAnc_MB;
+	}
 	return Num (v, "h2", 0.0) > 0.0 ? Nyereg (v, e, memo) : NoError;
 }
 
@@ -682,6 +693,105 @@ static GSErrCode Racs (const Ertek& v, Keszen& k, API_Element& e, API_ElementMem
 	return NoError;
 }
 
+static double ParErtek (API_AddParType** p, const char* nev)
+{
+	const Int32 n = p == nullptr ? 0 : (Int32) (BMGetHandleSize (reinterpret_cast<GSHandle> (p)) / sizeof (API_AddParType));
+	for (Int32 i = 0; i < n; ++i) {
+		if (std::strcmp ((*p)[i].name, nev) == 0 && (*p)[i].typeMod == API_ParSimple)
+			return (*p)[i].value.real;
+	}
+	return 0.0;
+}
+
+// A letett nyílászáró falnyílása (ac_wallhole_*): a kapuk tokja a fal mögé takar, ezért a lyuk kisebb a névleges méretnél
+static bool Falnyilas (const API_Guid& g, double& b, double& h)
+{
+	API_Element e = {};
+	e.header.guid = g;
+	API_ParamOwnerType o = {};
+	o.libInd = -1;
+	o.guid = g;
+	if (ACAPI_Element_Get (&e) != NoError)
+		return false;
+	o.type = e.header.type;
+	if (ACAPI_LibraryPart_OpenParameters (&o) != NoError)
+		return false;
+	API_GetParamsType p = {};
+	const bool jo = ACAPI_LibraryPart_GetActParameters (&p) == NoError;
+	ACAPI_LibraryPart_CloseParameters ();
+	if (jo) {
+		b = ParErtek (p.params, "ac_wallhole_width");
+		h = ParErtek (p.params, "ac_wallhole_height");
+		ACAPI_DisposeAddParHdl (&p.params);
+	}
+	return jo && b > 0.1 && h > 0.1;
+}
+
+// Az A és a B átírása után a könyvtári elem számolt méretei (tok, szárny, falnyílás) a kedvenc régi méretén maradnának:
+// a paraméterszkripttel újraszámoltatjuk őket. lyuk: a falnyílás legyen pontosan b x h, ne a névleges méret.
+static GSErrCode Meretez (const API_Guid& g, double b, double h, bool lyuk)
+{
+	API_Element e = {}, maszk = {};
+	e.header.guid = g;
+	GSErrCode err = ACAPI_Element_Get (&e);
+	if (err != NoError)
+		return err;
+	API_ParamOwnerType o = {};
+	o.libInd = -1;
+	o.guid = g;
+	o.type = e.header.type;
+	err = ACAPI_LibraryPart_OpenParameters (&o);
+	if (err != NoError)
+		return err;
+	double a[2] = { b, h };
+	const char* const nev[2] = { "A", "B" };
+	const char* const ny[2] = { "ac_wallhole_width", "ac_wallhole_height" };
+	API_GetParamsType p = {};
+	for (int kor = 0; kor < 2; ++kor) {
+		for (int i = 0; i < 2 && err == NoError; ++i) {
+			API_ChangeParamType c = {};
+			CHTruncate (nev[i], c.name, sizeof (c.name));
+			if (kor == 0) {			// előbb más érték, hogy az azonos szám is változásnak számítson
+				c.realValue = a[i] + 0.1;
+				err = ACAPI_LibraryPart_ChangeAParameter (&c);
+			}
+			c.realValue = a[i];
+			if (err == NoError)
+				err = ACAPI_LibraryPart_ChangeAParameter (&c);
+		}
+		if (err == NoError)
+			err = ACAPI_LibraryPart_GetActParameters (&p);
+		if (err != NoError || kor == 1 || !lyuk)
+			break;
+		bool jo = true;
+		for (int i = 0; i < 2; ++i) {
+			const double v = ParErtek (p.params, ny[i]), cel = i == 0 ? b : h;
+			if (v > 0.1 && std::abs (v - cel) > 0.0005 && std::abs (v - cel) < 0.5) {
+				a[i] += cel - v;
+				jo = false;
+			}
+		}
+		if (jo)
+			break;
+		ACAPI_DisposeAddParHdl (&p.params);
+		p = {};
+	}
+	ACAPI_LibraryPart_CloseParameters ();
+	if (err == NoError) {
+		API_ElementMemo memo = {};
+		memo.params = p.params;
+		ACAPI_ELEMENT_MASK_CLEAR (maszk);
+		e.window.openingBase.width = a[0];
+		e.window.openingBase.height = a[1];
+		ACAPI_ELEMENT_MASK_SET (maszk, API_WindowType, openingBase.width);
+		ACAPI_ELEMENT_MASK_SET (maszk, API_WindowType, openingBase.height);
+		err = ACAPI_Element_Change (&e, &maszk, &memo, APIMemoMask_AddPars, true);
+	}
+	if (p.params != nullptr)
+		ACAPI_DisposeAddParHdl (&p.params);
+	return err;
+}
+
 // Nyílászáró kedvencből; ha nincs megadva vagy nem tehető le, az eszköz alapbeállításából
 static GSErrCode Nyilas (const Ertek& v, const API_Guid& fal)
 {
@@ -719,8 +829,10 @@ static GSErrCode Nyilas (const Ertek& v, const API_Guid& fal)
 		ACAPI_DisposeElemMemoHdls (&kedv.memo.Get ());
 		for (UIndex i = 0; i < al.GetSize (); ++i)
 			ACAPI_DisposeElemMemoHdls (&al[i].memo);
-		if (err == NoError)
+		if (err == NoError) {
+			Meretez (kedv.element.header.guid, b, h, Num (v, "lyuk", 0.0) > 0.5);
 			return NoError;
+		}
 	}
 	API_Element e = {};
 	API_ElementMemo memo = {};
@@ -745,6 +857,8 @@ static GSErrCode Nyilas (const Ertek& v, const API_Guid& fal)
 		}
 		ACAPI_DisposeElemMemoHdls (&memo);
 	}
+	if (err == NoError)
+		Meretez (e.header.guid, b, h, Num (v, "lyuk", 0.0) > 0.5);
 	return err;
 }
 
@@ -1144,6 +1258,22 @@ static std::vector<API_Guid> Sajatok ()
 	return ki;
 }
 
+// A módosított fal nagy nyílásainak (kapuk) tényleges falnyílása: helye; szélesség; magasság; a fal mentén
+static std::string Lyukak (const API_Guid& fal)
+{
+	std::string s;
+	GS::Array<API_Guid> l;
+	ACAPI_Grouping_GetConnectedElements (fal, API_ElemType (API_DoorID), &l);
+	for (const API_Guid& x : l) {
+		API_Element o = {};
+		o.header.guid = x;
+		double b = 0.0, h = 0.0;
+		if (ACAPI_Element_Get (&o) == NoError && o.window.openingBase.width > 1.8 && Falnyilas (x, b, h))
+			s += Sz (o.window.objLoc) + Sz (b) + Sz (h);
+	}
+	return s;
+}
+
 GS::UniString Allapot (const GS::UniString& param)
 {
 	const int csarnok = std::max (1, std::atoi (Utf8 (param).c_str ()));
@@ -1159,6 +1289,7 @@ GS::UniString Allapot (const GS::UniString& param)
 		Cimke c;
 		std::string most, guid;
 		int szint;
+		std::string lyuk;
 	};
 	std::vector<Kezi> kezi;
 	std::vector<std::string> kulcsok;
@@ -1183,7 +1314,7 @@ GS::UniString Allapot (const GS::UniString& param)
 		API_Elem_Head fej = {};
 		fej.guid = g;
 		ACAPI_Element_GetHeader (&fej);
-		kezi.push_back ({ c, most, Utf8 (APIGuidToString (g)), (int) fej.floorInd });
+		kezi.push_back ({ c, most, Utf8 (APIGuidToString (g)), (int) fej.floorInd, fej.type == API_WallID ? Lyukak (g) : std::string () });
 	}
 	if (valtott)
 		ACAPI_Database_ChangeCurrentDatabase (&elozo);
@@ -1209,6 +1340,8 @@ GS::UniString Allapot (const GS::UniString& param)
 		Kiir (w, "r", k.c.ujj);
 		Kiir (w, "u", k.most);
 		Kiir (w, "g", k.guid);
+		if (!k.lyuk.empty ())
+			Kiir (w, "ly", k.lyuk);
 		w.Key ("sz");
 		w.Int (k.szint);
 		w.EndObject ();
