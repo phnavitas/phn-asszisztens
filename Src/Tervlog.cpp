@@ -180,7 +180,7 @@ static void KulcsTorlese ()
 // --- HTTP ---------------------------------------------------------------------------
 
 // POST a bovitmeny RPC-re. Siker: true és a válasz törzse; hiba: false és magyar üzenet.
-static bool Hivas (const std::string& torzs, std::string& valasz, std::string& hiba)
+static bool Hivas (const std::string& torzs, std::string& valasz, std::string& hiba, const wchar_t* hova = Kiszolgalo, const wchar_t* ut = Utvonal, const std::wstring& tobb = std::wstring ())
 {
 	valasz.clear ();
 	hiba.clear ();
@@ -195,10 +195,10 @@ static bool Hivas (const std::string& torzs, std::string& valasz, std::string& h
 	WinHttpSetTimeouts (munkamenet, 8000, 8000, 15000, 30000);
 
 	bool ok = false;
-	HINTERNET kapcsolat = WinHttpConnect (munkamenet, Kiszolgalo, INTERNET_DEFAULT_HTTPS_PORT, 0);
-	HINTERNET keres = kapcsolat ? WinHttpOpenRequest (kapcsolat, L"POST", Utvonal, nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) : nullptr;
+	HINTERNET kapcsolat = WinHttpConnect (munkamenet, hova, INTERNET_DEFAULT_HTTPS_PORT, 0);
+	HINTERNET keres = kapcsolat ? WinHttpOpenRequest (kapcsolat, L"POST", ut, nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) : nullptr;
 	if (keres != nullptr) {
-		std::wstring fejlec = L"Content-Type: application/json\r\napikey: " + Szeles (PublikusKulcs) + L"\r\n";
+		std::wstring fejlec = L"Content-Type: application/json\r\n" + (tobb.empty () ? L"apikey: " + Szeles (PublikusKulcs) + L"\r\n" : tobb);
 		if (WinHttpSendRequest (keres, fejlec.c_str (), (DWORD) -1L, (LPVOID) torzs.data (), (DWORD) torzs.size (), (DWORD) torzs.size (), 0) &&
 			WinHttpReceiveResponse (keres, nullptr))
 		{
@@ -232,6 +232,15 @@ static bool Hivas (const std::string& torzs, std::string& valasz, std::string& h
 		WinHttpCloseHandle (kapcsolat);
 	WinHttpCloseHandle (munkamenet);
 	return ok;
+}
+
+// Az ELBA csarnokárazása (elba.csarnok_becsles); a törzsben: mennyiségek és a géphez kötött kulcs. Vissza: a válasz JSON-ja, hibánál "#..."
+std::string ElbaAr (const std::string& torzs)
+{
+	const std::wstring k = L"sb_publishable_29iZbTv-PiooYz-8UpZ0lQ_ky-0CzfQ";		// publikus, az elba.hu oldalban is benne van
+	std::string valasz, hiba;
+	const bool ok = Hivas (torzs, valasz, hiba, L"yoojikavcngwpxjvowby.supabase.co", L"/rest/v1/rpc/csarnok_becsles", L"apikey: " + k + L"\r\nAuthorization: Bearer " + k + L"\r\nAccept: application/json\r\nContent-Profile: elba\r\n");
+	return ok ? valasz : (hiba.empty () ? std::string ("#halozat") : hiba);
 }
 
 // --- JSON segédek ---------------------------------------------------------------

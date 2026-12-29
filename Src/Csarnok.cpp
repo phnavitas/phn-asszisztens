@@ -495,6 +495,10 @@ static GSErrCode Fal (const Ertek& v, Keszen& k, API_Element& e, API_ElementMemo
 		e.wall.profileType = APISect_Poly;
 		e.wall.referenceLineLocation = APIWallRefLine_Outside;
 		e.wall.flipped = Num (v, "tuk", 0.0) > 0.5;
+		if (Num (v, "sv", 0.0) > 0.5) {		// szélességében nyújtható profil: a névleges vastagsággal
+			e.wall.thickness = vtg;
+			e.wall.thickness1 = vtg;
+		}
 	} else {
 		if (!ko.empty ()) {
 			if (!Index (k.reteg, ko, e.wall.composite))
@@ -681,7 +685,7 @@ static GSErrCode Racs (const Ertek& v, Keszen& k, API_Element& e, API_ElementMem
 static GSErrCode Nyilas (const Ertek& v, const API_Guid& fal)
 {
 	const API_ElemTypeID tip = Num (v, "ajto", 0.0) > 0.5 ? API_DoorID : API_WindowID;
-	const double b = Num (v, "b", 1.0), h = Num (v, "h", 1.0);
+	const double b = Num (v, "b", 1.0), h = Num (v, "h", 1.0), ft = Num (v, "ft", 0.0);
 	auto Beallit = [&] (API_Element& e, API_ElementMemo& memo) {
 		e.window.owner = fal;
 		e.window.objLoc = Num (v, "hol", 0.0);
@@ -689,6 +693,11 @@ static GSErrCode Nyilas (const Ertek& v, const API_Guid& fal)
 		e.window.lower = Num (v, "alj", 0.0);
 		e.window.openingBase.width = b;
 		e.window.openingBase.height = h;
+		if (ft > 0.0) {			// a kedvencek tokja vastag falhoz van beállítva: vékony falban a fal síkján kívülre esne
+			const double legf = (std::max) (0.0, ft / 2.0 - 0.03);
+			e.window.revealDepthLocation = APIWDRevealDepth_Side;
+			e.window.revealDepthOffset = (std::min) ((std::max) (0.0, e.window.revealDepthOffset), legf);
+		}
 		ParSzam (memo.params, "A", b);
 		ParSzam (memo.params, "B", h);
 	};

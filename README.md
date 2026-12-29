@@ -154,3 +154,4 @@ Az ablak fülei: Projekt (adatlap, döntések, tervezők, Architools), Műleír�
 - 0.54.0: Csarnok: füstkötényfal a füstszakaszok határán (fix vagy mobil), modellben, rajzon, konszignációban, tűzvédelmi leírásban; a becsült ár csak az éles ELBA-ból jön.
 - 0.54.1: Tűzvédelem: a füstelvezetés, légpótlás és füstkötény minden megállapítása pontos OTSZ- és TvMI-pontra hivatkozik.
 - 0.55.0: Csarnok: az ELBA-ár pluginkulccsal kérhető; a kulcs a gépen, titkosítva marad, a napi keretet a program kíméli.
+- 0.56.0: Csarnok: átrendezett felület (balra a döntések témánként, jobbra rajz és számítás), Megjelenés csoport; javítva a keretsarok kiékelése, a rácsrudak illesztése, a vékony falból kilógó nyílászárók; az öltözőblokk falai az irodai GK-profilokból, helyiség szerint; az ELBA-árat a bővítmény az Archicad hálózatán kéri le; a böngészős oldal letölthető működő fájlként.

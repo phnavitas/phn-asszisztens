@@ -120,6 +120,7 @@ void MuleirasAblak::JSObjektumRegisztralasa ()
 		const std::string k = be == GS::UniString ("torles") ? std::string () : std::string (be.ToCStr (CC_UTF8).Get ());
 		return JSErtek (GS::UniString (Tervlog::ElbaKulcsMentese (k) ? "ok" : "hiba"));
 	}));
+	mle->AddItem (new JS::Function ("ElbaAr", [] (GS::Ref<JS::Base> p) { return JSErtek (GS::UniString (Tervlog::ElbaAr (std::string (JSSzoveg (p).ToCStr (CC_UTF8).Get ())).c_str (), CC_UTF8)); }));
 	mle->AddItem (new JS::Function ("Foliak", [] (GS::Ref<JS::Base>) { return JSErtek (TerepRajz::Foliak ()); }));
 	mle->AddItem (new JS::Function ("Tomegek", [] (GS::Ref<JS::Base> p) { return JSErtek (TerepRajz::Tomegek (JSSzoveg (p))); }));
 	mle->AddItem (new JS::Function ("KozmuTargyak", [] (GS::Ref<JS::Base> p) { return JSErtek (TerepRajz::KozmuTargyak (JSSzoveg (p))); }));

@@ -56,6 +56,7 @@ std::string	JavasoltKod (const std::string& utvonal);	// a Tervlog által hozzá
 // Az ELBA csarnokárazás kulcsa: ugyanígy, DPAPI-val titkosítva (elba.kulcs); a Tervlogtól független
 std::string	ElbaKulcs ();
 bool		ElbaKulcsMentese (const std::string& kulcs);	// üres: törli
+std::string	ElbaAr (const std::string& torzs);				// a válasz JSON-ja, hibánál "#..."
 
 }
 
