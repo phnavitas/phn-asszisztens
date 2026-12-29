@@ -1563,7 +1563,7 @@ var MUVELET = {
   cntorol: function () { if (!cnAll.epul && !cnAll.pontVar) CnTorolCs ().catch (function (e) { Allapot (e.message, true); }); },
   avpdf: function () { var id = akt; if (AV_TERV[id].onallo) AvUjra (id); Futtat ('PDF készül…', function () { return (id === 'csarnok' ? Konyvtar ('pdfmake.js').then (function () { return Konyvtar ('vfs_fonts.js'); }).then (PdfBetu).then (function (betu) { return TlPdf (id, betu); }) : AvPdf (id)).then (function (b) { return window.MLE.FajlMentes (FajlNev (AV_TERV[id].fajl, 'pdf') + '\n' + b); }); }); },
   avrajz: function (g) { var id = akt; g.disabled = true; Allapot ('Rajz készül az Archicadben…'); Ment ().then (function () { return AvRajzol (id); }).then (function () { Allapot (avAll.rajz[id]); }).catch (function (e) { Allapot (e.message, true); g.disabled = false; }); },
-  avlapra: function (g) { var id = akt; g.disabled = true; Allapot ('Tervlapok készülnek az Archicadben…'); Ment ().then (function () { return TlLerak (id); }).then (function () { Allapot (avAll.rajz[id]); return Ment (); }).catch (function (e) { Allapot (e.message, true); }).then (function () { if (akt === id) SzerkRajz (); g.disabled = false; }); },
+  avlapra: function (g) { var id = akt; g.disabled = true; Allapot ('Tervlapok készülnek az Archicadben…'); Ment ().then (function () { return TlLerak (id); }).then (function () { return Ment (); }).then (function () { Allapot (avAll.rajz[id]); }).catch (function (e) { Allapot (e.message, true); }).then (function () { if (akt === id) SzerkRajz (); g.disabled = false; }); },
   avtaj: function (g) { AvPapirBe (akt, 'allo', g.dataset.s); },
   avlapmind: function () { AvPapirBe (akt, 'mind'); },
   tkjova: function () { TkJova (); },

@@ -13,7 +13,7 @@ function TlUres (m) { // a mesterlap legnagyobb üres téglalapja: a kereten bel
 function TlMesterLapok (ml, faz) { // méretenként a legjobban illő mesterlap; a tekercs hossza szabad
   var ki = [], K = {}; ml.forEach (function (m) {
     if (m.w < 150 || m.h < 150 || /üres|leírás|fot[óo]|plakát|címlap/i.test (m.nev)) return; var t = TlUres (m); if (!t || (t[2] - t[0]) * (t[3] - t[1]) < 0.35 * m.w * m.h) return; var tek = /tekercs|roll/i.test (m.nev), ko = /konszign/i.test (m.nev), egy = [1, 2].filter (function (q) { return TL_FAZ[q][2].test (m.nev); })[0]; if (egy && egy !== faz) return;
-    var k = (tek ? 't' + m.h : m.w + 'x' + m.h) + (ko ? 'k' : ''), p = egy ? 2 : 1, l = { nev: m.nev.trim (), id: m.id, w: m.w, h: m.h, t: t, ko: ko }; if (tek) l.tek = Math.max (400, Math.round (m.h * 1.4 / 50) * 50); if (!K[k] || K[k].p < p) K[k] = { p: p, l: l }; }); Object.keys (K).forEach (function (k) { ki.push (K[k].l); }); return ki;
+    var k = (tek ? 't' + m.h : m.w + 'x' + m.h) + (ko ? 'k' : ''), p = egy ? 2 : 1, l = { nev: m.nev.trim (), id: m.id, w: m.w, h: m.h, t: t, ko: ko }; if (tek) l.tek = Math.max (400, Math.round (m.h * 1.5 / 50) * 50); if (!K[k] || K[k].p < p) K[k] = { p: p, l: l }; }); Object.keys (K).forEach (function (k) { ki.push (K[k].l); }); return ki;
 }
 // --- Elrendezés egy lapon: a lap tetejétől lefelé, balról jobbra, mindig a legfelső szabad helyre -------------------------------------------------------------------------
 function TlPakol (W, H, bl) {
