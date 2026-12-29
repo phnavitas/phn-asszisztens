@@ -109,6 +109,10 @@
 	"MuleirasCsarnokSzoc.js"
 }
 
+'DATA' ID_CSARNOKL_JS "Csarnok lakatos, konszignacio" {
+	"MuleirasCsarnokLak.js"
+}
+
 'DATA' ID_TUZ_JS "Tuzvedelem" {
 	"MuleirasTuz.js"
 }
