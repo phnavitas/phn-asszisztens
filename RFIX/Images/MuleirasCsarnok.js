@@ -114,10 +114,12 @@ function CnFalMag (kf, z0, z1) {
   var cs = ((cnAll.k || {}).profil || []).filter (function (p) { return p.f && !p.ny && p.h > 0.3 && (p.n === kf.n || p.n === kf.n + ' oromfal'); }).sort (function (a, b) { return a.h - b.h; }), l = [], z = z0; if (!cs.length) cs = [{ n: kf.n, h: kf.h }];
   while (z < z1 - 0.02 && l.length < 12) { var H = z1 - z, ny = sor.filter (function (q) { return H >= q.hmin - 0.001 && H <= q.h + 0.05; })[0]; if (ny) { l.push ({ kf: { pr: ny.n }, z0: z, z1: z1, ny: 1 }); break; } var p = cs.filter (function (q) { return q.h >= z1 - z - 0.01; })[0] || cs[cs.length - 1], m = p.h > 1.5 ? Math.floor (p.h + 0.02) : p.h; l.push ({ kf: { pr: p.n }, z0: z, z1: z + p.h }); z += m; if (p.h >= z1 - (z - m) - 0.01) break; } return l;
 }
+// A kedvenc saját szegést hoz (a nevében: szegéssel): a program akkor a modellbe nem tesz mellé másikat, a mennyiségben és a rajzon marad
+var CN_SAJSZEG = /szegéss?el/i; function CnSajSzeg (o, ku) { var r = /^SGn(\d)\.(.+)\.[012]$/.exec (ku || ''), q = r && o.ny.filter (function (x) { return x.o === +r[1] && String (x.m) === r[2]; })[0]; return !!q && !q.zs && CN_SAJSZEG.test (CnKedv (q.t).n); }
 function CnKedv (k) { // kapu, ajtó, ablak kedvence
   var K = cnAll.k || {}, l = (k === 'ablak' ? K.ablak : K.ajto) || [], re = { kapu: [/ipari kapu/i, /garázs|szekcion|kapu/i], ajto: [/acél.*egysz/i, /kültéri|bejárati/i], bajto: [/beltéri.*egysz/i, /beltéri/i, /acél.*egysz/i], ablak: [/egyszárny|fix/i, /ablak/i] }[k], n = (Cn ().val || {})[k];
   if (k === 'kapu') l = l.filter (function (x) { return /kapu|garázs|szekcion/i.test (x) && !/kerít/i.test (x); }); else if (/ajto/.test (k)) l = l.filter (function (x) { return !/kapu|garázs|szekcion|kerít/i.test (x); });
-  var x = l.indexOf (n) >= 0 ? n : ''; re.some (function (r) { return x = x || l.filter (function (q) { return r.test (q); })[0] || ''; }); return { l: l, n: x };
+  var x = l.indexOf (n) >= 0 ? n : ''; re.some (function (r) { var t = l.filter (function (q) { return r.test (q); }); return x = x || t.filter (function (q) { return !CN_SAJSZEG.test (q); })[0] || t[0] || ''; }); return { l: l, n: x };
 }
 // A rácsrúd zártszelvénye: a választott vagy számolt, különben az övnél eggyel kisebb
 function CnRacsrud (ov) { var l = CnLista ('rr').filter (function (q) { return CnSzelveny (q.n) < CnSzelveny (ov.n) || CnSzelveny (ov.n) <= 80 && CnSzelveny (q.n) <= 80; }), n = (Cn ().val || {}).rr || (cnAll.aj || {}).rr, x = CnLista ('rr').filter (function (q) { return q.n === n; })[0] || l.sort (function (a, b) { return CnSzelveny (b.n) - CnSzelveny (a.n) || CnKmAdat (a.n).A - CnKmAdat (b.n).A; })[0]; return x ? { n: x.n, pr: x.pr, b: x.b, h: x.h, std: x.std } : ov; }
@@ -550,7 +552,7 @@ function CnElemekR (o, l) { // egy rész elemei; elso: a közös elemek (raszter
   o.kt.forEach (function (k) { var ku = 'K' + k.q.o + '.' + k.q.m + '.'; [k.a, k.b].forEach (function (t, j) { var p = k.P (t); l.push (CnMint (k.w, { t: 'pil', x: p[0], y: p[1], z0: k.z0, z1: k.z1, f: 0, fo: 'acel', sz: 'f', id: 'CS-K1', ku: ku + j })); }); [k.zf, k.zl].forEach (function (z, j) { if (z != null) l.push (CnMint (k.w, { t: 'rud', a: k.P (k.va).concat ([z]), v: k.P (k.vb).concat ([z]), fo: 'acel', sz: 'f', id: 'CS-K1', ku: ku + (2 + j) })); }); });
   // falvázgerendák, lemezszegések
   o.fg.forEach (function (q) { l.push (CnMint (o.fgs, { t: 'rud', a: CnPont (o, q.s, q.a, o.fgs.h / 2).concat ([q.z]), v: CnPont (o, q.s, q.b, o.fgs.h / 2).concat ([q.z]), pf: Math.PI / 2, fo: 'acel', sz: 'f', id: 'CS-FG', ku: q.ku })); });
-  o.szl.forEach (function (e) { l.push (Object.assign ({}, e)); });
+  o.szl.forEach (function (e) { if (!CnSajSzeg (o, e.ku)) l.push (Object.assign ({}, e)); });
   // panelillesztések lécként, ha a fal nem a panelek saját profiljából készül
   if (o.panel && !o.kf.pr) [0, 1, 2, 3].forEach (function (s) { CnBordak (o, s, 1).forEach (function (q, j) { var a = CnPont (o, s, q.a[0], -o.v - 0.002), b = CnPont (o, s, q.b[0], -o.v - 0.002), e = { an: CnAny ('lemez'), fo: 'fal', sz: 'f', id: 'CS-FB', ku: 'PB' + s + ks + '.' + j }; l.push (Object.assign (e, o.fug ? { t: 'pil', x: a[0], y: a[1], z0: q.a[1], z1: q.b[1], f: 0, b: s % 2 ? 0.004 : 0.02, h: s % 2 ? 0.02 : 0.004 } : { t: 'rud', a: a.concat ([q.a[1]]), v: b.concat ([q.b[1]]), b: 0.004, h: 0.02 })); }); });
   // belső falak a tető alsó síkjáig
