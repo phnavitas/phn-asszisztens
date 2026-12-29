@@ -567,6 +567,9 @@ function TvEredmeny () {
     return l;
   });
 }
+// Zóna nélküli modellnél sok vizsgálat ugyanazért marad el: ez egy ok, egy sor
+function TvNincsZona (l) { return geo && !geo.zonak.length ? l.filter (function (t) { return !t.kezi && t.eredmeny === 'tisztazando' && t.mert === 'nincs zóna a modellben'; }) : []; }
+function TvNyitDb () { var l = TvEredmeny (), nz = TvNincsZona (l); return l.filter (function (t) { return !t.kerdes && /hiba|tisztazando/.test (t.eredmeny) && nz.indexOf (t) < 0; }).length + (nz.length ? 1 : 0); }
 function TvJson () {
   var l = TvEredmeny (), kod = tervlogTerv.kod || '';
   return { projekt_kod: kod, ideje: tvAll.ideje, lista_verzio: TERVELL_VERZIO, osszes: l.length,
@@ -649,12 +652,12 @@ function TvSzerk () { return '<div class="tvlap">' + TvTartalom () + '</div>'; }
 function TvTartalom () {
   var h = '<div class="lapfej">' + Fejlec ('Tervek a modellből', 'Kattints egy szabályra, majd egy sorra a részletekért.', 'A modellből számol, a modellt nem módosítja. Segédlet, a tervező felelősségét nem váltja ki.') + '</div>' + (tvAll.uzenet ? '<div class="uzi figy">' + Esc (tvAll.uzenet) + '</div>' : '');
   if (tvAll.fut || !geo) return h + (tvAll.fut ? '<p>A modell olvasása: <span id="tvHalad">' + Esc (tvAll.halad) + '</span></p><p class="halv">Közben dolgozhatsz az Archicadben.</p><div class="gsor"><button data-m="tvall">Leállítás</button></div>' : '<div class="gsor"><button data-m="tvujra">Újrafuttatás</button></div>');
-  var l = TvEredmeny (), N = function (e, k) { return l.filter (function (t) { return t.eredmeny === e && !!t.kerdes === !!k; }); }, hiba = N ('hiba'), tiszt = N ('tisztazando'), jo = N ('jo').concat (N ('jo', true)), nem = N ('nem_erinti').concat (N ('nem_erinti', true)), ker = N ('tisztazando', true);
-  var ful = [['nyitott', 'Hiba és tisztázandó', hiba.length + tiszt.length], ['kerdes', 'Kérdés a tervezőnek', ker.length], ['jo', 'Rendben', jo.length], ['nem', 'Nem érinti', nem.length]];
+  var l = TvEredmeny (), N = function (e, k) { return l.filter (function (t) { return t.eredmeny === e && !!t.kerdes === !!k; }); }, hiba = N ('hiba'), tiszt = N ('tisztazando'), jo = N ('jo').concat (N ('jo', true)), nem = N ('nem_erinti').concat (N ('nem_erinti', true)), ker = N ('tisztazando', true), nz = TvNincsZona (l); tiszt = tiszt.filter (function (t) { return nz.indexOf (t) < 0; });
+  var ful = [['nyitott', 'Hiba és tisztázandó', hiba.length + tiszt.length + (nz.length ? 1 : 0)], ['kerdes', 'Kérdés a tervezőnek', ker.length], ['jo', 'Rendben', jo.length], ['nem', 'Nem érinti', nem.length]];
   if (keszRejt ()) { ful = ful.slice (0, 2); if (tvAll.szur !== 'kerdes') tvAll.szur = 'nyitott'; }
   h = h.replace ('<!--kesz-->', KeszKapcs (jo.length + nem.length));
   h += '<div class="gsor"><span class="vag">' + ful.map (function (f) { return '<button data-m="tvszur" data-k="' + f[0] + '"' + (tvAll.szur === f[0] ? ' class="akt"' : '') + '>' + f[1] + ' (' + f[2] + ')</button>'; }).join ('') + '</span><button data-m="tvujra">Újrafuttatás</button><button data-m="tvment">Eredmény mentése (JSON)…</button><span class="halv">' + new Date (tvAll.ideje).toLocaleTimeString ('hu-HU', { hour: '2-digit', minute: '2-digit' }) + '-kor futott</span></div>';
-  if (tvAll.szur === 'nyitott') h += (hiba.length ? '' : '<div class="uzi">Nem talált egyértelmű hibát.</div>') + TvCsoport (hiba.concat (tiszt), 'n');
+  if (tvAll.szur === 'nyitott') h += (hiba.length ? '' : '<div class="uzi">Nem talált egyértelmű hibát.</div>') + (nz.length ? '<div class="uzi figy"><b>Nincs zóna a modellben, ezért ' + nz.length + ' vizsgálat nem futott le.</b> Készíts zónákat a helyiségekhez, majd futtasd újra.</div>' + Nyilo ('tvnz', 'Elmaradt vizsgálatok', nz.length + ' tétel', '<div class="halv">' + nz.map (function (t) { return Esc (t.kod + ' ' + t.szabaly.mit); }).join (', ') + '</div>', false) : '') + TvCsoport (hiba.concat (tiszt), 'n');
   else if (tvAll.szur === 'kerdes') h += '<p class="halv">Ezeket a modellből nem lehet eldönteni. A „Döntés…” gombbal, indoklással lezárhatod.</p><label><input type="checkbox" data-m="tvspec"' + (tvAll.spec ? ' checked' : '') + '> A ritka, különleges tételek is</label>' + TvCsoport (ker, 'k');
   else h += TvCsoport (tvAll.szur === 'jo' ? jo : nem, 'x');
   if (tvAll.szur === 'nyitott') {

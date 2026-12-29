@@ -416,7 +416,7 @@ function InfoErtek (kulcsok) {
 }
 function AutoAdat (kulcs) {
   if (kulcs === 'kelt') return Ma ();
-  if (kulcs === 'eljaras') return EljarasAuto ().v || 'Építési engedélyezési eljárás';
+  if (kulcs === 'eljaras') return EljarasAuto ().v;
   if (kulcs === 'kockazat') return KockazatAuto ().v;
   var m = ADATMEZOK.filter (function (x) { return x[0] === kulcs; })[0];
   return m ? InfoErtek (m[2]) : '';
@@ -438,7 +438,7 @@ function TervezoLista () {
 function Behelyettesit (t) {
   return String (t || '').replace (/\{(\w+)\}/g, function (m, k) {
     var mezo = ADATMEZOK.filter (function (x) { return x[0] === k; })[0];
-    if (k === 'tuz_leiras') return TzLeiras (TzEpulet ()) || Hanyzik ('rendeltetés vagy helyiségek'); if (k === 'tuz_csarnok') return cnAll.T && !cnAll.T.baj ? TzLeiras (TzCsarnok (cnAll.T)) : Hanyzik ('nyisd meg a Csarnok nézetet');
+    if (k === 'tuz_leiras') return TzLeiras (TzEpulet ()) || Hanyzik (TzEpulet ().hiany ? TzEpulet ().hiany.map (function (x) { return x[1]; }).join (', ') : 'rendeltetés vagy helyiségek'); if (k === 'tuz_csarnok') return cnAll.T && !cnAll.T.baj ? TzLeiras (TzCsarnok (cnAll.T)) : Hanyzik ('nyisd meg a Csarnok nézetet');
     if (k === 'gepesz_csarnok' || k === 'villany_csarnok') return cnAll.T && !cnAll.T.baj ? GvLeiras (GvSzamol (cnAll.T), k.split ('_')[0]) : Hanyzik ('nyisd meg a Csarnok nézetet');
     if (k === 'kockazat') return Kockazat () || Hanyzik ('kockázati osztály');
     if (!mezo) return m;
@@ -595,7 +595,7 @@ function SzovegBlokk (szoveg) {
 function Elerhetoseg (nev) { var t = TervezoKeres (nev); return t ? [t.ceg, t.cim, t.email, t.tel].filter (Boolean).join ('\n') : ''; }
 function AlairoBlokk (t) {
   return [T (null, [
-    ['Eljárás', A ('eljaras')], ['Építési tevékenység', A ('tevekenyseg') || A ('targy') || Hanyzik ('Építési tevékenység')],
+    ['Eljárás', A ('eljaras') || Hanyzik ('Eljárás')], ['Építési tevékenység', A ('tevekenyseg') || A ('targy') || Hanyzik ('Építési tevékenység')],
     ['Rendeltetés, egységek', (A ('rendeltetes') || Hanyzik ('Rendeltetés')) + (Egysegek () ? ', ' + Egysegek () + ' önálló rendeltetési egység' : '')],
     ['Építés helye', (A ('cim') || Hanyzik ('Építés helye')) + ', hrsz. ' + (A ('hrsz') || Hanyzik ('hrsz.'))],
     ['Építtető', [A ('epitteto') || Hanyzik ('Építtető'), A ('epitteto_cim'), A ('epitteto_email'), A ('epitteto_tel')].filter (Boolean).join ('\n')],
@@ -812,8 +812,9 @@ function Ellenorzes () {
     var k = (St ('szakkerdes').valasz || {})[x[0]], a = SzakAuto (x[0]);
     if (k != null && a.v != null && (k === 1) !== a.v) U ('tart', 'figy', 'Szakkérdés: ' + x[2], '„' + (k ? 'Igen' : 'Nem') + '” a válasz, a modell alapján „' + (a.v ? 'Igen' : 'Nem') + '” lenne (' + a.miert + ').', 'szakkerdes');
   });
-  var nyitott = KAPCSOLOK.filter (function (k) { return Kapcs (k[0]) == null; });
-  if (nyitott.length) U ('tart', 'figy', 'Még eldöntendő', nyitott.map (function (k) { return k[1]; }).join (', ') + '.', 'dontesek');
+  var ee = EgysegEllent (); if (ee) U ('tart', 'figy', 'Ellentmondó lakásszám', ee, 'adatlap');
+  var nyitott = DontNyitott ();
+  if (nyitott.length) U ('tart', 'figy', 'Még eldöntendő · ' + nyitott.length, nyitott.map (function (k) { return k[1]; }).join (', ') + '.', 'dontesek');
   l = l.concat (Vizsgalatok ());
   var bt = Szam (BeepErtek ('felett')), zb = Szam (St ('zold').beepitett);
   if (isFinite (bt) && isFinite (zb) && Math.abs (bt - zb) > 0.01) U ('tart', 'figy', 'Eltérő beépített terület', 'A beépítésnél ' + F (bt) + ', a zöldfelületnél ' + F (zb) + ' m² áll.', 'zold');
@@ -830,9 +831,9 @@ var fulUtolso = {}, fejUtolso = 'bevezetes';
 function FulNeve (id) { return Object.keys (FULEK).filter (function (f) { return FULEK[f].some (function (n) { return n[0] === id; }); })[0] || 'muleiras'; }
 function NezetE (id) { return FULEK[FulNeve (id)].some (function (n) { return n[0] === id; }); }
 function FulRajz () {
-  var ful = FulNeve (akt), al = NezetE (akt) ? akt : 'fejezetek', db = { ellenorzes: Ellenorzes ().filter (function (x) { return x.pont !== 'ok'; }).length, tervell: geo && ful === 'ellenorzes' ? TvEredmeny ().filter (function (t) { return !t.kerdes && /hiba|tisztazando/.test (t.eredmeny); }).length : 0, rajz: rajzAdat && ful === 'ellenorzes' ? RjDb () : 0 };
+  var ful = FulNeve (akt), al = NezetE (akt) ? akt : 'fejezetek', db = { ellenorzes: Ellenorzes ().filter (function (x) { return x.pont !== 'ok'; }).length, tervell: geo && ful === 'ellenorzes' ? TvNyitDb () : 0, rajz: rajzAdat && ful === 'ellenorzes' ? RjDb () : 0 };
   document.querySelectorAll ('#sav [data-ful]').forEach (function (g) { g.setAttribute ('aria-current', g.dataset.ful === ful); });
-  $ ('alsav').innerHTML = FULEK[ful].map (function (n, i) { return (n[2] && i ? '<span class="cs" aria-hidden="true"></span>' : '') + '<button data-nezet="' + n[0] + '" aria-current="' + (n[0] === al) + '">' + n[1] + (db[n[0]] ? ' (' + db[n[0]] + ')' : '') + '</button>'; }).join ('');
+  $ ('alsav').innerHTML = FULEK[ful].map (function (n, i) { return (n[2] && i ? '<span class="cs" aria-hidden="true"></span>' : '') + '<button data-nezet="' + n[0] + '" aria-current="' + (n[0] === al) + '">' + n[1] + (n[0] in db ? '<span class="fdb">' + (db[n[0]] ? '(' + db[n[0]] + ')' : '') + '</span>' : '') + '</button>'; }).join ('');
   $ ('fo').classList.toggle ('adatlap', ful !== 'muleiras');
   ['nezetGomb', 'wordGomb', 'pdfGomb'].forEach (function (x) { $ (x).hidden = ful !== 'muleiras'; });
 }
@@ -1128,13 +1129,13 @@ function AdatlapSzerk () {
       }).join ('') + '</div>';
     return g.ritka ? '<details class="doboz"' + (ritkaNyitva ? ' open' : '') + '><summary><b>' + Esc (g.cim) + '</b></summary>' + h + '</details>' : '<section class="doboz"><h2>' + Esc (g.cim) + '</h2>' + h + '</section>';
   }
-  return '<div class="lapfej">' + Fejlec ('Projekt adatlap', 'Az Archicad Projektinfója: innen veszi az adatot a pecsét, a tervlap és a műleírás.', '', tele) + '</div>' + TervlogDoboz () + '<div class="csopok">' + ADATLAP.map (Csop).join ('') + '</div>';
+  return '<div class="lapfej">' + Fejlec ('Projekt adatlap', 'Az Archicad Projektinfója: innen veszi az adatot a pecsét, a tervlap és a műleírás.', '', tele) + '</div>' + (EgysegEllent () ? '<div class="uzi figy"><b>Ellentmondó lakásszám.</b> ' + Esc (EgysegEllent ()) + '</div>' : '') + TervlogDoboz () + '<div class="csopok">' + ADATLAP.map (Csop).join ('') + '</div>';
 }
 var dontNyit = [], ritkaNyitva = false, tervIdo = null;
 function DontesekSzerk () {
   function Sor (k, cim, sugo, d) { return [k, '<div class="kerd"><div>' + Esc (cim) + (sugo ? '<div class="halv">' + Esc (sugo) + '</div>' : '') + '</div><div>' + d + '</div></div>', d.indexOf ('valassz') >= 0]; }
   var l = [Sor ('eljaras', 'Eljárás', '', Dontes (U ('adat', 'eljaras'), [['Építési engedélyezési eljárás', 'Engedélyezés'], ['Egyszerű bejelentés', 'Egyszerű bejelentés']], EljarasAuto ())),
-    Sor ('kockazat', 'Tűzvédelmi kockázati osztály', 'becslés, a tűzvédelmi tervező állapítja meg', Dontes (U ('adat', 'kockazat'), OSZT.map (function (x) { return [x, x]; }), KockazatAuto ()))].concat (KAPCSOLOK.map (function (k) { return Sor (k[0], k[1], k[2], Dontes (U ('kapcs', k[0]), IN, KapcsAuto (k[0]))); }));
+    Sor ('kockazat', 'Tűzvédelmi kockázati osztály', KockazatHiany () || 'becslés, a tűzvédelmi tervező állapítja meg', Dontes (U ('adat', 'kockazat'), OSZT.map (function (x) { return [x, x]; }), KockazatAuto ()))].concat (KAPCSOLOK.map (function (k) { return Sor (k[0], k[1], k[2], Dontes (U ('kapcs', k[0]), IN, KapcsAuto (k[0]))); }));
   if (szerkUtolso !== 'dontesek') dontNyit = l.filter (function (x) { return x[2]; }).map (function (x) { return x[0]; }); // a nézet megnyitásakor dől el, így válaszoláskor nem ugrik el a sor
   var fel = l.filter (function (x) { return dontNyit.indexOf (x[0]) >= 0; }), le = l.filter (function (x) { return dontNyit.indexOf (x[0]) < 0; }), db = l.filter (function (x) { return x[2]; }).length;
   return Fejlec ('Döntések', 'Ezektől függnek a kötelező fejezetek és a szakkérdések.', '', l.length - db) +

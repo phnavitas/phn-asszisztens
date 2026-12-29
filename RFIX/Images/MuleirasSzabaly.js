@@ -193,7 +193,7 @@ function HasznosTeljes () { var k = Szam (St ('rendeltetes').hasznos); return is
 // --- Eljárás: 281/2024. 16–17. § -------------------------------------------------------------
 function EljarasAuto () {
   var h = HasznosTeljes (), lako = VanRend (function (r, k) { return k !== 'lakas'; }).length === 0 && EgysegSzam ().lakas > 0;
-  if (!h) return D ('', '');
+  if (!h) { var fz = A ('fazis'); return /egyszerű/i.test (fz) ? D ('Egyszerű bejelentés', 'a tervfázis alapján: ' + fz) : /engedély|^ET\b/i.test (fz) ? D ('Építési engedélyezési eljárás', 'a tervfázis alapján: ' + fz) : D ('', ''); }
   if (lako && h <= 300 && !Kapcs ('zartsoru')) return D ('Egyszerű bejelentés', 'csak lakás, ' + F (h, 0) + ' m² hasznos alapterület (16. §)');
   if (lako && h <= 300) return D ('Építési engedélyezési eljárás', 'zártsorú vagy ikres; ha a szomszéd alapozását nem kell megerősíteni, egyszerű bejelentés is lehet (16–17. §)');
   return h > 35 ? D ('Építési engedélyezési eljárás', (lako ? F (h, 0) + ' m² hasznos alapterület, 300 m² felett' : 'nem csak lakóépület, 35 m² felett') + ' (17. §)') : D ('', '');
@@ -202,9 +202,19 @@ function EljarasAuto () {
 // --- Tűzvédelmi kockázati osztály, becslés: OTSZ 10–12. §, 1. melléklet -------------------------
 var OSZT = ['NAK', 'AK', 'KK', 'MK'];
 function KockazatAuto () { // a teljes számítás a MuleirasTuz.js-ben: kockázati egységenként, a hatályos 1. melléklettel
-  return Memo ('kockazat', function () { if (!isFinite (SzintAdat ().felso) && !(doc.tuz || {}).rend) return D ('', ''); var e = TzEpulet (); return e.baj ? D ('', '') : D (e.o, e.m); });
+  return Memo ('kockazat', function () { var e = TzEpulet (); return e.baj ? D ('', '') : D (e.o, e.m + (e.oF.length ? '; feltételezett adat: ' + e.oF.join (', ') : '')); });
 }
+function KockazatHiany () { var e = TzEpulet (); return e.hiany ? 'a becsléshez hiányzik: ' + e.hiany.map (function (x) { return x[1]; }).join (', ') + ' (Automatikus tervek, Tűzvédelem)' : ''; }
 function Kockazat () { return A ('kockazat'); }
+
+// Ami még a tervezőre vár: ugyanez a lista a Döntések lapon és az Ellenőrzésben
+function DontNyitott () { return [['eljaras', 'Eljárás'], ['kockazat', 'Tűzvédelmi kockázati osztály']].filter (function (x) { return !A (x[0]); }).concat (KAPCSOLOK.filter (function (k) { return Kapcs (k[0]) == null; })); }
+// Lakás- és egységszám a szövegekben: ha nem egyezik a számolt egységszámmal vagy egymással, az ellentmondás
+function EgysegEllent () {
+  var l = [], e = EgysegSzam (); [['targy', 'Terv megnevezése'], ['tevekenyseg', 'Építési tevékenység'], ['epulet', 'Épület neve'], ['jellemzo', 'Épület jellemzője'], ['rendeltetes', 'Rendeltetés']].forEach (function (m) { var t = String (A (m[0]) || ''), re = /(\d+)\s*(?:db\s+)?(?:új\s+|önálló\s+)?(lakásos|lakás(?![a-záéíóöőúüű])|lakóegység|rendeltetési egység|apartman)/gi, x, sz = []; while (x = re.exec (t)) sz.push (+x[1]); if (sz.length) l.push ({ m: m[1], sz: sz, o: sz.reduce (function (a, b) { return a + b; }, 0) }); }); if (!l.length) return '';
+  function Jo (q, n) { return q.o === n || q.sz.indexOf (n) >= 0; } var n = [e.n, e.lakas].filter (function (v) { return v > 0; }), ref = n.length ? n : [l[0].o], rossz = l.filter (function (q) { return !ref.some (function (v) { return Jo (q, v); }); }); if (!rossz.length) return '';
+  return l.map (function (q) { return q.m + ': ' + q.sz.join (' + ') + ' lakás'; }).join ('; ') + (n.length ? '; egységszám ' + e.miert + ': ' + e.n : '') + '. Az Építési tevékenység szövege kerül a címlapra.';
+}
 
 // --- Szakkérdések: 281/2024. 3. melléklet ---------------------------------------------------------
 function SzakAuto (k) { return Memo ('sz' + k, function () { return SzakSzamol (k); }); }
@@ -418,7 +428,7 @@ function Vizsgalatok () {
   var info = Szam (AutoAdat ('egysegek')); if (isFinite (info) && EgysegDb ().biztos && EgysegDb ().n !== info) V ('figy', 'Eltérő egységszám', 'A Projektinfóban ' + info + ', a modellben ' + EgysegDb ().n + ' önálló rendeltetési egység van. A műleírásba ' + e.n + ' kerül.', '', 'rendeltetes');
 
   var el = EljarasAuto (); if (el.v) V (A ('eljaras') === el.v ? 'ok' : 'figy', 'Eljárás: ' + A ('eljaras'), el.miert + (A ('eljaras') === el.v ? '.' : '; automatikusan ' + el.v + ' lenne.'), '281/2024.', 'dontesek');
-  var ko = KockazatAuto (); if (ko.v) V ('ok', 'Tűzvédelmi kockázati osztály: ' + Kockazat (), 'Becslés: ' + ko.miert + '. A tűzvédelmi tervező állapítja meg.', 'OTSZ 10–12. §', 'dontesek');
+  var ko = KockazatAuto (); if (ko.v) V (doc.adat.kockazat || !/feltételezett adat/.test (ko.miert) ? 'ok' : 'figy', 'Tűzvédelmi kockázati osztály: ' + Kockazat (), 'Becslés: ' + ko.miert + '. A tűzvédelmi tervező állapítja meg.', 'OTSZ 10–12. §', 'dontesek');
   if (s.kul > 10) V (Kapcs ('felvono') ? 'ok' : 'hiany', 'Személyfelvonó', 'A legalsó és legfelső szint között ' + F (s.kul) + ' m van, 10 m felett kötelező. Kétszintes egység felső szintje nem számít.', 'TÉKA 110. §', 'dontesek');
   else if (Kapcs ('kozhasznalatu') && s.db > 1) V (Kapcs ('felvono') ? 'ok' : 'figy', 'Szintek akadálymentes elérése', s.db + ' szint van, felvonó vagy más akadálymentes megközelítés kell.', 'TÉKA 110. §', 'akadalymentes');
   if (Kapcs ('kozhasznalatu')) V (TargyDb (/mozgássérült|akadálymentes/) || Zonak ().some (function (z) { return /akadálymentes|mozgáskorl/.test (Kn (z)); }) ? 'ok' : 'figy', 'Akadálymentes illemhely', 'Szintenként legalább egy kell.', 'TÉKA 122. §', 'akadalymentes');

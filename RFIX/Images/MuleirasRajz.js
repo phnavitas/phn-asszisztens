@@ -223,7 +223,8 @@ function RjVizsgal () {
       });
       Object.keys (l.fajtak).forEach (function (fj) {
         var rl = l.fajtak[fj], c = RjTart (l, rl), lp = RjLeptek (fj, k), m = {};
-        var lt = Math.max.apply (null, rl.map (function (r) { return r.t; })); rl.forEach (function (r) { if (r.m > 0 && r.t >= lt * 0.4) m[Math.round (r.m)] = 1; }); m = Object.keys (m).map (Number);
+        var lt = Math.max.apply (null, rl.map (function (r) { return r.t; })); rl.forEach (function (r) { if (r.m >= 0.5 && r.t >= lt * 0.4) m[Math.round (r.m)] = 1; }); m = Object.keys (m).map (Number);
+        var ur = rl.filter (function (r) { return !(r.m >= 0.5) && !r.torolt && !/^(kep|pdf)$/.test (r.hiv || ''); }); if (lp && ur.length) U (cs, fj + '-uresrajz', 'figy', 'Üres rajz', ur.map (function (r) { return '„' + (r.nev || (r.f && r.f.nev) || RJ_TIPUS[fj]) + '”'; }).join (', ') + ': nincs tartalma vagy méretaránya. Frissítsd a rajzot, vagy vedd le a lapról.', '');
         if (lp && m.length) {
           var rossz = m.filter (function (x) { return lp.max ? x > lp.max : lp.jo.indexOf (x) < 0; });
           U (cs, fj + '-leptek', rossz.length ? (lp.kell ? 'hiany' : 'figy') : 'ok', RJ_TIPUS[fj] + ' méretaránya', (rossz.length ? 'Most ' : '') + (rossz.length ? rossz : m).map (function (x) { return '1:' + x; }).join (', ') + (rossz.length ? ', ' + (lp.kell ? 'kell' : 'javasolt') + ': ' + lp.sz : '') + '.', fej + (k ? { alap: '5.7 a)', metszet: '5.8 a)', homlokzat: '5.9 a)' } : { helyszin: '5.4', alap: '5.5 a)', metszet: '5.6 b)', homlokzat: '5.8 a)', terep: '5.7' })[fj]);
@@ -237,7 +238,7 @@ function RjVizsgal () {
       });
     });
     if (!k) { // a metszet, a homlokzat és az alaprajz egyforma léptékű
-      var lm = {}; ['alap', 'metszet', 'homlokzat'].forEach (function (f) { Rajzok (f).forEach (function (r) { if (r.m > 0) lm[Math.round (r.m)] = 1; }); });
+      var lm = {}; ['alap', 'metszet', 'homlokzat'].forEach (function (f) { Rajzok (f).forEach (function (r) { if (r.m >= 0.5) lm[Math.round (r.m)] = 1; }); });
       if (Object.keys (lm).length > 1) U ('kor', 'azonos', 'figy', 'Az alaprajz, a metszet és a homlokzat azonos léptékű', 'Most vegyesen: ' + Object.keys (lm).map (function (x) { return '1:' + x; }).join (', ') + '.', 'MÉK VI. 5.6 b), 5.8 a)');
     }
     // Az elfogadás addig él, amíg a megállapítás szövege nem változik
