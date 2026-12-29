@@ -159,3 +159,4 @@ Az ablak fülei: Projekt (adatlap, döntések, tervezők, Architools), Műleír�
 - 0.57.1: Csarnok: a saját szegéses kapukedvencnél (a nevében: szegéssel) a program nem tesz a kapu köré második szegést; a mennyiségben és a rajzokon megmarad.
 - 0.58.0: Csarnok: a kapu mérete az alapadatok között, kapunként is megadható; ha a tervben változik a nyílás, a kézzel módosított falat is újraépíti, a lábazat, a szegés és a keret követi; a nézetek szakágak szerint, két szinten csoportosítva.
 - 0.59.0: Csarnok: a nyílásra kattintva beállító ablak (típus, méret, hely, sínvezetés, légpótlás); gyorskapu, redőnykapu, dokkolókapu kiegyenlítővel, tömítéssel, mélyebb alapozással; nyitómű-tartó gerenda a kapuk fölött; füstelvezető és légpótlás a Tűzvédelem nézetben állítható, a bekötött (RWA) kapu a konszignációs lapon is látszik.
+- 0.59.1: Rajzok: a méretvonalak ferde jele az olvasási irányban emelkedik, a végein rövid merőleges határolóvonal áll; minden automatikus terven.

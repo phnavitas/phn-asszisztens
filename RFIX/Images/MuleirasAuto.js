@@ -193,7 +193,8 @@ function AvTabla (lep) {
   // méret két pont között, a szöveg a vonallal párhuzamosan, mindig alulról vagy jobbról olvasható
   r.Meret = function (a, b, s, o) {
     o = o || {}; var h = Tav (a, b); if (h < 1e-6) return; var ux = (b[0] - a[0]) / h, uy = (b[1] - a[1]) / h, sz = Math.atan2 (uy, ux) * 180 / Math.PI; if (sz > 90.01) sz -= 180; if (sz <= -89.99) sz += 180;
-    r.Vo ([a, b], 0.1, { sz: [60, 60, 60] }); [a, b].forEach (function (p) { r.Vo ([[p[0] - (ux + uy) * 0.7 * mm, p[1] - (uy - ux) * 0.7 * mm], [p[0] + (ux + uy) * 0.7 * mm, p[1] + (uy - ux) * 0.7 * mm]], 0.25); });
+    r.Vo ([a, b], 0.1, { sz: [60, 60, 60] }); var tx = Math.cos (sz * Math.PI / 180), ty = Math.sin (sz * Math.PI / 180); // olvasási irány: a ferde jel balról jobbra emelkedik, mellette rövid merőleges határolóvonal
+    [a, b].forEach (function (p) { r.Vo ([[p[0] + ty * 1.3 * mm, p[1] - tx * 1.3 * mm], [p[0] - ty * 1.3 * mm, p[1] + tx * 1.3 * mm]], 0.1, { sz: [60, 60, 60] }); r.Vo ([[p[0] - (tx - ty) * 0.7 * mm, p[1] - (ty + tx) * 0.7 * mm], [p[0] + (tx - ty) * 0.7 * mm, p[1] + (ty + tx) * 0.7 * mm]], 0.25); });
     var f = [0.5, 0.35, 0.65, 0.22, 0.78].filter (function (q) { return r.Szabad (a[0] + (b[0] - a[0]) * q - Math.sin (sz * Math.PI / 180) * 1.35 * mm, a[1] + (b[1] - a[1]) * q + Math.cos (sz * Math.PI / 180) * 1.35 * mm, (Math.abs (Math.cos (sz * Math.PI / 180)) * s.length * 1.2 + 2) * mm, (Math.abs (Math.sin (sz * Math.PI / 180)) * s.length * 1.2 + 2) * mm, true); })[0] || 0.5, x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f, ra = sz * Math.PI / 180, kint = h < (s.length * 1.1 + 1) * mm;
     x += -Math.sin (ra) * 1.35 * mm; y += Math.cos (ra) * 1.35 * mm; r.foglalt.push ([x, y, (Math.abs (Math.cos (ra)) * s.length * 1.2 + 2) * mm, (Math.abs (Math.sin (ra)) * s.length * 1.2 + 2) * mm]); r.Sz (x, y, s, kint ? 1.5 : 1.7, { hat: true, r: Math.round (sz * 100) / 100 });
   };
