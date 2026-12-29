@@ -105,6 +105,10 @@
 	"MuleirasCsarnokFust.js"
 }
 
+'DATA' ID_CSARNOKB_JS "Csarnok szocialis blokkja" {
+	"MuleirasCsarnokSzoc.js"
+}
+
 'DATA' ID_TUZ_JS "Tuzvedelem" {
 	"MuleirasTuz.js"
 }
