@@ -139,6 +139,10 @@ function FvEszkAl () {
 function FvMeretBe (o) { // a felülvilágítók mérete a Burkolat résznél
   var st = Cn (), van = o.fl.filter (function (q) { return !q.fe; })[0], fe = o.fl.filter (function (q) { return q.fe; }), h = ''; if (van && o.fv !== 'nincs') h += CnBe ('fvb', CnSzoveg (CnKer (van.x1 - van.x0)), 44, 'Szélesség') + ' × ' + CnBe ('fvh', CnSzoveg (CnKer (Math.abs (van.y1 - van.y0))), 44, 'Hossz') + ' m, '; void st; return { m: van && !van.ger && !st.fvk ? h : '', fe: fe.length ? fe.length + ' db ' + fe.map (FvMeret).filter (function (x, i, l) { return l.indexOf (x) === i; }).join ('; ') + ' m' : '' };
 }
+function FvFelSz (o) { // a Burkolat résznél: ahol van vagy kell füstelvezető, a hasznos (hatásos) felület, mellette az összes felülvilágító
+  var fe = o.fl.filter (function (q) { return q.fe; }), A = fe.reduce (function (s, q) { return s + (q.x1 - q.x0) * Math.abs (q.y1 - q.y0); }, 0) * FE_CV; if (!fe.length && !FeKell (o).length) return F (o.m.fel, 0) + ' m², az alapterület ' + F (o.m.felsz, 1) + '%-a';
+  return 'hasznos hő- és füstelvezető felület ' + F (A, 1) + ' m², az alapterület ' + F (A / o.m.ha * 100, 2) + '%-a; az összes felülvilágító ' + F (o.m.fel, 0) + ' m²';
+}
 // --- A Tűzvédelem nézet összefoglalója --------------------------------------------------------------------------------------------------------------------------
 function FeHtml (o, er) {
   var st = Cn (), E = FeEr (o), c = FeCsap (o), h = '', jo = function (a) { return a ? '<span style="color:#1f5e46">megfelel</span>' : '<b style="color:#b3261e">kevés</b>'; }, Sor = function (a, b, d) { return '<tr><td style="width:21%">' + a + '</td><td>' + b + '</td><td style="width:96px">' + d + '</td></tr>'; }; if (!E.length && !er.fcs) return '';
