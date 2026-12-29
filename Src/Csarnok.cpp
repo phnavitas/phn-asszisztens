@@ -7,6 +7,7 @@
 #include "ProfileAdditionalInfo.hpp"
 #include "SyHatchObject.hpp"
 #include "SyHatch.hpp"
+#include "VectorImageIterator.hpp"
 #include "API_AttributeIndexUtils.hpp"
 #include "Box2DData.h"
 
