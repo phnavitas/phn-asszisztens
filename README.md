@@ -163,3 +163,4 @@ Az ablak fülei: Projekt (adatlap, döntések, tervezők, Architools), Műleír�
 - 0.60.0: Csarnok: a kapu a megadott mérettel rajzolódik (a könyvtári elem számolt méretei is frissülnek), a falnyílás pontosan a szegéshez és a kerethez illeszkedik; a kiékelés valódi ék: gerinclemez és alsó öv.
 - 0.60.1: A tervlapra helyezés nem áll meg a „Közben másik projekt nyílt meg” üzenettel; a csarnok tűzvédelme csak a Csarnok nézet szakágai között van, a meglévő épület tűzvédelmi leírása a Műleírás fülön.
 - Böngészős tervező (2026-12-29): új 3D megjelenítés anyagmintázattal, domborulattal, nap- és égfénnyel, lágy árnyékkal; a kapuk, ajtók, ablakok részletei; az „Alapok mutatása” gomb.
+- 0.60.2: Csarnok: a daruzott rész belmagassága az alapadatok között is állítható, a szakasz neve Raszter, daruzott rész. Böngészőben belső nézet: séta szemmagasságban, szabadabb kamera.
