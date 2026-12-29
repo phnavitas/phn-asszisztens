@@ -19,7 +19,7 @@ for f in FORRAS:
         for n in nev: blokk.setdefault(n, (f, i, t))
         i = j
 cs = '\n'.join((K / f).read_text(encoding='utf8') for f in ('MuleirasCsarnok.js', 'MuleirasCsarnokRajz.js', 'MuleirasCsarnokStat.js', 'MuleirasCsarnokMag.js', 'MuleirasCsarnokGep.js', 'MuleirasCsarnokFust.js', 'MuleirasCsarnokSzoc.js', 'MuleirasCsarnokLak.js', 'MuleirasTervlap.js', 'MuleirasCsarnokAr.js', 'MuleirasCsarnokNyil.js', 'MuleirasTuz.js'))
-oldal = (GY / 'oldal.js').read_text(encoding='utf8')
+oldal = '\n'.join((GY / f).read_text(encoding='utf8') for f in ('nezet3d.js', 'oldal.js'))
 # a bővítmény saját nézete itt nem kell, ezért az általa hívott függvények sem
 def szo(t):
     t = re.sub(r"//[^\n]*", '', re.sub(r"'(?:[^'\\\n]|\\.)*'", "''", t))
