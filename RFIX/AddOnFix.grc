@@ -101,6 +101,10 @@
 	"MuleirasCsarnokGep.js"
 }
 
+'DATA' ID_CSARNOKF_JS "Csarnok fustelvezetese" {
+	"MuleirasCsarnokFust.js"
+}
+
 'DATA' ID_TUZ_JS "Tuzvedelem" {
 	"MuleirasTuz.js"
 }

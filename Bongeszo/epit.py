@@ -18,7 +18,7 @@ for f in FORRAS:
         nev = [m.group(1)] if m.group(1) else re.findall(r'(?:^var |, )(\w+) ?=(?!=)', s[i])
         for n in nev: blokk.setdefault(n, (f, i, t))
         i = j
-cs = '\n'.join((K / f).read_text(encoding='utf8') for f in ('MuleirasCsarnok.js', 'MuleirasCsarnokRajz.js', 'MuleirasCsarnokStat.js', 'MuleirasCsarnokMag.js', 'MuleirasCsarnokGep.js', 'MuleirasTuz.js'))
+cs = '\n'.join((K / f).read_text(encoding='utf8') for f in ('MuleirasCsarnok.js', 'MuleirasCsarnokRajz.js', 'MuleirasCsarnokStat.js', 'MuleirasCsarnokMag.js', 'MuleirasCsarnokGep.js', 'MuleirasCsarnokFust.js', 'MuleirasTuz.js'))
 oldal = (GY / 'oldal.js').read_text(encoding='utf8')
 # a bővítmény saját nézete itt nem kell, ezért az általa hívott függvények sem
 def szo(t):

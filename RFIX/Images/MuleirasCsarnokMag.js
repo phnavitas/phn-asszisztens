@@ -13,7 +13,8 @@ function CnHotorlasz (o, h, b1, b2, r) {
   var A = CnTszf (), sk = Math.max (1.25, 0.25 * (1 + A / 100)), mu = o.stat ? o.stat.t.mu : 0.8, mw = Math.max (mu, Math.min ((b1 + b2) / 2 / h, 2 * h / sk, 4)), ls = Math.max (5, Math.min (15, 2 * h)), M = function (x) { return x < ls ? mw + (mu - mw) * x / ls : mu; }, At = function (a, b) { var s = 0; for (var i = 0; i < 20; i++) s += M (a + (b - a) * (i + 0.5) / 20) / 20; return s; };
   return { ls: ls, mw: mw, ker: Math.max (1, At (r / 2, r * 1.5) / mu), csat: Math.max (0.5, At (0, r / 2) / mu / 2) };
 }
-function CnTerv () {
+function CnTerv () { var o = CnTervM (); return cnAll.gyors ? o : FeTerv (o); }
+function CnTervM () {
   var st = Cn (), m0 = st.mag; if (!m0 || cnAll.gyors) return CnTervEgy ();
   function Masik (x) { var uj = Object.assign ({}, st, x); delete uj.mag; doc.auto.csarnok = uj; try { return CnTervEgy (); } finally { doc.auto.csarnok = st; } }
   var L = Masik ({}); if (L.baj) return L; var g = CnMagJo (L.n), figy = [], hb = isFinite (g.hb) && g.hb > 0 ? g.hb : L.hb; if (g.valt) figy.push ('A mezők száma megváltozott, ezért a magasabb rész arányosan átkerült: ' + (g.a + 1) + '–' + (g.b + 1) + '. tengely.'); if (hb > 20) return { baj: 'A magasabb rész belmagassága legfeljebb 20 m lehet.' };
