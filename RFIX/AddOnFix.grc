@@ -97,6 +97,10 @@
 	"MuleirasCsarnokMag.js"
 }
 
+'DATA' ID_CSARNOKG_JS "Csarnok gepeszet" {
+	"MuleirasCsarnokGep.js"
+}
+
 'DATA' ID_TUZ_JS "Tuzvedelem" {
 	"MuleirasTuz.js"
 }

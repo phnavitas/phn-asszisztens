@@ -439,6 +439,7 @@ function Behelyettesit (t) {
   return String (t || '').replace (/\{(\w+)\}/g, function (m, k) {
     var mezo = ADATMEZOK.filter (function (x) { return x[0] === k; })[0];
     if (k === 'tuz_leiras') return TzLeiras (TzEpulet ()) || Hanyzik ('rendeltetés vagy helyiségek'); if (k === 'tuz_csarnok') return cnAll.T && !cnAll.T.baj ? TzLeiras (TzCsarnok (cnAll.T)) : Hanyzik ('nyisd meg a Csarnok nézetet');
+    if (k === 'gepesz_csarnok' || k === 'villany_csarnok') return cnAll.T && !cnAll.T.baj ? GvLeiras (GvSzamol (cnAll.T), k.split ('_')[0]) : Hanyzik ('nyisd meg a Csarnok nézetet');
     if (k === 'kockazat') return Kockazat () || Hanyzik ('kockázati osztály');
     if (!mezo) return m;
     if (k.indexOf ('t_') === 0) { var v = Tervezo (k); return v ? v.nev + (v.jog ? ' (' + v.jog + ')' : '') : Hanyzik (mezo[1]); }

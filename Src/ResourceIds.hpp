@@ -30,5 +30,6 @@
 #define ID_CSARNOKS_JS		131
 #define ID_TUZ_JS			132
 #define ID_CSARNOKM_JS		133
+#define ID_CSARNOKG_JS		134
 
 #endif

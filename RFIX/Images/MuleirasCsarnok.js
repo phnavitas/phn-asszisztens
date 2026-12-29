@@ -470,7 +470,7 @@ function CnVbEl (o, g, x, ku, l) {
   if (i) Ad ({ a: [x, g.y0, g.za + tf / 2], v: [x, g.y1, g.za + tf / 2] }, G.b, tf, '.a', 'CS-GO'); [[g.y0, 0], [0, g.y1]].forEach (function (q, j) { Ad ({ a: [x, q[0], o.zF (q[0]) - tv / 2], v: [x, q[1], o.zF (q[1]) - tv / 2] }, G.b, tf, '.f' + j, 'CS-GO'); });
 }
 function CnElemek (o) {
-  if (o.resz) { var ki = []; o.resz.forEach (function (q) { CnElemekR (q, ki); }); CnDaruEl (o, ki); return ki; } var lt = CnElemekR (o, []); CnDaruEl (o, lt); return lt;
+  if (o.resz) { var ki = []; o.resz.forEach (function (q) { CnElemekR (q, ki); }); CnDaruEl (o, ki); GvElemek (o, ki); return ki; } var lt = CnElemekR (o, []); CnDaruEl (o, lt); GvElemek (o, lt); return lt;
 }
 function CnElemekR (o, l) { // egy rész elemei; elso: a közös elemek (raszter, padló, lábazat, lemezalap) az első résszel készülnek
   var kozos = o.elso !== 0, ks = o.ks, acel = o.vaz !== 'vb', fpil = o.vaz === 'acel' || o.vaz === 'racsos' ? 'acel' : 'pil', fger = o.vaz === 'acel' || o.vaz === 'racsos' ? 'acel' : 'ger', beton = CnAny ('alap'), y1 = o.yi, R = 3.6;
@@ -549,7 +549,7 @@ function CnAlapok (o) { // [{ x, y: az alap közepe, cx, cy: a pilléré, sx, sy
   o.pl.concat (o.ol).forEach (function (p) { if (p.ki) return; var s = p.y > 0 ? 1 : -1; l.push (p.s === 'o' ? { x: p.x, y: p.y, sx: sa[1], sy: sa[0], id: 'CS-A2' } : p.s.length > 1 ? { x: p.x, y: p.y, sx: bb, sy: bb, id: 'CS-A2' } : { x: p.x, y: p.y + s * ki, sx: sa[0], sy: sa[1], id: 'CS-A1' }); var u = l[l.length - 1]; u.cx = p.x; u.cy = p.y; u.k = p.k; u.i = p.i; u.o = p.s === 'o'; }); return l;
 }
 // A saját rendszerből a projektbe: elforgatás, eltolás, szint, fólia
-var CN_FOL = { racs: [/raszter/i, /tengely|háló/i], alap: [/pontalap/i, /alapoz|alap/i], sav: [/sávalap/i, /pontalap/i], lab: [/lábazati gerenda/i, /talpgerenda/i, /lábazat/i], padlo: [/aljzatbeton/i, /padló/i], acel: [/acél tartó/i, /pillér/i], pil: [/pillér-szerk/i, /pillér/i], ger: [/gerenda-szerk/i, /gerenda/i], fal: [/külső határ/i, /külső fal/i], bf: [/belső határ/i, /belső fal/i], teto: [/magastető héj/i, /tető.*héj/i, /tető/i], lapos: [/lapostető/i, /tető/i], fv: [/tető kieg/i, /tető/i], attika: [/attika/i, /lapostető/i] };
+var CN_FOL = { racs: [/raszter/i, /tengely|háló/i], alap: [/pontalap/i, /alapoz|alap/i], sav: [/sávalap/i, /pontalap/i], lab: [/lábazati gerenda/i, /talpgerenda/i, /lábazat/i], padlo: [/aljzatbeton/i, /padló/i], acel: [/acél tartó/i, /pillér/i], pil: [/pillér-szerk/i, /pillér/i], ger: [/gerenda-szerk/i, /gerenda/i], fal: [/külső határ/i, /külső fal/i], bf: [/belső határ/i, /belső fal/i], teto: [/magastető héj/i, /tető.*héj/i, /tető/i], lapos: [/lapostető/i, /tető/i], fv: [/tető kieg/i, /tető/i], attika: [/attika/i, /lapostető/i], gep: [/gépész/i, /épületvill|villany|elektro/i, /berendez/i] };
 function CnFolia (k, l) { var ki = ''; CN_FOL[k].some (function (re) { var j = l.filter (function (x) { return re.test (x.n) && !/-----|külső modul|toll_sz|régi|másolat/i.test (x.n); }); j = j.filter (function (x) { return !x.r && !x.z; })[0] || j[0]; return j ? ki = j.n : ''; }); return ki; }
 function CnVilag (o, l, foliak) {
   var st = Cn (), f = CnSz ('forg', 0) * Math.PI / 180, co = Math.cos (f), si = Math.sin (f), ko = CnKozep (st), x0 = ko[0], y0 = ko[1], cs = CnSorsz (), sajat = FkNev ('csarnok'), szi = ((cnAll.k || {}).szint || []), R = function (n) { return Math.round (n * 1e5) / 1e5; };
@@ -570,6 +570,7 @@ function CnKezi (kulcsok) { // [{ k, nev, mi, g, sz, torolt, csere: a program sz
 function CnKulcsNev (k) {
   var O = { h: 'hátsó', e: 'elülső' }, old = ['elöl', 'jobb oldal', 'hátul', 'bal oldal'], m; function P (q) { var x = /^P(\d+)(h|e|b\d+)$/.exec (q); if (x) return (+x[1] + 1) + '. tengely, ' + (O[x[2]] || 'belső ' + x[2].slice (1)); x = /^O([bj])(\d+)$/.exec (q); return x ? (x[1] === 'b' ? 'bal' : 'jobb') + ' oromfal, ' + x[2] + '.' : q; }
   if (/^PF?\d/.test (k)) return 'Pillér, ' + P (k.replace ('PF', 'P')); if (/^TL\d+[eh]\.\d$/.test (k) || /^(HL|FL|BL|GL|TG)\d/.test (k)) return (/^BL/.test (k) ? 'Merevítőlemez, ' : 'Homloklemez, ') + (+/\d+/.exec (k)[0] + 1) + '. tengely'; if (/^VU\d/.test (k)) return 'Kiékelés, ' + (+/\d+/.exec (k)[0] + 1) + '. tengely'; if (/^SG[a-z]/.test (k)) return 'Szegés, ' + (CN_SZEG[k[2]] || '').toLowerCase (); if (/^O/.test (k)) return 'Oromfali oszlop, ' + P (k); if (m = /^AK?([PO].*)$/.exec (k)) return 'Alap, ' + P (m[1]); if (m = /^GS?(\d+)/.exec (k)) return 'Főtartó, ' + (+m[1] + 1) + '. tengely'; if (m = /^RT(\d+)/.exec (k)) return 'Rácsos tartó rúdja, ' + (+m[1] + 1) + '. tengely'; if (/^LF/.test (k)) return 'Lépcsőfal a magasabb résznél'; if (/^OS\d/.test (k)) return 'Lépcsőfal oszlopa'; if (/^(GJ|RJ|RK)/.test (k)) return 'Csatlakozó főtartó a magasabb résznél'; if (/^D[TSKHM]/.test (k)) return k[1] === 'T' ? 'Darupálya-tartó' : k[1] === 'S' ? 'Darusín' : k[1] === 'K' ? 'Darukonzol' : 'Híddaru'; if (m = /^F(\d)[a-c]?(\.|$)/.exec (k)) return 'Külső fal, ' + old[+m[1]]; if (m = /^L(\d)/.exec (k)) return 'Lábazat, ' + old[+m[1]]; if (m = /^BF(\d+)/.exec (k)) return 'Belső fal, ' + m[1] + '. tengely'; if (m = /^BH(\d+)/.exec (k)) return 'Belső fal, ' + String.fromCharCode (64 + +m[1]) + ' tengely'; if (m = /^M(\d+)/.exec (k)) return 'Szélrács, ' + (+m[1] + 1) + '. mező'; if (m = /^R(\w+)$/.exec (k)) return 'Raszter, ' + m[1];
+  if (/^GV[A-Z]/.test (k)) return { L: 'Lámpatest', F: 'Hőleadó', T: 'Kábeltálca', S: 'Légcsatorna', E: 'Főelosztó', H: 'Hőszivattyú', N: 'Napelem' }[k[2]] || 'Berendezés';
   var N = { KG: 'Kiváltó gerenda', SZ: 'Szelemen', AL: 'Lemezalap', AS: 'Sávalap', PD: 'Padló', T: 'Tetősík', FV: 'Felülvilágító', K: 'Nyílászáró-kiváltás', TL: 'Takarólizéna', FG: 'Falvázgerenda', PB: 'Panelborda', AT: 'Attikalefedés' }; m = /^[A-Z]+/.exec (k); return N[m && m[0]] || k;
 }
 function CnMiValt (r, u) { // a két ujjlenyomat eltérése szavakkal
@@ -659,12 +660,12 @@ function CnHelyreTesz () { // építési helyhez igazított tervnél a csarnok o
   if (CnTbe () !== 'h') return false; var o = CnTerv (), st = Cn (); if (o.baj) return false; var t = CnHelyen (o); if (!t.k) return false; st.me = CnMe (o); st.forg = CnKer (t.szog); CnKozepre (st, t.k); return true;
 }
 // Visszavonás: a csarnok döntéseinek előző állapotai; a modell állapota (mi készült már el) nem változik vele
-function CnDontes (st) { var d = {}; Object.keys (st).forEach (function (k) { if (CN_MODELLE.concat (['me', 'papir', 'cs', 'tsz']).indexOf (k) < 0) d[k] = st[k]; }); return JSON.stringify (d); }
+function CnDontes (st) { var d = {}; Object.keys (st).forEach (function (k) { if (CN_MODELLE.concat (['me', 'papir', 'cs', 'tsz', 'gv', 'tz']).indexOf (k) < 0) d[k] = st[k]; }); return JSON.stringify (d); }
 function CnJegyez () { var d = CnDontes (Cn ()); cnAll.elo = cnAll.elo || []; if (cnAll.utolso != null && d !== cnAll.utolso) { cnAll.elo.push (cnAll.utolso); if (cnAll.elo.length > 60) cnAll.elo.shift (); } cnAll.utolso = d; }
 function CnVissza () { var d = (cnAll.elo || []).pop (), st = Cn (); if (!d) return; Object.keys (JSON.parse (CnDontes (st))).forEach (function (k) { delete st[k]; }); var r = JSON.parse (d); Object.keys (r).forEach (function (k) { st[k] = r[k]; }); cnAll.utolso = d; CnFriss (); }
 // A négy váz a mostani igényre; amíg az igény nem változik, nem számol újra
 function CnValtLista () { var st = Cn (), k = CnDontes (st) + JSON.stringify ([CnTbe (), CnTerep ().hely || 0]); if (!cnAll.valt || cnAll.valt.k !== k) cnAll.valt = { k: k, l: CnValtozatok () }; return cnAll.valt.l; }
-function CnValaszt (x) { var tsz = Cn ().tsz; doc.auto.csarnok = JSON.parse (JSON.stringify (x.st)); if (tsz) Cn ().tsz = tsz; else delete Cn ().tsz; Cn ().kv = x.v[0]; CnHelyreTesz (); CnFriss (); }
+function CnValaszt (x) { var tsz = Cn ().tsz, meg = [['gv', Cn ().gv], ['tz', Cn ().tz]]; doc.auto.csarnok = JSON.parse (JSON.stringify (x.st)); meg.forEach (function (q) { if (q[1]) Cn ()[q[0]] = q[1]; else delete Cn ()[q[0]]; }); if (tsz) Cn ().tsz = tsz; else delete Cn ().tsz; Cn ().kv = x.v[0]; CnHelyreTesz (); CnFriss (); }
 
 // --- Nézet --------------------------------------------------------------------------------------------------------------------------------------
 function CnFriss () { cnAll.jo = ''; cnAll.uz = ''; if (Cn ().rend) CnNyilaz (); CnJegyez (); cnAll.T = CnTerv (); cnAll.kep = null; if (!cnAll.T.baj) { var st = Cn (); st.me = CnMe (cnAll.T); CnTobbi ().forEach (function (x) { if (CnFedi (st, x)) cnAll.T.figy.push ('Ez a csarnok átfedi a(z) ' + (x.cs || 1) + '. csarnokot. Adj meg másik lehelyezési pontot.'); }); CnKep (); cnAll.kulcsok = CnElemek (cnAll.T).map (function (e) { return e.ku; }); } delete avAll.er.csarnok; Valtozas (true); if (akt === 'csarnok') SzerkRajz (); }
@@ -743,7 +744,7 @@ function CnHelyre () { // oda, ahol az építési helyen elfér, a közepéhez l
 // Újrarajzolás úgy, hogy a kezelt mező a helyén maradjon, és a beviteli fókusz se vesszen el
 function CnNyugodt (kiv, fn) {
   var s = $ ('szerk'), e0 = s.querySelector (kiv), y0 = e0 ? e0.getBoundingClientRect ().top : null; setTimeout (function () {
-    var f = document.activeElement, fk = f && s.contains (f) ? f.dataset.cn ? '[data-cn="' + f.dataset.cn + '"]' : f.dataset.cng ? '[data-cng="' + f.dataset.cng + '"][data-s="' + f.dataset.s + '"]' : '' : ''; fn ();
+    var f = document.activeElement, fk = f && s.contains (f) ? f.dataset.cn ? '[data-cn="' + f.dataset.cn + '"]' : f.dataset.gv ? '[data-gv="' + f.dataset.gv + '"]' : f.dataset.cng ? '[data-cng="' + f.dataset.cng + '"][data-s="' + f.dataset.s + '"]' : '' : ''; fn ();
     var e1 = s.querySelector (kiv); if (e1 && y0 != null) { var d = e1.getBoundingClientRect ().top - y0; if (Math.abs (d) > 0.5) s.scrollTop += d; } var u = fk && s.querySelector (fk); if (u) { u.focus ({ preventScroll: true }); if (u.select && u.tagName === 'INPUT') u.select (); }
   }, 0);
 }
