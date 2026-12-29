@@ -827,7 +827,7 @@ function Ellenorzes () {
 
 // --- Bal oldali lista ---------------------------------------------------------------------
 // Négy főfül, alattuk a nézetek. A Műleírás „fejezetek” nézete a bal oldali listából nyíló bármelyik fejezet.
-var FULEK = { projekt: [['adatlap', 'Adatlap'], ['dontesek', 'Döntések'], ['tervezok', 'Tervezők'], ['architools', 'Architools']], muleiras: [['fejezetek', 'Fejezetek'], ['stilus', 'Stílus']], ellenorzes: [['ellenorzes', 'Műleírás és jogszabály'], ['tervell', 'Tervek a modellből'], ['rajz', 'Tervlapok']], autoterv: [['geod', 'Geodézia', 'Adatok a helyszínről'], ['kornyezo', 'Környező épületek'], ['kozmuv', 'Közművek'], ['elhely', 'Elhelyezkedés', 'Telek és beépítés'], ['ephely', 'Építési hely'], ['helyrajz', 'Helyszínrajz'], ['terulet', 'Terület és beépítés'], ['idom', 'Idomtervek'], ['zold', 'Zöldfelület'], ['kituzes', 'Kitűzés', 'Föld és kitűzés'], ['kiemeles', 'Földkiemelés'], ['tereprend', 'Tereprendezés'], ['csarnok', 'Csarnok', 'Épület'], ['tuz', 'Tűzvédelem']] };
+var FULEK = { projekt: [['adatlap', 'Adatlap'], ['dontesek', 'Döntések'], ['tervezok', 'Tervezők'], ['architools', 'Architools']], muleiras: [['fejezetek', 'Fejezetek'], ['stilus', 'Stílus'], ['tuz', 'Tűzvédelem']], ellenorzes: [['ellenorzes', 'Műleírás és jogszabály'], ['tervell', 'Tervek a modellből'], ['rajz', 'Tervlapok']], autoterv: [['geod', 'Geodézia', 'Adatok a helyszínről'], ['kornyezo', 'Környező épületek'], ['kozmuv', 'Közművek'], ['elhely', 'Elhelyezkedés', 'Telek és beépítés'], ['ephely', 'Építési hely'], ['helyrajz', 'Helyszínrajz'], ['terulet', 'Terület és beépítés'], ['idom', 'Idomtervek'], ['zold', 'Zöldfelület'], ['kituzes', 'Kitűzés', 'Föld és kitűzés'], ['kiemeles', 'Földkiemelés'], ['tereprend', 'Tereprendezés'], ['csarnok', 'Csarnok', 'Épület']] };
 var fulUtolso = {}, fejUtolso = 'bevezetes';
 function FulNeve (id) { return Object.keys (FULEK).filter (function (f) { return FULEK[f].some (function (n) { return n[0] === id; }); })[0] || 'muleiras'; }
 function NezetE (id) { return FULEK[FulNeve (id)].some (function (n) { return n[0] === id; }); }
@@ -835,8 +835,8 @@ function FulRajz () {
   var ful = FulNeve (akt), al = NezetE (akt) ? akt : 'fejezetek', db = { ellenorzes: Ellenorzes ().filter (function (x) { return x.pont !== 'ok'; }).length, tervell: geo && ful === 'ellenorzes' ? TvNyitDb () : 0, rajz: rajzAdat && ful === 'ellenorzes' ? RjDb () : 0 };
   document.querySelectorAll ('#sav [data-ful]').forEach (function (g) { g.setAttribute ('aria-current', g.dataset.ful === ful); });
   $ ('alsav').innerHTML = FULEK[ful].map (function (n, i) { return (n[2] && i ? '<span class="cs" aria-hidden="true"></span>' : '') + '<button data-nezet="' + n[0] + '" aria-current="' + (n[0] === al) + '">' + n[1] + (n[0] in db ? '<span class="fdb">' + (db[n[0]] ? '(' + db[n[0]] + ')' : '') + '</span>' : '') + '</button>'; }).join ('');
-  $ ('fo').classList.toggle ('adatlap', ful !== 'muleiras');
-  ['nezetGomb', 'wordGomb', 'pdfGomb'].forEach (function (x) { $ (x).hidden = ful !== 'muleiras'; });
+  $ ('fo').classList.toggle ('adatlap', ful !== 'muleiras' || akt === 'tuz');
+  ['nezetGomb', 'wordGomb', 'pdfGomb'].forEach (function (x) { $ (x).hidden = ful !== 'muleiras' || akt === 'tuz'; });
 }
 function ListaRajz () {
   var h = '', hely = '', n = 0, cimek = { eleje: 'Dokumentum eleje', leiras: 'Műszaki leírás', melleklet: 'Melléklet' };

@@ -26,6 +26,11 @@ static GS::UniString JSSzoveg (GS::Ref<JS::Base> param)
 	GS::Ref<JS::Value> ertek = GS::DynamicCast<JS::Value> (param);
 	if (ertek != nullptr && ertek->GetType () == JS::Value::STRING)
 		return ertek->GetString ();
+	// a számként átadott érték (például a projekt sorszáma) se vesszen el
+	if (ertek != nullptr && ertek->GetType () == JS::Value::INTEGER)
+		return GS::ValueToUniString (ertek->GetInteger ());
+	if (ertek != nullptr && ertek->GetType () == JS::Value::DOUBLE)
+		return GS::ValueToUniString ((Int32) ertek->GetDouble ());
 	return GS::UniString ();
 }
 
