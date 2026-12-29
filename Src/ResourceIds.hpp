@@ -35,5 +35,6 @@
 #define ID_CSARNOKB_JS		136
 #define ID_CSARNOKL_JS		137
 #define ID_TERVLAP_JS		138
+#define ID_CSARNOKAR_JS		139
 
 #endif
