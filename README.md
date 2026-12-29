@@ -153,3 +153,4 @@ Az ablak fülei: Projekt (adatlap, döntések, tervezők, Architools), Műleír�
 - 0.53.0: Csarnok: becsült építési költség munkanemenként az ELBA áraival, élő kapcsolattal; ami az ELBA-ban nem árazható, mennyiséggel külön látszik.
 - 0.54.0: Csarnok: füstkötényfal a füstszakaszok határán (fix vagy mobil), modellben, rajzon, konszignációban, tűzvédelmi leírásban; a becsült ár csak az éles ELBA-ból jön.
 - 0.54.1: Tűzvédelem: a füstelvezetés, légpótlás és füstkötény minden megállapítása pontos OTSZ- és TvMI-pontra hivatkozik.
+- 0.55.0: Csarnok: az ELBA-ár pluginkulccsal kérhető; a kulcs a gépen, titkosítva marad, a napi keretet a program kíméli.

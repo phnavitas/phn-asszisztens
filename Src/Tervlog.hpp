@@ -53,6 +53,10 @@ void		TervezokKerese (const std::string& projektKod);
 std::string	Tervezok ();
 std::string	JavasoltKod (const std::string& utvonal);	// a Tervlog által hozzárendelt projektkód ehhez a fájlhoz
 
+// Az ELBA csarnokárazás kulcsa: ugyanígy, DPAPI-val titkosítva (elba.kulcs); a Tervlogtól független
+std::string	ElbaKulcs ();
+bool		ElbaKulcsMentese (const std::string& kulcs);	// üres: törli
+
 }
 
 #endif

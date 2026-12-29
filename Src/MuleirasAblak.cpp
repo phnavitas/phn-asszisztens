@@ -112,6 +112,14 @@ void MuleirasAblak::JSObjektumRegisztralasa ()
 	mle->AddItem (new JS::Function ("TerepRajz", [] (GS::Ref<JS::Base> p) { return JSErtek (TerepRajz::Rajzol (JSSzoveg (p))); }));
 	mle->AddItem (new JS::Function ("TervlapMesterek", [] (GS::Ref<JS::Base> p) { return JSErtek (Tervlap::Mesterek (JSSzoveg (p))); }));
 	mle->AddItem (new JS::Function ("TervlapTesz", [] (GS::Ref<JS::Base> p) { return JSErtek (Tervlap::Tesz (JSSzoveg (p))); }));
+	// "": a mentett kulcs; "torles": törlés; más: mentés ("ok" vagy "hiba")
+	mle->AddItem (new JS::Function ("ElbaKulcs", [] (GS::Ref<JS::Base> p) {
+		const GS::UniString be = JSSzoveg (p);
+		if (be.IsEmpty ())
+			return JSErtek (GS::UniString (Tervlog::ElbaKulcs ().c_str (), CC_UTF8));
+		const std::string k = be == GS::UniString ("torles") ? std::string () : std::string (be.ToCStr (CC_UTF8).Get ());
+		return JSErtek (GS::UniString (Tervlog::ElbaKulcsMentese (k) ? "ok" : "hiba"));
+	}));
 	mle->AddItem (new JS::Function ("Foliak", [] (GS::Ref<JS::Base>) { return JSErtek (TerepRajz::Foliak ()); }));
 	mle->AddItem (new JS::Function ("Tomegek", [] (GS::Ref<JS::Base> p) { return JSErtek (TerepRajz::Tomegek (JSSzoveg (p))); }));
 	mle->AddItem (new JS::Function ("KozmuTargyak", [] (GS::Ref<JS::Base> p) { return JSErtek (TerepRajz::KozmuTargyak (JSSzoveg (p))); }));

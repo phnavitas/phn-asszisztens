@@ -68,6 +68,7 @@ static std::wstring Mappa ()
 }
 
 static std::wstring KulcsFajl ()		{ return Mappa () + L"\\tervlog.kulcs"; }
+static std::wstring ElbaFajl ()			{ return Mappa () + L"\\elba.kulcs"; }
 static std::wstring NevFajl ()			{ return Mappa () + L"\\tervlog.nev"; }
 static std::wstring FeltoltveFajl ()	{ return Mappa () + L"\\feltoltve.txt"; }
 
@@ -132,20 +133,20 @@ static std::string Kisbetus (const std::string& u)
 
 // --- Kulcs tárolása DPAPI-val --------------------------------------------------
 
-static bool KulcsMentese (const std::string& k)
+static bool TitokMentese (const std::wstring& fajl, const wchar_t* leiras, const std::string& k)
 {
 	DATA_BLOB be = { (DWORD) k.size (), (BYTE*) k.data () };
 	DATA_BLOB ki = {};
-	if (!CryptProtectData (&be, L"PHN Asszisztens Tervlog", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &ki))
+	if (!CryptProtectData (&be, leiras, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &ki))
 		return false;
-	bool ok = Ir (KulcsFajl (), std::string ((const char*) ki.pbData, ki.cbData), L"wb");
+	bool ok = Ir (fajl, std::string ((const char*) ki.pbData, ki.cbData), L"wb");
 	LocalFree (ki.pbData);
 	return ok;
 }
 
-static std::string KulcsBetoltese ()
+static std::string TitokBetoltese (const std::wstring& fajl)
 {
-	std::string titkos = Olvas (KulcsFajl ());
+	std::string titkos = Olvas (fajl);
 	if (titkos.empty ())
 		return std::string ();
 	DATA_BLOB be = { (DWORD) titkos.size (), (BYTE*) titkos.data () };
@@ -156,6 +157,18 @@ static std::string KulcsBetoltese ()
 	SecureZeroMemory (ki.pbData, ki.cbData);
 	LocalFree (ki.pbData);
 	return k;
+}
+
+static bool KulcsMentese (const std::string& k)	{ return TitokMentese (KulcsFajl (), L"PHN Asszisztens Tervlog", k); }
+static std::string KulcsBetoltese ()			{ return TitokBetoltese (KulcsFajl ()); }
+
+std::string ElbaKulcs ()						{ return TitokBetoltese (ElbaFajl ()); }
+
+bool ElbaKulcsMentese (const std::string& k)
+{
+	if (!k.empty ())
+		return TitokMentese (ElbaFajl (), L"PHN Asszisztens ELBA", k);
+	return DeleteFileW (ElbaFajl ().c_str ()) != 0 || GetLastError () == ERROR_FILE_NOT_FOUND;
 }
 
 static void KulcsTorlese ()
