@@ -274,6 +274,26 @@ static void Felulet (std::initializer_list<API_OverriddenAttribute*> l)
 		a->hasValue = false;
 }
 
+// A festett acelvaz felulete: a projekt elso, a RAL-szamot a neveben viselo felulete; ha nincs ilyen, az epitoanyage marad
+static void RalFelulet (const Ertek& v, const Keszen& k, std::initializer_list<API_OverriddenAttribute*> l)
+{
+	const std::string ral = Szov (v, "ral");
+	if (ral.empty ())
+		return;
+	const std::pair<const std::string, API_AttributeIndex>* jo = nullptr;
+	for (const auto& f : k.felulet) {
+		const size_t p = f.first.find (ral);
+		if (p == std::string::npos || p < 3 || f.first.substr (0, p).find ("RAL") == std::string::npos || f.first.find ("anel") != std::string::npos || f.first.find ("rap") != std::string::npos)
+			continue;
+		if (jo == nullptr || f.first.size () < jo->first.size ())
+			jo = &f;
+	}
+	if (jo == nullptr)
+		return;
+	for (API_OverriddenAttribute* a : l)
+		*a = jo->second;
+}
+
 static GSErrCode Metszet (const Ertek& v, const Keszen& k, API_AssemblySegmentData& s)
 {
 	const std::string pr = Szov (v, "pr");
@@ -342,6 +362,7 @@ static GSErrCode Pillar (const Ertek& v, Keszen& k, API_Element& e, API_ElementM
 		if (err != NoError)
 			return err;
 		Felulet ({ &memo.columnSegments[i].extrusionSurfaceMaterial, &memo.columnSegments[i].endsMaterial });
+		RalFelulet (v, k, { &memo.columnSegments[i].extrusionSurfaceMaterial, &memo.columnSegments[i].endsMaterial });
 		memo.columnSegments[i].venType = APIVeneer_Core;
 		memo.columnSegments[i].venThick = 0.0;
 	}
@@ -450,6 +471,7 @@ static GSErrCode Rud (const Ertek& v, Keszen& k, API_Element& e, API_ElementMemo
 			return err;
 		API_BeamSegmentType& b = memo.beamSegments[i];
 		Felulet ({ &b.leftMaterial, &b.topMaterial, &b.rightMaterial, &b.bottomMaterial, &b.endsMaterial });
+		RalFelulet (v, k, { &b.leftMaterial, &b.topMaterial, &b.rightMaterial, &b.bottomMaterial, &b.endsMaterial });
 	}
 	if (memo.assemblySegmentCuts != nullptr) {
 		for (UInt32 i = 0; i < e.beam.nCuts; ++i)

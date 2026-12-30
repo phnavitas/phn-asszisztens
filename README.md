@@ -165,3 +165,4 @@ Az ablak fülei: Projekt (adatlap, döntések, tervezők, Architools), Műleír�
 - Böngészős tervező (2026-12-29): új 3D megjelenítés anyagmintázattal, domborulattal, nap- és égfénnyel, lágy árnyékkal; a kapuk, ajtók, ablakok részletei; az „Alapok mutatása” gomb.
 - 0.60.2: Csarnok: a daruzott rész belmagassága az alapadatok között is állítható, a szakasz neve Raszter, daruzott rész. Böngészőben belső nézet: séta szemmagasságban, szabadabb kamera.
 - 0.60.3: Csarnok: a konszignációk az Építész nézetek között, a csomópontok mellett.
+- 0.61.0: Csarnok: az acélváz színe tíz RAL-színből választható (a modellben a projekt azonos RAL-számú felületével); böngészős 3D: mozgás közben is azonos fény, felfelé nézés, vasbeton felület, zárt kapuszekciók.
