@@ -38,5 +38,6 @@
 #define ID_CSARNOKAR_JS		139
 #define ID_CSARNOKNY_JS		140
 #define ID_CIMKE_JS		141
+#define ID_KORNY_JS		142
 
 #endif

@@ -125,6 +125,10 @@
 	"MuleirasCimke.js"
 }
 
+'DATA' ID_KORNY_JS "Csarnok kornyezete" {
+	"MuleirasCsarnokKorny.js"
+}
+
 'DATA' ID_CSARNOKNY_JS "Csarnok nyilasai" {
 	"MuleirasCsarnokNyil.js"
 }
