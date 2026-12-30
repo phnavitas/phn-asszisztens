@@ -466,7 +466,7 @@ function TrKirajzol (x, m, mm) {
   x.v.forEach (function (l) { g.beginPath (); l.p.forEach (function (p, i) { var q = X (p); if (i) g.lineTo (q[0], q[1]); else g.moveTo (q[0], q[1]); }); g.strokeStyle = 'rgb(' + l.sz.join () + ')'; g.lineWidth = Math.max (0.6, l.mm * pm); g.setLineDash (l.szagg ? [1.6 * pm, 0.9 * pm] : []); g.stroke (); });
   g.setLineDash ([]); g.textBaseline = 'middle';
   x.t.forEach (function (t) {
-    var q = X ([t.x, t.y]), me = t.mm * pm * 1.35; g.font = (t.f ? 'bold ' : '') + me + 'px Arial, sans-serif'; g.textAlign = t.h === 'k' ? 'center' : t.h === 'j' ? 'right' : 'left';
+    var q = X ([t.x, t.y]), me = t.mm * pm * 1.35; g.font = (t.f && !t.b ? 'bold ' : '') + me + 'px ' + (t.b ? '"Bebas Neue", ' : '') + 'Arial, sans-serif'; g.textAlign = t.h === 'k' ? 'center' : t.h === 'j' ? 'right' : 'left';
     if (t.r) { g.save (); g.translate (q[0], q[1]); g.rotate (-t.r * Math.PI / 180); q = [0, 0]; }
     if (t.hat) { var w = g.measureText (t.s).width; g.fillStyle = '#fff'; g.fillRect (q[0] - (t.h === 'k' ? w / 2 : 0) - pm * 0.3, q[1] - me * 0.55, w + pm * 0.6, me * 1.1); }
     g.fillStyle = 'rgb(' + t.sz.join () + ')'; g.fillText (t.s, q[0], q[1]); if (t.r) g.restore ();

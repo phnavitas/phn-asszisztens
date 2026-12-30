@@ -121,6 +121,10 @@
 	"MuleirasCsarnokAr.js"
 }
 
+'DATA' ID_CIMKE_JS "Tervlapcimke" {
+	"MuleirasCimke.js"
+}
+
 'DATA' ID_CSARNOKNY_JS "Csarnok nyilasai" {
 	"MuleirasCsarnokNyil.js"
 }
