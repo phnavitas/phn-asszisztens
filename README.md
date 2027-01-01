@@ -167,3 +167,4 @@ Az ablak fülei: Projekt (adatlap, döntések, tervezők, Architools), Műleír�
 - 0.60.3: Csarnok: a konszignációk az Építész nézetek között, a csomópontok mellett.
 - 0.61.0: Csarnok: az acélváz színe tíz RAL-színből választható (a modellben a projekt azonos RAL-számú felületével); böngészős 3D: mozgás közben is azonos fény, felfelé nézés, vasbeton felület, zárt kapuszekciók.
 - 0.62.0: Csarnok: épület körüli járda (térkő, kulékavics, szegély; oldalanként, szakaszonként is), előtető egyenként állítható méretekkel; a PDF-tervlapokon az irodai Archicad-sablon címkéje.
+- 0.63.0: Csarnok: az előtető mögé falváz-tartó kerül (két gerenda, a karoknál függőlegesekkel); az előtető felkötött vagy konzolos lehet, közösen és egyenként is.
